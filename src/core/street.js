@@ -1,0 +1,201 @@
+// The street itself: what you can put on it with the Street tool, where each thing stands, and how it is picked up
+// again. A placed thing is { id, layer, kind, x (its middle, in bays), flip, look }. No drawing and no browser here.
+import { setStreet, setPref, setDetail, cellAt, key, WIDTH } from './city.js';
+import { PIECES } from './pieces.js';
+import { TRADES, FRONTS, PIECE_NAMES } from './styles.js';
+import { drawnAt } from './drawn.js';
+import { unit } from './random.js';
+
+export const PAINTS = ['#b4544a', '#5f87a8', '#e6d9b5', '#6f8a6a', '#8c93a0', '#c9a14a', '#7a4a52']; // vehicles
+export const MOST_THINGS = 3000;
+
+/** The palette: each group is a row of the street. [piece, name] */
+export const GROUPS = [
+  // (the last two work on a shop that is already there)
+  { id: 'shop', name: 'Shops', items: [...TRADES.map((t) => [`shop-${t.id}`, t.name]), ['shop-name', 'Your name'], ['shop-shut', 'Open or shut']] },
+  { id: 'path', name: 'Footpath', items: [
+    ['street-aframe', 'A-frame'], ['foot-posters', 'Headlines'], ['foot-icecream', 'Ice cream'], ['foot-crates', 'Fruit crates'], ['foot-flowers', 'Flowers'], ['foot-rack', 'Clothes rack'],
+    ['foot-table', 'Café table'], ['foot-boxes', 'Cartons'], ['street-bench', 'Bench'], ['street-bin', 'Wheelie bin'], ['foot-bin', 'Council bin'], ['street-postbox', 'Post box'],
+    ['street-phone', 'Phone box'], ['foot-bubbler', 'Bubbler'], ['foot-bikes', 'Bike rack'], ['foot-planter', 'Planter'], ['foot-bollard', 'Bollard'], ['foot-dog', 'Dog'],
+  ] },
+  { id: 'tall', name: 'Trees and poles', items: [
+    ['tree-jacaranda', 'Jacaranda'], ['tree-poinciana', 'Poinciana'], ['tree-fig', 'Fig tree'], ['tree-palm', 'Palm'], ['tree-frangipani', 'Frangipani'], ['street-lamp', 'Street lamp'],
+    ['power-pole', 'Power pole'], ['post-street', 'Street sign'], ['post-lights', 'Traffic lights'], ['post-crossing', 'Crossing sign'], ['post-parking', 'Parking sign'], ['bus-stop', 'Bus stop'], ['post-taxi', 'Taxi rank'],
+  ] },
+  { id: 'road', name: 'Road', items: [
+    ['car-sedan', 'Sedan'], ['car-ute', 'Ute'], ['car-wagon', 'Wagon'], ['car-van', 'Van'], ['car-taxi', 'Taxi'], ['car-bus', 'Bus'], ['car-bike', 'Motorbike'], ['road-crossing', 'Crossing'],
+  ] },
+];
+const KINDS = new Map(GROUPS.flatMap((g) => g.items.map(([kind, name]) => [kind, { group: g.id, name }])));
+export const isKind = (kind) => KINDS.has(kind);
+export const kindName = (kind) => KINDS.get(kind)?.name ?? '';
+export const groupOf = (kind) => KINDS.get(kind)?.group;
+export const isShop = (kind) => groupOf(kind) === 'shop';
+export const tradeOf = (kind) => TRADES.findIndex((t) => `shop-${t.id}` === kind);
+/** Something done to a shop, as against a kind of shop. */
+export const isAction = (kind) => kind === 'shop-name' || kind === 'shop-shut';
+export const NAME_LONGEST = 28;
+export const cleanName = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_LONGEST);
+/** What a closed shop has pulled across its front: the same along the whole of it. */
+export const shutter = (seed) => (unit('shutter', seed) < 0.6 ? 'gnd-shop-roller' : 'gnd-shop-grille');
+/** Vehicles painted in a colour of their own. */
+export const painted = (kind) => ['car-sedan', 'car-ute', 'car-wagon', 'car-van', 'car-bike'].includes(kind);
+/** Things with lettering on them cannot be turned round. */
+const ONE_WAY = new Set(['bus-stop', 'car-bus', 'car-taxi', 'post-taxi', 'foot-posters', 'foot-icecream', 'post-street', 'post-parking', 'road-crossing', 'street-postbox']);
+
+/** A freestanding shop front, for a building that has none of its own: this many bays wide. */
+export const SHOP_WIDE = 1.6;
+
+/** Where a thing stands: its row (things in one row make room for each other), its foot, how far forward, and size. */
+export function stand(kind) {
+  if (isShop(kind)) return { row: 'shop', y: 0, z: 63, w: SHOP_WIDE, h: 0.97 };
+  const { w, h } = PIECES[kind];
+  if (kind === 'road-crossing') return { row: 'paint', y: -2.02, z: 70, w, h };
+  if (kind.startsWith('car-')) return { row: 'road', y: kind === 'car-bus' ? -1.2 : -1.12, z: 72, w, h };
+  if (groupOf(kind) === 'tall') return kind === 'power-pole' || kind === 'bus-stop' ? { row: 'tall', y: -0.12, z: kind === 'bus-stop' ? 69 : 68, w, h } : { row: 'tall', y: -0.08, z: kind.startsWith('tree-') ? 66 : 65, w, h };
+  return { row: 'path', y: -0.07, z: 67, w, h };
+}
+/** How much of the footpath or road a thing takes at its foot: trees spread overhead, but stand on a trunk. */
+const footWide = (kind) => { const s = stand(kind); return s.row === 'tall' ? Math.min(s.w, 0.8) : s.w; };
+export const snap = (x) => Math.max(0, Math.min(WIDTH, Math.round(x * 4) / 4));
+/** How far apart a drag lays them. */
+export const spacing = (kind) => Math.max(0.5, Math.ceil((footWide(kind) + (stand(kind).row === 'road' ? 0.5 : 0.15)) * 4) / 4);
+const crowd = (a, ax, b, bx) => stand(a).row === stand(b).row && Math.abs(ax - bx) < ((footWide(a) + footWide(b)) / 2) * 0.62;
+
+export function box(kind, x) { const s = stand(kind); return { x0: x - s.w / 2, x1: x + s.w / 2, y0: s.y, y1: s.y + s.h }; }
+/** The part of a thing a finger can pick it up by. */
+function grip(kind, x) {
+  const b = box(kind, x); const wide = Math.max(0.36, Math.min(b.x1 - b.x0, stand(kind).row === 'tall' ? 1.2 : Infinity));
+  return { x0: x - wide / 2, x1: x + wide / 2, y0: b.y0 - 0.06, y1: Math.max(b.y1, b.y0 + 0.4) };
+}
+const within = (b, x, y) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
+
+export const thingsOn = (city, layer) => [...city.street.values()].filter((t) => t.layer === layer);
+
+/** The placed thing under a point: the one furthest forward, then the nearest. */
+export function thingAt(city, wx, wy, layer = 0) {
+  return thingsOn(city, layer).filter((t) => within(grip(t.kind, t.x), wx, wy)).sort((a, b) => stand(b.kind).z - stand(a.kind).z || Math.abs(a.x - wx) - Math.abs(b.x - wx))[0] ?? null;
+}
+
+/** What the game itself puts along the street, which the Erase tool can take away and a placed thing can replace. */
+export const STREET_TYPES = ['wares', 'street', 'tree', 'pole', 'powerpole', 'busstop', 'car'];
+// (behind: a building stands at that spot, so the game's poles and trees are only picked up by their feet, and the rest
+// of them leaves the building to be tapped)
+export function ownAt(links, wx, wy, behind = false) {
+  const found = links.filter((l) => STREET_TYPES.includes(l.type) && l.choice !== 'none' && within(grip(l.choice, l.x0 + 0.5), wx, wy) && !(behind && stand(l.choice).row === 'tall' && wy > 0.3));
+  return found.sort((a, b) => stand(b.choice).z - stand(a.choice).z)[0] ?? null;
+}
+/** Whether something of the game's own has to make room for a placed thing. */
+// (a bus shelter takes up the footpath as well as its post)
+export const givesWay = (link, placed) => STREET_TYPES.includes(link.type) && link.choice !== 'none' && placed.some((t) => !isShop(t.kind) && (crowd(t.kind, t.x, link.choice, link.x0 + 0.5)
+  || (link.choice === 'bus-stop' && stand(t.kind).row === 'path' && Math.abs(t.x - link.x0 - 0.5) < (stand(t.kind).w + PIECES['bus-stop'].w) / 2)));
+
+/** Puts a thing down, taking away whatever placed thing it would stand on. Returns the changes. */
+export function addThing(city, kind, x, layer = 0) {
+  if (!isKind(kind) || isAction(kind) || !Number.isFinite(x)) return [];
+  const at = snap(x); const changes = [];
+  for (const t of thingsOn(city, layer)) {
+    if (!crowd(t.kind, t.x, kind, at)) continue;
+    if (t.kind === kind && t.x === at) return [];
+    changes.push(setStreet(city, t.id, null));
+  }
+  if (city.street.size >= MOST_THINGS) return changes;
+  const id = city.next++;
+  const made = { id, layer, kind, x: at, flip: !ONE_WAY.has(kind) && !isShop(kind) && kind.startsWith('car-') && unit('facing', id) < 0.3, look: painted(kind) ? Math.floor(unit('paint', id) * PAINTS.length) : isShop(kind) ? Math.floor(unit('front', id) * FRONTS.length) : 0 };
+  changes.push(setStreet(city, id, made));
+  return changes;
+}
+
+/** Taps a placed thing round to its next look: another shop front, another colour, or facing the other way. */
+export function turnThing(city, id) {
+  const t = city.street.get(id); if (!t) return { changes: [], label: '' };
+  let after; let label;
+  if (isShop(t.kind) && t.shut) { after = { ...t }; delete after.shut; label = 'Open'; }
+  else if (isShop(t.kind)) { const look = (t.look + 1) % FRONTS.length; after = { ...t, look }; label = PIECE_NAMES[FRONTS[look]]; }
+  else if (painted(t.kind)) {
+    // round the colours one way, then the same facing the other
+    const look = (t.look + 1) % PAINTS.length; after = { ...t, look, flip: look === 0 ? !t.flip : t.flip }; label = `${kindName(t.kind)}: colour ${look + 1} of ${PAINTS.length}`;
+  } else if (!ONE_WAY.has(t.kind)) { after = { ...t, flip: !t.flip }; label = `${kindName(t.kind)} turned round`; }
+  else return { changes: [], label: kindName(t.kind) };
+  return { changes: [setStreet(city, id, after)], label };
+}
+
+export function moveThing(city, id, x) {
+  const t = city.street.get(id); if (!t || snap(x) === t.x) return [];
+  return [setStreet(city, id, { ...t, x: snap(x) })];
+}
+export const removeThing = (city, id) => (city.street.has(id) ? [setStreet(city, id, null)] : []);
+
+/**
+ * The shop at a spot: { thing } for one given to a drawn building, { section, id } for the foot of a row of blocks
+ * (tapped anywhere up its front), { drawn } for a drawn building without one, or null.
+ */
+export function shopAt(city, dressed, wx, wy, layer = 0) {
+  if (wy < -0.6) return null;
+  const there = thingAt(city, wx, wy, layer);
+  if (there && isShop(there.kind)) return { thing: there };
+  const drawn = wy < 3 && drawnAt(city, wx, Math.max(0.05, Math.min(wy, 0.5)), layer);
+  if (drawn) {
+    const own = thingsOn(city, layer).find((t) => isShop(t.kind) && Math.abs(t.x - wx) <= SHOP_WIDE / 2);
+    return own ? { thing: own } : { drawn };
+  }
+  const x = Math.floor(wx);
+  const spot = cellAt(city, x, 0, layer) && dressed.spots.get(key(layer, x, 0));
+  const section = spot && dressed.sections.get(spot.section);
+  return section ? { section, id: spot.section } : null;
+}
+const trading = (at) => !!at && (!!at.thing || at.section?.look.trade !== undefined);
+
+/**
+ * Opens a shop of the chosen kind on whatever stands at a spot. A row of blocks takes it over (tapped again, it tries
+ * another front); a drawn building, which has no shop front of its own, is given one. 'shop-shut' shuts or opens the
+ * shop that is there; 'shop-name' hands it back as ask, for its name to be typed and given to nameShop.
+ */
+export function openShop(city, dressed, kind, wx, wy, layer = 0) {
+  const trade = tradeOf(kind); if (trade < 0 && !isAction(kind)) return { changes: [], label: '' };
+  const at = shopAt(city, dressed, wx, wy, layer);
+  if (isAction(kind)) {
+    if (!trading(at)) return { changes: [], label: kind === 'shop-name' ? 'Tap a shop to name its sign' : 'Tap a shop to shut or open it' };
+    if (kind === 'shop-name') return { changes: [], label: '', ask: at };
+    if (at.thing) {
+      const after = { ...at.thing }; if (after.shut) delete after.shut; else after.shut = true;
+      return { changes: [setStreet(city, after.id, after)], label: after.shut ? 'Shut' : 'Open' };
+    }
+    const pref = { ...city.prefs.get(at.id), trade: at.section.look.trade };
+    if (at.section.look.shut) delete pref.shut; else pref.shut = 1;
+    return { changes: setPref(city, at.id, pref), label: pref.shut ? 'Shut' : 'Open' };
+  }
+  if (at?.thing) {
+    if (at.thing.kind === kind) return turnThing(city, at.thing.id);
+    // (another trade takes down the old name)
+    const after = { ...at.thing, kind }; delete after.name; delete after.shut;
+    return { changes: [setStreet(city, after.id, after)], label: kindName(kind) };
+  }
+  if (at?.drawn) return { changes: addThing(city, kind, wx, layer), label: kindName(kind) };
+  if (!at) return { changes: [], label: wy < -0.6 ? '' : 'Shops go on the ground floor of a building' };
+  const { section } = at; const pref = { ...city.prefs.get(at.id) }; const changes = [];
+  let label = kindName(kind);
+  if (section.look.trade !== trade) delete pref.name;
+  else if (!section.look.shut) { pref.ground = FRONTS[(FRONTS.indexOf(section.look.shop) + 1) % FRONTS.length]; label = PIECE_NAMES[pref.ground]; }
+  else label = 'Open';
+  delete pref.shut;
+  pref.trade = trade;
+  // bays that had their own front follow the shop again
+  for (const c of section.cells) if (c.y === 0 && c.set.window !== undefined) changes.push(...setDetail(city, c.x, c.y, 'window', null, layer));
+  changes.push(...setPref(city, at.id, pref));
+  return { changes, label };
+}
+
+/** Writes a shop's sign. An empty name gives it back the game's own. */
+export function nameShop(city, at, text) {
+  if (!trading(at)) return [];
+  const name = cleanName(text);
+  if (at.thing) {
+    const t = city.street.get(at.thing.id); if (!t || (t.name ?? '') === name) return [];
+    const after = { ...t, name }; if (!name) delete after.name;
+    return [setStreet(city, t.id, after)];
+  }
+  const pref = { ...city.prefs.get(at.id) }; if ((pref.name ?? '') === name) return [];
+  pref.trade = at.section.look.trade; if (name) pref.name = name; else delete pref.name;
+  return setPref(city, at.id, pref);
+}

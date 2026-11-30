@@ -1,0 +1,45 @@
+// Where we are looking. x, y is the point of the city (in blocks, y upwards) at the middle of the screen; zoom is screen
+// units per block. view is the size of the screen area: { w, h }.
+import { WIDTH, HEIGHT } from './city.js';
+
+export const GROUND_DEPTH = 1.5; // how far below the street can be seen
+const MARGIN = 3;
+
+export const zoomLimits = (view) => ({ min: Math.max(6, view.w / (WIDTH + MARGIN * 2)), max: Math.max(120, Math.min(view.w / 3.2, view.h / 3.2)) });
+
+/** Keeps the view over the district: the street never rises more than needed above the bottom of the screen. */
+export function clampCamera(cam, view) {
+  const { min, max } = zoomLimits(view);
+  const zoom = Math.max(min, Math.min(max, cam.zoom));
+  const half = view.w / zoom / 2; const tall = view.h / zoom / 2;
+  const x = half * 2 >= WIDTH + MARGIN * 2 ? WIDTH / 2 : Math.max(-MARGIN + half, Math.min(WIDTH + MARGIN - half, cam.x));
+  const low = -GROUND_DEPTH + tall; const high = HEIGHT + 3 - tall;
+  const y = high <= low ? low : Math.max(low, Math.min(high, cam.y));
+  return { x, y, zoom };
+}
+
+export const toScreen = (cam, view, x, y) => ({ x: view.w / 2 + (x - cam.x) * cam.zoom, y: view.h / 2 - (y - cam.y) * cam.zoom });
+export const toWorld = (cam, view, sx, sy) => ({ x: cam.x + (sx - view.w / 2) / cam.zoom, y: cam.y - (sy - view.h / 2) / cam.zoom });
+
+/** Zooms so that the point under (sx, sy) stays there. */
+export function zoomAt(cam, view, sx, sy, factor) {
+  const { min, max } = zoomLimits(view);
+  const zoom = Math.max(min, Math.min(max, cam.zoom * factor));
+  const at = toWorld(cam, view, sx, sy);
+  return clampCamera({ zoom, x: at.x - (sx - view.w / 2) / zoom, y: at.y + (sy - view.h / 2) / zoom }, view);
+}
+
+/** The opening view: about seven bays across, with the street near the bottom. */
+export function startCamera(view) {
+  const zoom = Math.max(62, view.w / 7);
+  return clampCamera({ x: WIDTH / 2, y: -GROUND_DEPTH + view.h / zoom / 2, zoom }, view);
+}
+
+/** A view that takes in everything built, with some sky round it. */
+export function fitCamera(cells, view) {
+  if (!cells.length) return startCamera(view);
+  const x0 = Math.min(...cells.map((c) => c.x)) - 1; const x1 = Math.max(...cells.map((c) => c.x)) + 2; const top = Math.max(...cells.map((c) => c.y)) + 3;
+  const zoom = Math.min(view.w / (x1 - x0), view.h / (top + GROUND_DEPTH), view.w / 5);
+  const { min } = zoomLimits(view); const z = Math.max(min, zoom);
+  return clampCamera({ x: (x0 + x1) / 2, y: -GROUND_DEPTH + view.h / z / 2, zoom: z }, view);
+}

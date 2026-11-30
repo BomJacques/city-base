@@ -1,0 +1,94 @@
+// Every drawn piece, by name, with its size in blocks (one block = one window bay by one floor). Nothing here draws:
+// this list is what a painted sprite sheet, or another program, has to match.
+//   tint: drawn in greys and coloured by the game    tile: repeats along x, y or both, so its edges are carried into the margin
+//   scale: soft or smooth pieces are held smaller on the graphics chip
+const P = (w, h, more = {}) => ({ w, h, ...more });
+export const PIECES = {
+  // walls and edges
+  'wall-brick': P(1, 1, { tint: true, tile: 'xy' }), 'wall-brick-b': P(1, 1, { tint: true, tile: 'xy' }), 'wall-render': P(1, 1, { scale: 0.7, tint: true, tile: 'xy' }),
+  'wall-flats': P(1, 1, { scale: 0.7, tint: true, tile: 'xy' }), 'wall-office': P(1, 1, { scale: 0.7, tint: true, tile: 'xy' }), 'wall-podium': P(1, 1, { scale: 0.75, tint: true, tile: 'xy' }),
+  // where sections and buildings meet
+  'pier-brick': P(0.14, 1, { tint: true, tile: 'y' }), 'pier-cap': P(0.2, 0.24, { tint: true }), 'fin-office': P(0.11, 1, { tint: true, tile: 'y' }),
+  'joint-flats': P(0.07, 1, { tile: 'y' }), party: P(0.11, 1, { tile: 'y' }), slab: P(1, 0.13, { tile: 'x' }), 'roof-rail': P(1, 0.3, { tile: 'x' }),
+  band: P(1, 0.08, { tint: true, tile: 'x' }), hood: P(1, 0.1, { tint: true, tile: 'x' }), canopy: P(1, 0.17, { tile: 'x' }),
+  // weather
+  streaks: P(1, 0.55, { scale: 0.6 }), grime: P(1, 0.34, { scale: 0.6, tile: 'x' }), patch: P(0.5, 0.34),
+  'edge-light': P(0.08, 1, { tile: 'y' }), 'edge-shade': P(0.13, 1, { tile: 'y' }), 'under-floor': P(1, 0.12, { tile: 'x' }),
+  // windows
+  'win-sash': P(1, 1), 'win-arch': P(1, 1), 'win-shutter': P(1, 1), 'win-slider': P(1, 1), 'win-louvre': P(1, 1), 'win-pair': P(1, 1),
+  'win-ribbon': P(1, 1), 'win-grid': P(1, 1), 'win-slot': P(1, 1),
+  'win-tall': P(1, 1), 'win-balcony': P(1, 1), 'win-stair': P(1, 1), 'win-plant': P(1, 1), 'win-core': P(1, 1),
+  'win-triple': P(1, 1), 'win-french': P(1, 1), 'win-round': P(1, 1), 'win-small': P(1, 1), 'win-wide': P(1, 1), 'win-awning': P(1, 1),
+  'win-punched': P(1, 1), 'win-curtain': P(1, 1), 'win-fins': P(1, 1), 'win-deco': P(1, 1),
+  // blank bays with a little interest (coloured by the game)
+  'panel-recess': P(1, 1, { tint: true }), 'panel-breeze': P(1, 1, { tint: true }), 'panel-slats': P(1, 1, { tint: true }),
+  // balconies and things round a window
+  'balc-lace': P(1, 0.52, { tile: 'x' }), 'balc-timber': P(1, 0.52, { tile: 'x' }), 'balc-steel': P(1, 0.52, { tile: 'x' }), 'balc-solid': P(1, 0.52, { tint: true, tile: 'x' }), 'balc-planter': P(1, 0.52, { tile: 'x' }),
+  'window-box': P(0.62, 0.2), 'hood-canvas': P(0.78, 0.24, { tint: true }),
+  // between buildings
+  'arcade-iron': P(1, 1.2, { scale: 0.8 }), 'arcade-timber': P(1, 1.2, { scale: 0.8 }), 'arcade-glass': P(1, 1.2, { scale: 0.8 }), 'arcade-post': P(0.12, 1.02),
+  'tunnel-mid': P(1, 1, { scale: 0.6, tile: 'x' }), 'tunnel-arch': P(0.46, 1, { tint: true }), 'tunnel-square': P(0.24, 1, { tint: true }),
+  'sky-glass': P(1, 1, { scale: 0.85, tile: 'x' }), 'sky-timber': P(1, 1, { scale: 0.85, tile: 'x' }), 'sky-concrete': P(1, 1, { scale: 0.85, tile: 'x' }), 'sky-brace': P(0.34, 0.34),
+  'side-lace': P(0.38, 0.62), 'side-solid': P(0.38, 0.62), 'side-plants': P(0.38, 0.62),
+  // things that come and go with their surroundings
+  'win-roofdoor': P(1, 1), ivy: P(1, 1, { scale: 0.7 }),
+  'wash-clothes': P(1, 1, { scale: 0.75, tile: 'x' }), 'wash-sheets': P(1, 1, { scale: 0.75, tile: 'x' }), 'wash-bunting': P(1, 1, { scale: 0.75, tile: 'x' }),
+  'lamp-hang': P(0.32, 0.48), 'lamp-lantern': P(0.26, 0.52),
+  'garden-green': P(1, 0.7, { scale: 0.75, tile: 'x' }), 'garden-pergola': P(1, 0.95, { scale: 0.75, tile: 'x' }),
+  'roof-umbrella': P(0.92, 0.9), 'roof-chairs': P(0.92, 0.6), 'roof-plants': P(0.92, 0.66),
+  'aerial-yagi': P(0.54, 0.95), 'aerial-dish': P(0.6, 0.62), 'aerial-vane': P(0.44, 0.72),
+  'alley-dark': P(0.28, 1), 'alley-bin': P(0.18, 0.3), 'alley-lamp': P(0.16, 0.2), 'alley-walk': P(0.44, 0.56, { scale: 0.75 }), 'alley-washing': P(0.34, 0.3, { scale: 0.75 }),
+  'street-bin': P(0.36, 0.56), 'street-bench': P(0.8, 0.42), 'street-postbox': P(0.34, 0.62), 'street-phone': P(0.52, 0.96), 'street-aframe': P(0.34, 0.42),
+  'tree-poinciana': P(2.4, 1.9, { scale: 0.45 }), 'tree-fig': P(2.5, 2.7, { scale: 0.4 }),
+  'tree-jacaranda': P(1.9, 2.3, { scale: 0.6 }), 'tree-palm': P(1.4, 2.7, { scale: 0.6 }), 'tree-frangipani': P(1.4, 1.5, { scale: 0.6 }), 'street-lamp': P(0.5, 2.1, { scale: 0.7 }),
+  // floors that bridge a gap or hang out from a wall
+  'bridge-brick': P(1, 1), 'bridge-flats': P(1, 1), 'bridge-office': P(1, 1), 'over-brick': P(1, 1), 'over-flats': P(1, 1), 'over-office': P(1, 1),
+  // ground floor
+  'gnd-shop': P(1, 1), 'gnd-door': P(1, 1), 'gnd-shop-split': P(1, 1), 'gnd-flat-door': P(1, 1), 'gnd-carport': P(1, 1), 'gnd-flat-window': P(1, 1),
+  'gnd-lobby': P(1, 1), 'gnd-office-door': P(1, 1), 'gnd-shop-blind': P(1, 1), 'gnd-shop-tiled': P(1, 1), 'gnd-podium': P(1, 1),
+  'gnd-shop-roller': P(1, 1), 'gnd-garage': P(1, 1), 'gnd-colonnade': P(1, 1),
+  'gnd-shop-arch': P(1, 1, { scale: 0.62 }), 'gnd-shop-recess': P(1, 1, { scale: 0.62 }), 'gnd-shop-strips': P(1, 1, { scale: 0.62 }), 'gnd-shop-deco': P(1, 1, { scale: 0.62 }), 'gnd-shop-doors': P(1, 1, { scale: 0.62 }), 'gnd-shop-grille': P(1, 1, { scale: 0.62 }),
+  'gnd-flat-fence': P(1, 1, { scale: 0.62 }), 'gnd-flat-under': P(1, 1, { scale: 0.62 }), 'gnd-office-stone': P(1, 1, { scale: 0.62 }),
+  // what is in each shop's window
+  ...Object.fromEntries(['butcher', 'milkbar', 'newsagent', 'hair', 'bottle', 'vet', 'doctor', 'chemist', 'bakery', 'grocer', 'video', 'chips', 'opshop', 'laundry', 'cafe', 'florist'].map((t) => [`show-${t}`, P(0.78, 0.4, { scale: 0.46 })])),
+  // more along the footpath
+  'foot-posters': P(0.36, 0.5, { scale: 0.52 }), 'foot-icecream': P(0.3, 0.52, { scale: 0.52 }), 'foot-crates': P(0.72, 0.42, { scale: 0.46 }), 'foot-flowers': P(0.62, 0.44, { scale: 0.46 }),
+  'foot-rack': P(0.68, 0.56, { scale: 0.46 }), 'foot-table': P(0.8, 0.52, { scale: 0.46 }), 'foot-boxes': P(0.52, 0.4, { scale: 0.46 }), 'foot-bin': P(0.28, 0.46, { scale: 0.52 }),
+  'foot-bubbler': P(0.26, 0.48, { scale: 0.52 }), 'foot-bikes': P(0.8, 0.46, { scale: 0.46 }), 'foot-planter': P(0.6, 0.44, { scale: 0.46 }), 'foot-bollard': P(0.12, 0.36, { scale: 0.52 }), 'foot-dog': P(0.4, 0.34, { scale: 0.52 }),
+  // seen in a window
+  'in-blind': P(0.5, 0.3, { scale: 0.4 }), 'in-curtain': P(0.4, 0.5, { tint: true, scale: 0.4 }), 'in-cat': P(0.18, 0.2, { scale: 0.5 }), 'in-plant': P(0.2, 0.22, { scale: 0.5 }), 'in-lamp': P(0.2, 0.24, { scale: 0.5 }), 'in-person': P(0.24, 0.32, { scale: 0.5 }),
+  // hoardings on the roofs
+  'hoarding-paint': P(1.8, 1.05, { scale: 0.36 }), 'hoarding-soap': P(1.8, 1.05, { scale: 0.36 }), 'hoarding-drink': P(1.8, 1.05, { scale: 0.36 }),
+  'post-taxi': P(0.34, 1.05, { scale: 0.46 }),
+  // signs on posts
+  'post-street': P(0.8, 1.3, { scale: 0.46 }), 'post-lights': P(0.3, 1.75, { scale: 0.46 }), 'post-crossing': P(0.42, 1.15, { scale: 0.46 }), 'post-parking': P(0.26, 0.98, { scale: 0.46 }),
+  // tops
+  'top-brick': P(1, 0.32, { tint: true, tile: 'x' }), 'top-brick-crest': P(1, 0.62, { tint: true }), 'top-flats': P(1, 0.16, { tint: true, tile: 'x' }),
+  'top-office': P(1, 0.22, { tint: true, tile: 'x' }), 'top-office-crest': P(1, 0.52, { tint: true }),
+  'top-brick-gable': P(1, 0.56, { tint: true }), 'top-brick-balusters': P(1, 0.36, { tint: true, tile: 'x' }), 'top-flats-eave': P(1, 0.2, { tint: true, tile: 'x' }), 'core-top': P(0.8, 0.5, { tint: true }),
+  'top-brick-curve': P(1, 0.58, { tint: true }), 'top-brick-sign': P(1, 0.6, { tint: true, tile: 'x' }), 'top-flats-breeze': P(1, 0.34, { tint: true, tile: 'x' }),
+  'top-office-glass': P(1, 0.62, { tint: true, tile: 'x' }), 'top-office-plant': P(1, 0.5, { tint: true }), 'top-office-point': P(1, 0.72, { tint: true }), 'top-mast': P(1, 1.3, { scale: 0.75, tint: true }),
+  // street awnings
+  awning: P(1, 0.25, { tint: true, tile: 'x' }), 'awning-flat': P(1, 0.2, { tint: true, tile: 'x' }), 'awning-stripe': P(1, 0.2, { scale: 0.45, tile: 'x' }), 'blind-drop': P(1, 0.2, { scale: 0.45, tint: true, tile: 'x' }), 'awning-shade': P(1, 0.22, { tile: 'x' }), post: P(0.09, 0.72), tie: P(0.14, 0.3),
+  // shop signs, dated parapets and painted wall adverts
+  'sign-butcher': P(1.6, 0.2, { scale: 0.62 }), 'sign-milkbar': P(1.6, 0.2, { scale: 0.62 }), 'sign-newsagent': P(1.6, 0.2, { scale: 0.62 }), 'sign-hair': P(1.6, 0.2, { scale: 0.62 }),
+  'sign-bottle': P(1.6, 0.2, { scale: 0.62 }), 'sign-vet': P(1.6, 0.2, { scale: 0.62 }), 'sign-doctor': P(1.6, 0.2, { scale: 0.62 }), 'sign-chemist': P(1.6, 0.2, { scale: 0.62 }),
+  ...Object.fromEntries(['bakery', 'grocer', 'video', 'chips', 'opshop', 'laundry', 'cafe', 'florist'].map((t) => [`sign-${t}`, P(1.6, 0.2, { scale: 0.62 })])),
+  'top-brick-date-a': P(1, 0.62, { tint: true, scale: 0.7 }), 'top-brick-date-b': P(1, 0.62, { tint: true, scale: 0.7 }), 'top-brick-date-c': P(1, 0.62, { tint: true, scale: 0.7 }),
+  'advert-tea': P(1.8, 0.8, { scale: 0.5 }), 'advert-soap': P(1.8, 0.8, { scale: 0.5 }), 'advert-fizz': P(1.8, 0.8, { scale: 0.5 }), 'gnd-corner-door': P(1, 1),
+  // along the street
+  'power-pole': P(0.6, 3.3, { scale: 0.5 }), 'power-wires': P(1, 0.4, { scale: 0.45 }), 'bus-stop': P(1.1, 1.25, { scale: 0.5 }),
+  'car-taxi': P(2, 0.84, { scale: 0.45 }), 'car-van': P(2.1, 0.98, { tint: true, scale: 0.45 }), 'car-bus': P(4, 1.4, { scale: 0.34 }), 'car-bike': P(0.9, 0.6, { tint: true, scale: 0.48 }), 'road-crossing': P(1.5, 1.44, { scale: 0.22 }),
+  'car-sedan': P(2, 0.72, { tint: true, scale: 0.55 }), 'car-ute': P(2.05, 0.74, { tint: true, scale: 0.55 }), 'car-wagon': P(1.95, 0.76, { tint: true, scale: 0.55 }),
+  // wall details
+  'aircon-box': P(0.44, 0.3), 'aircon-slim': P(0.52, 0.22), vent: P(0.2, 0.2),
+  pipe: P(0.09, 1, { tile: 'y' }), 'pipe-head': P(0.18, 0.17), 'pipe-foot': P(0.18, 0.14),
+  // scaffolding
+  'steel-member': P(0.5, 0.075, { tile: 'x' }), 'timber-member': P(0.5, 0.14, { tile: 'x' }), 'iron-member': P(0.5, 0.115, { tile: 'x' }),
+  'steel-joint': P(0.14, 0.14), 'timber-joint': P(0.1, 0.1), 'iron-joint': P(0.17, 0.17),
+  'steel-foot': P(0.24, 0.08), 'timber-foot': P(0.3, 0.13), 'iron-foot': P(0.24, 0.1), 'timber-cap': P(0.28, 0.07),
+  plank: P(1, 0.08, { tile: 'x' }), rail: P(1, 0.36, { tile: 'x' }), ladder: P(0.24, 0.5, { tile: 'y' }), cloth: P(1, 1, { scale: 0.6, tile: 'xy' }),
+  // street and sky
+  footpath: P(1, 0.42, { tile: 'x' }), kerb: P(1, 0.14, { tile: 'x' }), road: P(2, 1.5, { scale: 0.5, tile: 'x' }), cloud: P(4, 1, { scale: 0.25 }),
+  dust: P(0.5, 0.5, { scale: 0.5 }), white: P(0.1, 0.1, { tile: 'xy' }),
+};

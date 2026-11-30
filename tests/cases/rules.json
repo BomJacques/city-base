@@ -1,0 +1,23 @@
+{
+  "about": "Building rules as inputs and expected results, so that another version of the program can be checked against the same list. Blocks are [style, x, y], laid in order. Supports are [kind, material, first bay, last bay + 1, floor].",
+  "hashes": [["",3581716361],["a",2876607796],["extra:3:4",2476207478]],
+  "cases": [
+    { "name": "blocks on the street need nothing", "blocks": [["brick", 4, 0], ["brick", 5, 0], ["brick", 4, 1]], "buildings": 1, "supports": [] },
+    { "name": "matching blocks merge, different styles stay neighbours", "blocks": [["brick", 4, 0], ["flats", 5, 0], ["brick", 6, 0], ["office", 8, 0], ["office", 9, 0]], "buildings": 4, "supports": [] },
+    { "name": "a gap filled in joins two buildings into one", "blocks": [["brick", 4, 0], ["brick", 6, 0], ["brick", 5, 0]], "buildings": 1, "supports": [] },
+    { "name": "corners do not join", "blocks": [["flats", 4, 0], ["flats", 5, 1]], "buildings": 2, "supports": [["legs", "timber", 5, 6, 1]] },
+    { "name": "a house on stumps", "blocks": [["flats", 10, 1], ["flats", 11, 1], ["flats", 12, 1]], "buildings": 1, "supports": [["legs", "timber", 10, 13, 1]] },
+    { "name": "a short overhang is braced to the wall", "blocks": [["brick", 4, 0], ["brick", 4, 1], ["brick", 4, 2], ["brick", 5, 2], ["brick", 6, 2]], "buildings": 1, "supports": [["strut", "iron", 5, 7, 2]] },
+    { "name": "a long overhang gets legs", "blocks": [["office", 4, 0], ["office", 4, 1], ["office", 4, 2], ["office", 5, 2], ["office", 6, 2], ["office", 7, 2]], "buildings": 1, "supports": [["legs", "steel", 5, 8, 2]] },
+    { "name": "an overhang to the left", "blocks": [["office", 9, 0], ["office", 9, 1], ["office", 9, 2], ["office", 8, 2]], "buildings": 1, "supports": [["strut", "steel", 8, 9, 2]] },
+    { "name": "a bridge between two towers", "blocks": [["office", 4, 0], ["office", 4, 1], ["office", 4, 2], ["office", 8, 0], ["office", 8, 1], ["office", 8, 2], ["office", 5, 2], ["office", 6, 2], ["office", 7, 2]], "buildings": 1, "supports": [["bridge", "steel", 5, 8, 2]] },
+    { "name": "too long for a bridge", "blocks": [["brick", 2, 0], ["brick", 2, 1], ["brick", 10, 0], ["brick", 10, 1], ["brick", 3, 1], ["brick", 4, 1], ["brick", 5, 1], ["brick", 6, 1], ["brick", 7, 1], ["brick", 8, 1], ["brick", 9, 1]], "buildings": 1, "supports": [["legs", "timber", 3, 10, 1]] },
+    { "name": "a first floor over a lane is a passage and needs no scaffold", "blocks": [["brick", 4, 0], ["brick", 4, 1], ["brick", 7, 0], ["brick", 7, 1], ["brick", 5, 1], ["brick", 6, 1]], "buildings": 1, "supports": [], "links": [["tunnel", 5, 7, 0, "tunnel-arch"]] },
+    { "name": "a narrow lane stays open, with an arcade to be chosen", "blocks": [["office", 4, 0], ["brick", 8, 0]], "buildings": 2, "supports": [], "links": [["arcade", 5, 8, 0, "none"]] },
+    { "name": "a wide lane is left open", "blocks": [["office", 4, 0], ["brick", 9, 0]], "buildings": 2, "supports": [], "links": [] },
+    { "name": "a floating block high up", "blocks": [["office", 20, 6]], "buildings": 1, "supports": [["legs", "steel", 20, 21, 6]] },
+    { "name": "flats high up stand on steel", "blocks": [["flats", 20, 6]], "buildings": 1, "supports": [["legs", "steel", 20, 21, 6]] },
+    { "name": "chosen material wins", "material": "timber", "blocks": [["office", 20, 6]], "buildings": 1, "supports": [["legs", "timber", 20, 21, 6]] },
+    { "name": "two floating floors, one above the other with a gap", "blocks": [["brick", 20, 2], ["brick", 20, 5]], "buildings": 2, "supports": [["legs", "iron", 20, 21, 2], ["legs", "iron", 20, 21, 5]] }
+  ]
+}

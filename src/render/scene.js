@@ -1,0 +1,186 @@
+// Draws one frame: sky and street, then each layer from the back: its hillside, the supports that stay, the buildings,
+// anything still going up.
+import { PIECES } from '../core/pieces.js';
+import { WIDTH } from '../core/city.js';
+import { reveal, siteParts, siteState, supportGrow, popIn, popOut } from '../core/sequence.js';
+import { unit } from '../core/random.js';
+import { RISE, SCALE, HAZE, GHOST, layerCamera } from '../core/layers.js';
+import { rgb } from './gl.js';
+
+// the morning sky, by height above the street in blocks
+const SKY = [[-2, '#f0d8ae'], [1.2, '#ecd9b4'], [3.4, '#cdd4c3'], [6.5, '#a4c2c8'], [12, '#82abc1'], [24, '#6894b3'], [55, '#456c93']];
+const AIR = '#9dbccd'; // the colour the distance turns
+const TREES = ['tree-jacaranda', 'tree-frangipani', 'tree-jacaranda', 'tree-palm'];
+const RANK = { upright: 0, brace: 1, beam: 2, ladder: 4, plank: 5, rail: 6, foot: 7, cap: 7, joint: 8, cloth: 9 };
+
+export function drawScene(r, scene, now) {
+  const { cam, view } = scene;
+  // each layer is seen from its own place and at its own size: eye, z, and what of it is on screen
+  let eye; let z; let left; let right; let bottom; let top;
+  const from_ = (at) => { eye = at; z = at.zoom; left = at.x - view.w / 2 / z - 1; right = at.x + view.w / 2 / z + 1; bottom = at.y - view.h / 2 / z - 1.2; top = at.y + view.h / 2 / z + 1.2; };
+  from_(cam);
+  const X = (x) => view.w / 2 + (x - eye.x) * z;
+  const Y = (y) => view.h / 2 - (y - eye.y) * z;
+  const seen = (x, y, w = 1, h = 1) => x < right && x + w > left && y < top && y + h > bottom;
+  const places = r.places;
+
+  /** A piece with its bottom left at (x, y). part: how much of its height to show, from the bottom (repeating pieces only).
+   *  Only the part of a piece that has anything in it is drawn. */
+  function sprite(name, x, y, w = PIECES[name].w, h = PIECES[name].h, tint, alpha = 1, part = 1, flip = false) {
+    const p = places[name];
+    const x0 = X(x + w * (flip ? 1 - p.r : p.l)); const x1 = X(x + w * (flip ? 1 - p.l : p.r));
+    const y0 = Y(y + h * (part < 1 ? part : 1 - p.t)); const y1 = Y(y + h * (part < 1 ? 0 : 1 - p.b));
+    r.quad(x0, y0, x1, y0, x1, y1, x0, y1, flip ? p.u1 : p.u0, part < 1 ? p.v1 - (p.v1 - p.v0) * part : p.v0, flip ? p.u0 : p.u1, p.v1, tint, alpha);
+  }
+  /** A length of a repeating piece from a to b, as thick as the piece (or as given). */
+  function strip(name, ax, ay, bx, by, alpha = 1, thick = PIECES[name].h) {
+    const p = places[name]; const step = PIECES[name].w; const len = Math.hypot(bx - ax, by - ay); if (len < 0.01) return;
+    const dx = (bx - ax) / len; const dy = (by - ay) / len; const nx = -dy * thick / 2; const ny = dx * thick / 2;
+    for (let s = 0; s < len - 0.001; s += step) {
+      const e = Math.min(len, s + step); const px = ax + dx * s; const py = ay + dy * s; const qx = ax + dx * e; const qy = ay + dy * e;
+      r.quad(X(px + nx), Y(py + ny), X(qx + nx), Y(qy + ny), X(qx - nx), Y(qy - ny), X(px - nx), Y(py - ny), p.u0, p.v0, p.u0 + (p.u1 - p.u0) * ((e - s) / step), p.v1, undefined, alpha);
+    }
+  }
+  /** A piece repeated upwards (ladders). */
+  function stack(name, x, y0, y1, alpha = 1) {
+    const { w, h } = PIECES[name];
+    for (let y = y0; y < y1 - 0.001; y += h) sprite(name, x - w / 2, y, w, h, undefined, alpha, Math.min(1, (y1 - y) / h));
+  }
+  /** A repeating panel over a rectangle. */
+  function panel(name, x0, y0, x1, y1, alpha) {
+    const p = places[name]; const { w, h } = PIECES[name];
+    for (let x = x0; x < x1 - 0.001; x += w) for (let y = y1; y > y0 + 0.001; y -= h) {
+      const wide = Math.min(w, x1 - x); const tall = Math.min(h, y - y0);
+      r.quad(X(x), Y(y), X(x + wide), Y(y), X(x + wide), Y(y - tall), X(x), Y(y - tall), p.u0, p.v0, p.u0 + (p.u1 - p.u0) * (wide / w), p.v0 + (p.v1 - p.v0) * (tall / h), undefined, alpha);
+    }
+  }
+  const solid = (x, y, w, h, colour, alpha) => r.fade(X(x), Y(y + h), w * z, h * z, rgb(colour), rgb(colour), alpha);
+
+  // ---- sky ----
+  const [ceiling, deepest] = SKY.at(-1);
+  if (top > ceiling) r.fade(0, 0, view.w, Y(ceiling) + 0.5, rgb(deepest), rgb(deepest));
+  for (let i = 0; i + 1 < SKY.length; i++) {
+    const [low, a] = SKY[i]; const [high, b] = SKY[i + 1];
+    if (high < bottom || low > top) continue;
+    r.fade(0, Y(high), view.w, (high - low) * z + 0.5, rgb(b), rgb(a));
+  }
+  // flat clouds, further off than the street
+  for (let i = 0; i < 22; i++) {
+    const w = 3.2 + unit('cloudw', i) * 4; const x = i * 7.3 - 22 + unit('cloudx', i) * 5 + (cam.x - WIDTH / 2) * 0.55; const y = 7 + unit('cloudy', i) * 30;
+    if (seen(x, y, w, w / 4)) sprite('cloud', x, y, w, w / 4, undefined, 0.4 + unit('clouda', i) * 0.3);
+  }
+  r.fade(0, Y(1.7), view.w, 1.7 * z, rgb('#f4dfba'), rgb('#f4dfba'), 0, 0.45);
+
+  // ---- street ----
+  const from = Math.floor(left) - 1; const to = Math.ceil(right) + 1;
+  for (let x = from; x < to; x++) { sprite('footpath', x, -0.42); sprite('kerb', x, -0.56); }
+  for (let x = from - ((from % 2) + 2) % 2; x < to; x += 2) sprite('road', x, -2.06);
+  if (bottom < -2.06) solid(left, bottom, right - left, -2.06 - bottom, '#262735', 1);
+
+  /** The step of hillside a layer stands on, down to the street, with trees along its bank. */
+  function hill(n) {
+    const high = RISE[n]; if (bottom > high || top < 0) return;
+    r.fade(0, Y(high), view.w, high * z + 0.5, rgb('#8da37c'), rgb('#5f7560'));
+    r.fade(0, Y(high), view.w, Math.max(1.5, 0.04 * z), rgb('#c9cfa6'), rgb('#c9cfa6'), 0.45);
+    // (the trees slide with their own layer)
+    const front = eye; from_(layerCamera(cam, n)); const drop = (high - RISE[n - 1]) / SCALE[n]; // the bank, in this layer's floors
+    // (some canopies reach over the crest, so that it does not read as a ruled line)
+    for (let i = Math.floor((left - 2) / 1.15); i * 1.15 < right + 1; i++) {
+      if (unit('hill', n, i) < 0.28) continue;
+      const name = TREES[Math.floor(unit('hilltree', n, i) * TREES.length)]; const tall = 0.6 + unit('hillsize', n, i) ** 2 * 0.8;
+      const wide = (PIECES[name].w / PIECES[name].h) * tall;
+      sprite(name, i * 1.15 + unit('hillx', n, i) * 0.6, -Math.min(drop * 0.94, tall * 0.72), wide, tall);
+    }
+    from_(front);
+  }
+
+  // ---- the layers, back to front ----
+  const air = rgb(AIR); const active = scene.active;
+  for (let n = scene.far; n >= 0; n--) {
+    const layer = scene.layers[n]; const solidity = n < active ? GHOST : 1;
+    // the one being worked on is hazed only half as much, so that the work can be seen
+    r.air(air, n === active ? HAZE[n] / 2 : HAZE[n], solidity);
+    from_(cam);
+    if (n > 0) hill(n);
+    from_(layerCamera(cam, n));
+    // ---- supports that stay ----
+    for (const s of layer.supports) {
+      if (s.x1 < left || s.x0 > right || s.y < bottom - 1) continue;
+      const member = `${s.material}-member`; const thick = PIECES[member].h;
+      for (const part of s.sorted ??= s.parts.slice().sort((a, b) => RANK[a.part] - RANK[b.part])) {
+        const grow = supportGrow(part.stage, now - (scene.partBorn.get(part.key) ?? -100)); if (grow <= 0) continue;
+        if (part.bx === undefined) {
+          const name = part.part === 'foot' ? `${s.material}-foot` : part.part === 'cap' ? 'timber-cap' : `${s.material}-joint`;
+          const { w, h } = PIECES[name]; sprite(name, part.ax - w / 2, part.part === 'foot' ? part.ay : part.ay - h / 2, w, h, undefined, grow);
+          continue;
+        }
+        const bx = part.ax + (part.bx - part.ax) * grow; const by = part.ay + (part.by - part.ay) * grow;
+        if (part.part === 'cloth') panel('cloth', part.ax, part.by - (part.by - part.ay) * grow, part.bx, part.by, 0.7);
+        else if (part.part === 'ladder') stack('ladder', part.ax, part.ay, by);
+        else if (part.part === 'plank') strip('plank', part.ax, part.ay, bx, by);
+        else if (part.part === 'rail') { const p = places.rail; for (let x = part.ax; x < bx - 0.001; x += 1) { const w = Math.min(1, bx - x); r.quad(X(x), Y(part.ay + 0.36), X(x + w), Y(part.ay + 0.36), X(x + w), Y(part.ay), X(x), Y(part.ay), p.u0, p.v0, p.u0 + (p.u1 - p.u0) * w, p.v1); } }
+        else strip(member, part.ax, part.ay, bx, by, 1, part.part === 'brace' ? thick * 0.72 : thick);
+      }
+    }
+
+    // ---- blocks being taken away ----
+    for (const g of scene.gone) {
+        if (g.layer !== n) continue;
+      const age = (now - g.born) / 0.4; if (age >= 1 || !seen(g.x, g.y)) continue;
+      sprite(g.wall, g.x + age * 0.08, g.y, 1 - age * 0.16, 1, rgb(g.tint), 1 - age, 1 - age * 0.7);
+      for (let i = 0; i < 4; i++) { const s = 0.35 + age * 0.7; sprite('dust', g.x + unit('dust', g.x, g.y, i) * 0.9 - s / 2 + 0.05, g.y + unit('dusty', g.x, g.y, i) * 0.5 - s / 2 + age * 0.3, s, s, undefined, (1 - age) * 0.8); }
+    }
+
+    /** A piece drawn smaller or fainter about the middle of its foot. */
+    const popped = (it, { scale, alpha }) => sprite(it.piece, it.x + (it.w * (1 - scale)) / 2, it.y + (it.h * (1 - scale)) * 0.35, it.w * scale, it.h * scale, it.tint ? rgb(it.tint) : undefined, alpha, 1, it.flip);
+
+    /** Buildings and what is round them; or, with front, what stands along the street in front of everything built. */
+    const things = (front) => {
+      for (const it of layer.items) {
+        if (!!it.front !== front || !seen(it.x, it.y, it.w, it.h)) continue;
+        if (it.words) { scene.sign(r, it.piece, it.words, X(it.x), Y(it.y + it.h), it.w * z, it.h * z); continue; }
+        const born = scene.born.get(it.cell);
+        const tint = it.tint ? rgb(it.tint) : undefined;
+        const came = scene.fresh.size ? scene.fresh.get(it.id) : undefined;
+        if (came !== undefined) { const p = popIn(now - came); if (p) popped(it, p); continue; }
+        if (born === undefined) {
+          if (!it.shade) { sprite(it.piece, it.x, it.y, it.w, it.h, tint, 1, 1, it.flip); continue; }
+          const p = places[it.piece]; const x0 = X(it.x); const x1 = X(it.x + it.w); const y0 = Y(it.y + it.h); const y1 = Y(it.y);
+          r.shaded(x0, y0, x1, y0, x1, y1, x0, y1, p.u0, p.v0, p.u1, p.v1, tint, it.shade); continue;
+        }
+        const k = reveal(it.stage, now - born); if (k <= 0) continue;
+        if (it.stage === 1 && it.z === 10) sprite(it.piece, it.x, it.y, it.w, it.h, tint, 1, k);
+        else sprite(it.piece, it.x, it.y + (1 - k) * 0.09, it.w, it.h, tint, k, 1, it.flip);
+      }
+      // (and those on their way out)
+      for (const gone of scene.leaving) { if (gone.layer !== n || !!gone.item.front !== front) continue; const p = popOut(now - gone.born); if (p && seen(gone.item.x, gone.item.y, gone.item.w, gone.item.h)) popped(gone.item, p); }
+    };
+    things(false);
+    // ---- buildings drawn with the Pen or Quick stand in front of the blocks of their layer ----
+    scene.drawn?.(r, n);
+    things(true);
+
+    // ---- the scaffold round anything new ----
+    const site = `${scene.siteMaterial}-member`; const thick = PIECES[site].h * 0.85;
+    for (const [cell, born] of scene.born) {
+      const at = scene.cellXY(cell); if (!at || at.layer !== n || !seen(at.x - 0.2, at.y, 1.4, 1.3)) continue;
+      for (const part of siteParts(at.x, at.y)) {
+        const s = siteState(part, now - born); if (!s) continue;
+        const bx = part.ax + (part.bx - part.ax) * s.grow; const by = part.ay + (part.by - part.ay) * s.grow;
+        if (part.part === 'cloth') panel('cloth', part.ax, part.by - (part.by - part.ay) * s.grow, part.bx, part.by, s.alpha * 0.55);
+        else if (part.part === 'plank') strip('plank', part.ax, part.ay, bx, by, s.alpha);
+        else strip(site, part.ax, part.ay, bx, by, s.alpha, part.part === 'brace' ? thick * 0.7 : thick);
+      }
+    }
+  }
+  r.air(air);
+  from_(layerCamera(cam, active));
+
+  // ---- where the finger or pointer is ----
+  const mark = scene.mark;
+  if (mark) {
+    const { x, y, w, h, colour, fill } = mark; const t = Math.max(2 / z, 0.025);
+    solid(x, y, w, h, colour, fill);
+    solid(x, y, w, t, colour, 0.95); solid(x, y + h - t, w, t, colour, 0.95); solid(x, y + t, t, h - t * 2, colour, 0.95); solid(x + w - t, y + t, t, h - t * 2, colour, 0.95);
+  }
+}
