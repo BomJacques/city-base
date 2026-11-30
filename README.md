@@ -51,7 +51,7 @@ Five depths, chosen on the strip at the top left (**1** is the front). Everythin
 
 For a Tobii Dynavox I-Series or any other device that turns the eyes into a pointer. A web page cannot read an eye tracker itself.
 
-- **Turn it on** with the eye button at the top (the device does the clicking), or open the address ending `#gaze` (device clicks) or `#gaze-hold` (look and hold). The choice is remembered.
+- **Opt in** from the menu: **Eye gaze, Device clicks** or **Look and hold**. The game always starts with eye gaze off; the hold time is remembered.
 - **Screen:** tools down the left, big arrows, Closer, Further, Undo, Redo, Layer, Menu and **Rest** down the right, one row of large choices along the bottom with **More** for the rest. Blocks are shown large.
 - **No dragging:** one spot at a time. A click that wanders still counts as one spot.
 - **Device clicks:** use the device's own dwell or switch clicking.

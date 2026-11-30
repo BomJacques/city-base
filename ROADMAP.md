@@ -40,7 +40,7 @@ On this computer the folder is called `citybase/`.
 
 ## Added: eye gaze (1 December 2026)
 
-"Can we add an eye gaze functionality option for use on a tobii device?" Your picks: TD I-Series (Windows); the device's clicking and the game's own look-and-hold, switchable; Blocks and Street first; large (not extra large) targets. **Built, not yet tried on a device.** Later: Pen drawing by eye, moving a placed thing by eye.
+"Can we add an eye gaze functionality option for use on a tobii device?" Your picks: TD I-Series (Windows); the device's clicking and the game's own look-and-hold, switchable; Blocks and Street first; large (not extra large) targets. **Built, not yet tried on a device.** Then: "I want eye gaze as a opt in function in the menu, not start up into eye gaze": it is chosen in the menu and the game always starts with it off. Later: Pen drawing by eye, moving a placed thing by eye.
 
 ## Phases
 

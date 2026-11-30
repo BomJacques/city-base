@@ -57,7 +57,6 @@ const ICONS = {
   undo: icon('<path d="M9 7 4 12l5 5"/><path d="M4 12h10a5 5 0 0 1 0 10h-2"/>'), redo: icon('<path d="m15 7 5 5-5 5"/><path d="M20 12H10a5 5 0 0 0 0 10h2"/>'),
   menu: icon('<path d="M4 7h16M4 12h16M4 17h16"/>'), plus: icon('<path d="M12 5v14M5 12h14"/>'), minus: icon('<path d="M5 12h14"/>'),
   street: icon('<path d="M3 20h18M7 20V9M17 20v-6"/><circle cx="7" cy="6" r="3"/><path d="M14 14h6l-1-4h-4Z"/>'),
-  eye: icon('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'),
   fit: icon('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'), build: icon('<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M12 8v8M8 12h8"/>'),
   change: icon('<path d="M4 9a8 8 0 0 1 13.5-3.5L20 8M20 3v5h-5M20 15a8 8 0 0 1-13.5 3.5L4 16M4 21v-5h5"/>'),
   erase: icon('<path d="m7 20-4-4a2 2 0 0 1 0-3l9-9a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-8 8Z"/><path d="m8.5 8.5 7 7M7 20h13"/>'),
@@ -71,7 +70,6 @@ app.innerHTML = `
   <div class="seg modes" role="group" aria-label="Play mode">${MODES.map(([v, n]) => `<button data-mode="${v}" data-testid="mode-${v}">${n}</button>`).join('')}</div>
   <button class="ib" data-testid="undo" aria-label="Undo">${ICONS.undo}</button>
   <button class="ib" data-testid="redo" aria-label="Redo">${ICONS.redo}</button>
-  <button class="ib" data-testid="gaze-toggle" aria-label="Eye gaze">${ICONS.eye}</button>
   <button class="ib" data-testid="menu" aria-label="Menu" aria-expanded="false">${ICONS.menu}</button>
 </header>
 <nav class="rail" data-testid="gaze-rail" aria-label="Eye gaze controls">
@@ -158,7 +156,6 @@ function load() {
     for (const [k, n] of [['look', DRAWN_KINDS], ['colour', DRAWN_KINDS], ['sketch', SKETCH_KINDS]]) if (Number.isInteger(data.ui?.[k]) && data.ui[k] >= 0 && data.ui[k] < n) ui[k] = data.ui[k];
     if (Object.hasOwn(TIDY, data.ui?.tidy)) ui.tidy = data.ui.tidy;
     if (DEPTHS.includes(data.ui?.layer)) ui.layer = data.ui.layer;
-    if (GAZE_MODES.some(([m]) => m === data.ui?.gaze)) ui.gaze = data.ui.gaze;
     if (Object.hasOwn(HOLDS, data.ui?.hold)) ui.hold = data.ui.hold;
     if (GROUPS.some((g) => g.id === data.ui?.group)) ui.group = data.ui.group;
     for (const g of GROUPS) { const k = data.ui?.picks?.[g.id]; if (isKind(k) && groupOf(k) === g.id) ui.picks[g.id] = k; }
@@ -614,13 +611,12 @@ el('clear').addEventListener('click', () => {
 function setGaze(mode) {
   if (!GAZE_MODES.some(([m]) => m === mode)) return;
   const was = gazing(); ui.gaze = mode; resting = false; mark = null; closeName();
-  if (gazing()) { if (ui.mode !== 'blocks') setMode('blocks'); if (ui.tool === 'move') ui.tool = 'build'; }
+  if (gazing()) { ui.mode = 'blocks'; lastShape = null; if (ui.tool === 'move') ui.tool = 'build'; }
   if (mode === 'off') closeMenu();
   buttons(); saveSoon(); gaze?.wake();
   // blocks big enough to look at, once the screen has taken its new shape
   if (gazing() && !was) requestAnimationFrame(() => { if (cam && cam.zoom < GAZE_ZOOM) zoomStep(GAZE_ZOOM / cam.zoom); buttons(); });
 }
-el('gaze-toggle').addEventListener('click', () => { setGaze(gazing() ? 'off' : 'device'); if (gazing()) toast('Eye gaze is on. The menu can switch to look and hold.', 3.5); });
 for (const b of $$('[data-gaze]')) b.addEventListener('click', () => setGaze(b.dataset.gaze));
 for (const b of $$('[data-hold]')) b.addEventListener('click', () => { ui.hold = b.dataset.hold; buttons(); saveSoon(); });
 for (const b of $$('[data-more]')) b.addEventListener('click', () => { pages[b.dataset.more] = (pages[b.dataset.more] ?? 0) + 1; turnPages(); });
@@ -802,9 +798,6 @@ const gaze = renderer ? createGaze({
   // taking away is worth a longer look
   factor: () => (ui.tool === 'erase' ? 1.5 : 1), street: (x, y) => tap(x, y),
 }) : null;
-// an address ending in #gaze (the device clicks) or #gaze-hold (look and hold) starts that way
-const asked = { '#gaze': 'device', '#gaze-hold': 'dwell' }[location.hash]; if (asked) ui.gaze = asked;
-if (ui.gaze !== 'off') { ui.mode = 'blocks'; if (ui.tool === 'move') ui.tool = 'build'; }
 if (!renderer) {
   stage.innerHTML = '<p class="cannot">This browser cannot draw the street (it needs WebGL 2). A recent Safari, Chrome, Edge or Firefox will do it.</p>';
 } else {
