@@ -14,6 +14,7 @@
 //   busstop   now and then along a built stretch
 //   car       parked at the kerb here and there in front of buildings
 //   hoarding  now and then on a roof two or more bays wide, well apart from the next
+//   kit-*     odds and ends on other roofs, to suit the building under: chimneys, tanks, a clothes hoist, antennas, a cat
 // (the last four of the street also follow buildings drawn with the Pen or Quick)
 import { cellAt, WIDTH } from './city.js';
 import { LINKS } from './styles.js';
@@ -36,7 +37,7 @@ const STREET = {
 };
 const TREES = ['tree-jacaranda', 'tree-palm', 'tree-frangipani', 'tree-poinciana', 'tree-fig'];
 /** The order things are found in under a finger: small things before the big ones behind them. */
-const ORDER = ['car', 'busstop', 'powerpole', 'wares', 'street', 'pole', 'tree', 'terrace', 'aerial', 'hoarding', 'garden', 'lamp', 'washing', 'sky', 'arcade', 'tunnel', 'side'];
+const ORDER = ['car', 'busstop', 'powerpole', 'wares', 'street', 'pole', 'tree', 'terrace', 'aerial', 'hoarding', 'kit-brick', 'kit-flats', 'kit-office', 'garden', 'lamp', 'washing', 'sky', 'arcade', 'tunnel', 'side'];
 
 /** The things on a layer, in the same form as links: { id, type, x0, x1, y, h (rows it takes up), near, choice }. */
 export function findThings(city, layer = 0, links = []) {
@@ -104,6 +105,14 @@ export function findThings(city, layer = 0, links = []) {
     if (y < 2 || !next || c.style === 'office' || next.style === 'office' || at(c.x + 1, y) || c.x - lastBoard < 10 || unit('hoarding', c.x, y) >= 0.3) continue;
     if (!free(c.x, c.x + 2, y) || !free(c.x, c.x + 2, y + 1) || out.some((t) => t.y === y && t.x0 < c.x + 2 && t.x1 > c.x)) continue;
     lastBoard = c.x; add('hoarding', c.x, c.x + 2, y, c, pick(['hoarding-paint', 'hoarding-soap', 'hoarding-drink'], 'board', c.x, y), 2);
+  }
+
+  // ---- odds and ends on the other roofs, never two side by side ----
+  for (const c of roofs.slice().sort((a, b) => a.x - b.x || a.y - b.y)) {
+    const y = c.y + 1; const type = `kit-${c.style}`;
+    if (unit('kit', c.x, y) >= { brick: 0.2, flats: 0.28, office: 0.34 }[c.style] || !free(c.x, c.x + 1, y)) continue;
+    if (out.some((t) => t.y <= y && t.y + t.h > y && t.x0 <= c.x && t.x1 > c.x) || out.some((t) => t.type.startsWith('kit-') && t.y === y && Math.abs(t.x0 - c.x) < 2)) continue;
+    add(type, c.x, c.x + 1, y, c, pick(LINKS[type].slice(0, -1), 'kitwhat', c.x, y));
   }
 
   // ---- the open ground beside buildings ----

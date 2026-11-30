@@ -55,6 +55,15 @@ export const PIECES = {
   'foot-posters': P(0.36, 0.5, { scale: 0.52 }), 'foot-icecream': P(0.3, 0.52, { scale: 0.52 }), 'foot-crates': P(0.72, 0.42, { scale: 0.46 }), 'foot-flowers': P(0.62, 0.44, { scale: 0.46 }),
   'foot-rack': P(0.68, 0.56, { scale: 0.46 }), 'foot-table': P(0.8, 0.52, { scale: 0.46 }), 'foot-boxes': P(0.52, 0.4, { scale: 0.46 }), 'foot-bin': P(0.28, 0.46, { scale: 0.52 }),
   'foot-bubbler': P(0.26, 0.48, { scale: 0.52 }), 'foot-bikes': P(0.8, 0.46, { scale: 0.46 }), 'foot-planter': P(0.6, 0.44, { scale: 0.46 }), 'foot-bollard': P(0.12, 0.36, { scale: 0.52 }), 'foot-dog': P(0.4, 0.34, { scale: 0.52 }),
+  // hoods, screens and services on the walls
+  'hood-tin': P(0.82, 0.24, { tint: true, scale: 0.5 }), 'screen-louvre': P(0.84, 0.62, { scale: 0.45 }), 'balc-lattice': P(1, 0.52, { scale: 0.6, tile: 'x' }),
+  'fit-gas': P(0.22, 0.34, { scale: 0.55 }), 'fit-meter': P(0.18, 0.26, { scale: 0.55 }), 'fit-junction': P(0.13, 0.16, { scale: 0.55 }), 'fit-conduit': P(0.06, 1, { scale: 0.55, tile: 'y' }),
+  'fit-cable': P(1, 0.18, { scale: 0.45 }), 'fit-lamp': P(0.12, 0.17, { scale: 0.55 }), 'fit-dish': P(0.22, 0.24, { scale: 0.55 }),
+  // more for the roofs
+  'roof-hoist': P(1.1, 0.95, { scale: 0.42 }), 'roof-tank': P(0.7, 0.85, { scale: 0.42 }), 'roof-chimney': P(0.31, 0.62, { scale: 0.45 }), 'roof-whirly': P(0.26, 0.42, { scale: 0.5 }),
+  'roof-skylight': P(0.66, 0.34, { scale: 0.45 }), 'roof-cat': P(0.36, 0.3, { scale: 0.5 }), 'roof-cooling': P(0.82, 0.72, { scale: 0.42 }), 'roof-antenna': P(0.56, 1.25, { scale: 0.4 }), 'roof-whip': P(0.3, 1.34, { scale: 0.4 }),
+  // wear
+  peel: P(0.44, 0.34, { scale: 0.4 }), rust: P(0.14, 0.4, { scale: 0.4 }), mould: P(0.8, 0.4, { scale: 0.34 }), crack: P(0.3, 0.5, { scale: 0.4 }), boards: P(0.5, 0.4, { scale: 0.4 }),
   // seen in a window
   'in-blind': P(0.5, 0.3, { scale: 0.4 }), 'in-curtain': P(0.4, 0.5, { tint: true, scale: 0.4 }), 'in-cat': P(0.18, 0.2, { scale: 0.5 }), 'in-plant': P(0.2, 0.22, { scale: 0.5 }), 'in-lamp': P(0.2, 0.24, { scale: 0.5 }), 'in-person': P(0.24, 0.32, { scale: 0.5 }),
   // hoardings on the roofs

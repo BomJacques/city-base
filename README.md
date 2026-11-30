@@ -47,6 +47,21 @@ Five depths, chosen on the strip at the top left (**1** is the front). Everythin
 - Your things take the place of the game's own in the same spot. **Erase** takes either away; where a building stands behind one of the game's poles or trees, tap its foot.
 - Vehicles and crossings go on the front street only. Further layers take shops, footpath things, trees and poles.
 
+## Walls, roofs and wear
+
+All of this arrives by itself; **Change** taps any of it to another kind or takes it away.
+
+- **Services** on open sides, mostly by alleys: gas meters and meter boxes, conduit, junction boxes, sagging wires, small dishes, and lamps beside doors.
+- **Over windows:** some shops and flats get corrugated iron hoods, louvre sun screens or timber lattice (also under **Change, Balconies**).
+- **Roofs:** chimneys, vents, skylights, water tanks, a rotary clothes line, cooling towers, antennas and now and then a cat, to suit the building under them.
+- **Wear:** fresh paint, weathered, peeling, run-down. Old brick shops start the most weathered and office towers the least; a building looks a step older once plenty has been built since. **Change, Wear** sets it by hand.
+
+## Ways to build blocks
+
+Beside the three styles: **By height** (shops at the street, flats above, offices from the sixth floor up), **Surprise** (what you touch carries on; each new building is anyone's guess) and **Saved**.
+
+**Saved buildings:** **Change, Save** and tap a building (blocks or drawn) to keep a copy, up to eight. **Build, Saved**, pick one and tap to put it down again, with the same shape, windows, colours, wear and shop. An outline shows where it will go; red means no room. A drag looks around. **Forget** lets the chosen one go. Saved buildings stay when you start the street again.
+
 ## Alleys
 
 Where two different buildings stand side by side, each draws in its edge and a slim alley opens between them: shadow, a downpipe, sometimes a bin and a lamp, and sometimes washing or a small walkway across higher up. Bays that share a floor in one style are one building. Drawn buildings are made a little narrower to leave the same room, unless laid well over one another on purpose. **Between buildings** in the menu can leave the alleys plain. A wider lane stays open; Change can still put an arcade across it.

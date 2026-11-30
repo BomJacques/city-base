@@ -1,6 +1,6 @@
 # Longland St: plan
 
-Status on 30 November 2026: **Phase 1 (block building), Phase 1b (Pen and Quick play modes) and Phase 3a (layers) are built.** Alleys are now the default. **Phase 4 has a first pass** (automatic rules, shop signs, the front street) waiting for your iPad check. It runs as `LonglandSt.html`; nothing is online yet. The sprite sheet waits.
+Status on 1 December 2026: **Phases 1, 1b, 3a, 4 and 5 are built** and online. Your check of the automatic rules is still wanted before the Change button loses those jobs.
 
 A cozy side-view city builder set in a Brisbane-style city of the 1990s, drawn like a 1940s picture. You build upward from an empty street; the game fits the windows, pipes and scaffolding itself; your own art replaces mine.
 
@@ -50,7 +50,7 @@ Each phase ends with something to try. The next starts when you say so.
 | 2 | 1b. Pen and Quick play modes | Built |
 | 3 | 3a. Layers (from Phase 3) | Built |
 | 4 | 4. Automatic rules, shops and street | Built; your check of the rules, then Change goes |
-| 5 | 5. Walls, roofs and fine control | |
+| 5 | 5. Walls, roofs and fine control | Built |
 | 6 | 5b. Buildings instead of scaffolding | |
 | 7 | 3b. Zoom and distance (the rest of Phase 3) | |
 | 8 | 6. Movement | |
@@ -196,6 +196,8 @@ Not automated yet: balconies stacking in columns on flats beyond what the design
 **Moving layers:** shutter box and repeating slat, grille, flip sign.
 
 ### Phase 5: Walls, roofs and fine control
+
+**Built 1 December 2026.** Your choices: wall and roof things arrive by themselves (no placing them by hand; Change swaps or removes them), wear is automatic and can be adjusted, and a saved building stamps down whole. A choice you tap stays, which does the job of locking a detail. The rotary clothes line carries no brand name. Wear shows on block buildings only, not yet on Pen and Quick ones.
 
 **You can try:**
 - Balconies, window hoods, lattice and louvres.

@@ -3,7 +3,7 @@
 // Every edit is a list of changes { key, before, after }, so that it can be undone. A change marked pref is to one of the
 // remembered choices (a section's facade, or something between buildings) rather than to a block.
 import { unit } from './random.js';
-import { STYLES } from './styles.js';
+import { STYLES, STYLE_IDS } from './styles.js';
 
 export const WIDTH = 96;
 export const HEIGHT = 40;
@@ -85,6 +85,22 @@ export function addBlock(city, x, y, style, layer = 0) {
   const changes = []; const cell = { layer, x, y, style, order: city.next++ };
   change(city, changes, key(layer, x, y), { ...cell, ...section(city, cell), set: {} });
   return changes;
+}
+
+/** Puts a block down exactly as given (a saved building being stamped), if its place is free. */
+export function placeBlock(city, cell) {
+  if (!inside(cell.x, cell.y) || cellAt(city, cell.x, cell.y, cell.layer)) return [];
+  const changes = []; change(city, changes, key(cell.layer, cell.x, cell.y), cell); return changes;
+}
+
+/** The style a new block takes. choice: a style, or 'height' (shops at the street, flats above, offices higher up), or
+ *  'surprise' (whatever it touches carries on; a new building is anyone's guess). */
+export function styleFor(city, choice, x, y, layer = 0) {
+  if (choice === 'height') return y < 2 ? 'brick' : y < 6 ? 'flats' : 'office';
+  if (choice !== 'surprise') return choice;
+  const near = cellAt(city, x, y - 1, layer) ?? cellAt(city, x - 1, y, layer) ?? cellAt(city, x + 1, y, layer) ?? cellAt(city, x, y + 1, layer);
+  if (near && unit('surprise', x, y, city.next) < 0.85) return near.style;
+  return STYLE_IDS[Math.floor(unit('surprisewhat', x, y, city.next) * STYLE_IDS.length)];
 }
 
 export function removeBlock(city, x, y, layer = 0) {

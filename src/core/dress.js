@@ -7,7 +7,8 @@
 //                   stage (place in the building order: 1 wall, 2 windows and doors, 3 details, roof and awning), cell (key),
 //                   flip (mirrored left to right), shade (walls only: lightness at each corner, from the top left round) }
 import { cellAt, key, joined, setDetail, setPref, WIDTH, HEIGHT } from './city.js';
-import { STYLES, EXTRAS, PANELS, BALCONIES, TOP_NAMES, AWNINGS, AWNING_NAMES, LINKS, LINK_NAMES, PIECE_NAMES, TRADES, SIGNS, ADVERTS, DISPLAYS, FRONTS, GLASS } from './styles.js';
+import { STYLES, EXTRAS, PANELS, BALCONIES, TOP_NAMES, AWNINGS, AWNING_NAMES, LINKS, LINK_NAMES, PIECE_NAMES, TRADES, SIGNS, ADVERTS, DISPLAYS, FRONTS, GLASS, FITS, WEAR_NAMES } from './styles.js';
+import { wearOf, servicesOf } from './walls.js';
 import { thingsOn, isShop, isKind, isAction, tradeOf, stand, painted, givesWay, cleanName, shutter, STREET_TYPES, SHOP_WIDE, PAINTS } from './street.js';
 import { PIECES } from './pieces.js';
 import { spans } from './scaffold.js';
@@ -18,6 +19,8 @@ import { unit, pick } from './random.js';
 const DOOR = { brick: 'gnd-door', flats: 'gnd-flat-door', office: 'gnd-office-door' };
 const TONES = [0.9, 0.96, 1, 1, 1.07];
 const SHUT = ['gnd-shop-roller', 'gnd-shop-grille'];
+// how a wall's colour has fared: [lightness, how far toward the colour of old dirt]
+const FADE = [[1.045, 0], [1, 0], [0.98, 0.11], [0.93, 0.22]];
 /** Windows that fill their bay too fully to hang anything on. */
 const NO_EXTRAS = new Set(['win-balcony', 'win-stair', 'win-plant', 'win-core', 'gnd-podium']);
 const NO_AIRCON = new Set(['win-ribbon', 'win-curtain', 'win-french', 'win-wide']);
@@ -99,7 +102,7 @@ function lookOf(style, wing, cells, pref = {}, family = wing) {
     upper: s.mains.includes(pref.windows) ? pref.windows : kin.upper ?? kin.window,
     // (a tall tower carried its plant room on the roof)
     parapet: s.tops.includes(pref.top) ? pref.top : style === 'office' && top >= 6 && kin.top === 'plain' ? 'plant' : kin.top,
-    balcony: BALCONIES.some((b) => b.id === pref.balcony) ? pref.balcony : d.balcony ?? 'none',
+    balcony: BALCONIES.some((b) => b.id === pref.balcony) ? pref.balcony : d.balcony ?? shade(style, some('hoods')),
     shop: opened ? (FRONTS.includes(pref.ground) ? pref.ground : 'gnd-shop') : s.shops.includes(pref.ground) ? pref.ground : from(style !== 'brick' ? s.shops : some('shut') < 0.09 ? SHUT : s.shops.filter((f) => !SHUT.includes(f)), 'shop'),
     trade, chosen: trade !== undefined,
     name: cleanName(pref.name) || undefined, shut: pref.shut === 1,
@@ -109,6 +112,10 @@ function lookOf(style, wing, cells, pref = {}, family = wing) {
     pipeLeft: some('pipeside') < 0.5,
   };
 }
+
+/** What a design with no balconies of its own may still have over its windows: [chance as a running total, arrangement]. */
+const SHADES = { brick: [[0.14, 'tin'], [0.19, 'lattice']], flats: [[0.15, 'tin'], [0.24, 'louvres']], office: [] };
+const shade = (style, u) => SHADES[style].find(([to]) => u < to)?.[1] ?? 'none';
 
 /** Towers change their wall tone every eleven floors. Fixed by height, so it never shifts. */
 const zone = (y) => Math.floor(y / 11) % 2 === 1;
@@ -144,6 +151,7 @@ const THINGS = {
   powerpole: { z: 68, y: () => -0.12 },
   busstop: { z: 69, y: () => -0.12 },
   car: { z: 72, y: () => -1.12 },
+  'kit-brick': { z: 47, y: (l) => l.y + 0.02 }, 'kit-flats': { z: 47, y: (l) => l.y + 0.02 }, 'kit-office': { z: 47, y: (l) => l.y + 0.02 },
   hoarding: { z: 47 },
   wares: { z: 67, y: () => -0.07 },
   tree: { z: 66, y: () => -0.08 },
@@ -160,7 +168,7 @@ function topPiece(style, choice, middle) {
 /** The whole of one layer: { items: placed pieces from back to front, spots: Map of cell key to what is on that block,
  *  sections: Map of section key to { style, look, x0, x1, y0, y1 }, links }. */
 export function dress(city, layer = 0) {
-  const items = []; const spots = new Map();
+  const items = []; const spots = new Map(); const fits = [];
   const at = (x, y) => cellAt(city, x, y, layer);
   const cells = [...city.cells.values()].filter((c) => c.layer === layer).sort((a, b) => a.order - b.order);
 
@@ -174,6 +182,7 @@ export function dress(city, layer = 0) {
   for (const c of cells) { if (c.style === 'brick' || families.has(c)) continue; for (const o of joined(city, c)) families.set(o, c.wing); }
   for (const [id, list] of grouped) {
     const look = lookOf(list[0].style, list[0].wing, list, city.prefs.get(id), families.get(list[0]));
+    look.wear = wearOf(list[0].style, list[0].wing, city.next - list[0].order, city.prefs.get(id)?.wear);
     // posts stayed on street corners too
     if (list[0].style === 'brick' && !AWNINGS.includes(city.prefs.get(id)?.awning) && list.some((c) => c.y === 0 && cornerOf(c.x))) look.awning = 'posted';
     sections.set(id, { style: list[0].style, look, x0: look.bays[0], x1: look.bays.at(-1) + 1, y0: Math.min(...list.map((c) => c.y)), y1: look.top + 1, cells: list });
@@ -207,7 +216,9 @@ export function dress(city, layer = 0) {
     return (0.9 + 0.18 * mix) * (0.95 + 0.05 * Math.min(1, y / 2));
   };
   const place = (cell, piece, px, py, z, stage, tint = null, flip = false) => { const it = { piece, x: px, y: py, w: PIECES[piece].w, h: PIECES[piece].h, tint, z, stage, cell }; if (flip) it.flip = true; items.push(it); return it; };
-  const wallColour = (c) => { const w = sections.get(sectionKey(c)).look; return tone(STYLES[c.style].walls[w.colour], w.tone); };
+  /** A section's wall colour, as the years have left it. */
+  const faded = (base, w) => { const [light_, dirt] = FADE[w.wear]; return blend(tone(base, w.tone * light_), '#8f877a', dirt); };
+  const wallColour = (c) => { const w = sections.get(sectionKey(c)).look; return faded(STYLES[c.style].walls[w.colour], w); };
 
   // different buildings side by side leave a slim alley between them; their edges draw in to make it
   const alleys = findAlleys(city, layer);
@@ -239,7 +250,7 @@ export function dress(city, layer = 0) {
     const { x, y, style } = c; const k = key(layer, x, y); const s = STYLES[style];
     const id = sectionKey(c); const w = sections.get(id).look;
     const base = s.walls[w.colour]; const accent = s.accents[w.accent];
-    const wallTint = tone(base, w.tone); const trim = tone(base, w.tone * 1.14);
+    const wallTint = faded(base, w); const trim = tone(wallTint, 1.14); const worn = w.wear;
     const add = (piece, px, py, z, stage, tint = null) => place(k, piece, px, py, z, stage, tint);
     const left = at(x - 1, y); const right = at(x + 1, y); const above = at(x, y + 1); const below = at(x, y - 1);
     // a side is open if nothing is there, or only an alley
@@ -279,9 +290,11 @@ export function dress(city, layer = 0) {
       const it = add(`show-${TRADES[w.trade].id}`, x + (flipped ? 1 - dx - dw : dx), y + dy, 21, 2); it.w = dw; it.h = dh;
     }
 
-    // ---- now and then something to be seen in a window ----
+    // ---- now and then something to be seen in a window, or one boarded up ----
     const glass = y > 0 && GLASS[window];
-    if (glass && unit('life', x, y) < 0.3) {
+    if (glass && worn === 3 && style !== 'office' && unit('boarded', x, y) < 0.16) {
+      const it = add('boards', x + glass[0] - 0.02, y + glass[1] + glass[3] * 0.12, 21, 2); it.w = glass[2] + 0.04; it.h = glass[3] * 0.76;
+    } else if (glass && unit('life', x, y) < 0.3) {
       const [gx, gy, gw, gh] = glass;
       const what = pick(style === 'office' ? ['in-blind', 'in-blind', 'in-plant', 'in-person'] : ['in-blind', 'in-curtain', 'in-curtain', 'in-cat', 'in-plant', 'in-lamp', 'in-person'], 'inside', x, y);
       // blinds and curtains hang across the glass; the rest sit on the sill, off to one side
@@ -293,11 +306,20 @@ export function dress(city, layer = 0) {
       }
     }
 
-    // ---- weather ----
-    if (style !== 'office' && !kind) {
-      if (!above && unit('streaks', x, y) < 0.4) add('streaks', x, y + 0.45, 22, 1);
-      if (y === 0 && unit('grime', x) < 0.55) add('grime', x, 0, 23, 1);
-      if (y > 0 && unit('patch', x, y) < (rest ? 0.18 : 0.07)) add('patch', x + 0.05 + unit('patchx', x, y) * 0.4, y + 0.03 + unit('patchy', x, y) * 0.55, 12, 1);
+    // ---- weather and wear ----
+    if (!kind) {
+      const old = style !== 'office'; const often = [0, 1, 1.5, 1.8][worn]; const some_ = (what) => unit(what, x, y);
+      if ((old || worn >= 2) && !above && some_('streaks') < 0.4 * often) add('streaks', x, y + 0.45, 22, 1);
+      if (old && y === 0 && unit('grime', x) < 0.55 * often) add('grime', x, 0, 23, 1);
+      if (old && y > 0 && some_('patch') < (rest ? 0.18 : 0.07) * often) add('patch', x + 0.05 + some_('patchx') * 0.4, y + 0.03 + some_('patchy') * 0.55, 12, 1);
+      if (worn >= 2) {
+        const bad = worn === 3;
+        if (old && some_('peel') < (bad ? 0.65 : 0.38)) add('peel', x + 0.03 + some_('peelx') * 0.5, y + 0.04 + some_('peely') * 0.58, 12, 1);
+        // rust runs down from under a window
+        if (!rest && y > 0 && some_('rust') < (bad ? 0.5 : 0.24)) add('rust', x + (some_('rustx') < 0.5 ? 0.18 : 0.68), y - 0.08, 22, 3);
+        if (bad && some_('mould') < (y === 0 || !above ? 0.6 : 0.16)) add('mould', x + 0.1, y === 0 ? 0 : y + 0.6, 23, 1);
+        if (old && bad && some_('crack') < 0.24) add('crack', x + (some_('crackx') < 0.5 ? 0.04 : 0.66), y + 0.3 + some_('cracky') * 0.2, 12, 1);
+      }
     }
 
     // ---- courses and hoods that run along a section ----
@@ -348,6 +370,8 @@ export function dress(city, layer = 0) {
     else if (extra === 'vent') add(extra, x + 0.73, y + 0.05, 40, 3);
     else if (extra === 'window-box') add(extra, x + 0.2, y + 0.12, 40, 3);
     else if (extra === 'hood-canvas') add(extra, x + 0.12, y + 0.7, 40, 3, accent);
+    else if (extra === 'hood-tin') add(extra, x + 0.09, y + 0.69, 40, 3, blend(tone(accent, 1.25), '#8a6248', [0, 0, 0.2, 0.45][worn]));
+    else if (extra === 'screen-louvre') add(extra, x + 0.08, y + 0.15, 40, 3);
     else if (extra !== 'none') add(extra, x, y - 0.04, 43, 3, extra === 'balc-solid' ? trim : null);
 
     // ivy takes to plain wall low down when there is a tree close by
@@ -385,23 +409,42 @@ export function dress(city, layer = 0) {
 
     // ---- awnings over shops: each section has its own colour and kind ----
     if (trading(c) && w.awning !== 'none') {
+      // canvas fades, and iron rusts
+      const cloth = w.wear === 3 ? blend(accent, '#7d5a42', 0.5) : w.wear === 2 ? blend(accent, '#a89e90', 0.28) : accent;
       const [i, n] = awnings.get(c); const first = i === 0 || join; const last = i === n - 1 || (sameRight && sameRight.wing !== c.wing);
       if (w.awning === 'posted') {
         add('awning-shade', x, 0.5, 60, 3);
         if (first || (i % 2 === 0 && !last)) add('post', x + 0.015, 0, 61, 3);
         if (last) add('post', x + 0.895, 0, 61, 3);
-        add('awning', x, 0.7, 62, 3, accent);
+        add('awning', x, 0.7, 62, 3, cloth);
       } else {
         add('awning-shade', x, 0.55, 60, 3);
-        add('awning-flat', x, 0.76, 62, 3, accent);
+        add('awning-flat', x, 0.76, 62, 3, cloth);
         // some are striped canvas, and some let down a blind against the afternoon sun
         if (unit('stripes', c.wing) < 0.35) add('awning-stripe', x, 0.76, 62, 3);
-        if (unit('blind', c.wing) < 0.2 && DISPLAYS[window]) add('blind-drop', x, 0.56, 59, 3, tone(accent, 1.25));
+        if (unit('blind', c.wing) < 0.2 && DISPLAYS[window]) add('blind-drop', x, 0.56, 59, 3, tone(cloth, 1.25));
         if (first) add('tie', x + 0.03, 0.94, 63, 3);
         if (last) add('tie', x + 0.83, 0.94, 63, 3);
       }
     }
     for (let i = first_; i < items.length; i++) squeeze(items[i], x);
+
+    // ---- meters, wires and lamps, on an open side clear of the downpipe ----
+    if (!kind && !podium) {
+      const clearOf = (side) => (side < 0 ? openLeft && !(pipe && leftHand) : openRight && !(pipe && !leftHand));
+      const onAlley = (side) => alleys.has(side < 0 ? x : x + 1);
+      const side = [-1, 1].find((d) => clearOf(d) && onAlley(d)) ?? [-1, 1].find(clearOf) ?? [-1, 1].find(onAlley) ?? 0;
+      for (const f of servicesOf({ x, y, style, window, side, alley: side !== 0 && onAlley(side) })) {
+        const id_ = `l:${layer}:fit-${f.type}:${x}:${y}`; const kept = city.prefs.get(id_);
+        const choice = FITS[f.type].includes(kept) ? kept : f.auto;
+        const box_ = { x: f.x, w: f.w }; squeeze(box_, x);
+        if (choice !== 'none') {
+          const px = choice === f.auto ? box_.x : side < 0 ? box_.x : box_.x + box_.w - PIECES[choice].w;
+          const it = place(k, choice, px, f.y, 41, 3); if (choice === f.auto) it.w = box_.w;
+        }
+        fits.push({ id: id_, type: f.type, choice, side, x: box_.x, y: f.y, w: box_.w, h: f.h });
+      }
+    }
     if (alleys.has(x) || alleys.has(x + 1)) { const at_ = { x: spots.get(k).pipeX, w: 0 }; squeeze(at_, x); spots.get(k).pipeX = at_.x; }
   }
 
@@ -438,7 +481,10 @@ export function dress(city, layer = 0) {
     if (l.type === 'side') { add(l.choice, l.side > 0 ? l.x0 : l.x1 - PIECES[l.choice].w, l.y - 0.05, 47, null, l.side < 0); continue; }
     if (THINGS[l.type]) {
       const { z, y, each } = THINGS[l.type]; const piece = PIECES[l.choice];
-      if (l.type === 'aerial' && sections.get(sectionKey(l.near)).look.parapet === 'mast') continue;
+      const kit = l.type.startsWith('kit-');
+      if ((l.type === 'aerial' || kit) && sections.get(sectionKey(l.near)).look.parapet === 'mast') continue;
+      // (nothing else fits where a stair head stands)
+      if (kit && items.some((i) => i.cell === k && i.piece === 'core-top')) continue;
       const before = items.length;
       if (l.type === 'hoarding') {
         const under = items.filter((i) => /^(top|core-top)/.test(i.piece) && i.x < l.x1 - 0.1 && i.x + i.w > l.x0 + 0.1 && i.y > l.y - 0.5 && i.y < l.y + 0.5);
@@ -453,11 +499,11 @@ export function dress(city, layer = 0) {
       if (each) for (let x = l.x0; x < l.x1; x++) add(l.choice, x, y(l, piece), z);
       else if (l.type === 'car') add(l.choice, l.x0 + 0.5 - piece.w / 2, y(l, piece), z, PAINTS[Math.floor(unit('paint', l.x0) * PAINTS.length)], unit('facing', l.x0) < 0.3);
       else {
-        const roof = l.type === 'aerial' ? items.find((i) => i.cell === k && i.piece.startsWith('top-')) : null;
+        const roof = l.type === 'aerial' || kit ? items.find((i) => i.cell === k && i.piece.startsWith('top-')) : null;
         add(l.choice, (l.x0 + l.x1) / 2 - piece.w / 2, y(l, piece) + (roof ? roof.h - 0.12 : 0), z);
       }
       // things on a roof stay on their own side of an alley
-      if (['aerial', 'garden', 'terrace'].includes(l.type)) for (let i = before; i < items.length; i++) squeeze(items[i], Math.floor(items[i].x + items[i].w / 2));
+      if (kit || ['aerial', 'garden', 'terrace'].includes(l.type)) for (let i = before; i < items.length; i++) squeeze(items[i], Math.floor(items[i].x + items[i].w / 2));
       if (along) for (let i = before; i < items.length; i++) items[i].front = true;
       continue;
     }
@@ -497,7 +543,7 @@ export function dress(city, layer = 0) {
   }
 
   items.sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x);
-  return { items, spots, sections, links };
+  return { items, spots, sections, links, fits };
 }
 
 /** What is under a point on a block: { x, y, slot: 'window' | 'extra' | 'pipe' | 'top' | 'awning' }, or null if there is no block there. */
@@ -522,7 +568,7 @@ export function cycleDetail(city, dressed, at, layer = 0) {
 }
 
 /** The kinds of change that apply to a whole section at once. */
-export const SECTION_KINDS = ['facade', 'windows', 'top', 'balcony', 'ground', 'colour', 'awning'];
+export const SECTION_KINDS = ['facade', 'windows', 'top', 'balcony', 'ground', 'colour', 'awning', 'wear'];
 
 /** Taps a whole section round to its next facade, windows, top, balconies, ground floor, wall colour or awning. */
 export function cycleSection(city, dressed, at, what, layer = 0) {
@@ -536,7 +582,7 @@ export function cycleSection(city, dressed, at, what, layer = 0) {
   let label = '';
   if (what === 'facade') {
     const facade = (look.design + 1) % s.designs.length;
-    for (const n of Object.keys(pref)) if (!['colour', 'accent', 'trade', 'name', 'shut'].includes(n)) delete pref[n];
+    for (const n of Object.keys(pref)) if (!['colour', 'accent', 'trade', 'name', 'shut', 'wear'].includes(n)) delete pref[n];
     pref.facade = facade; release(['window', 'extra']); label = `Facade: ${s.designs[facade].name}`;
   } else if (what === 'windows') {
     pref.windows = next(s.mains, look.main); release(['window'], (c) => c.y > 0); label = PIECE_NAMES[pref.windows];
@@ -550,6 +596,8 @@ export function cycleSection(city, dressed, at, what, layer = 0) {
     pref.ground = next(s.shops, look.shop); release(['window'], (c) => c.y === 0); label = PIECE_NAMES[pref.ground];
   } else if (what === 'colour') {
     pref.colour = (look.colour + 1) % s.walls.length; label = `Wall colour ${pref.colour + 1} of ${s.walls.length}`;
+  } else if (what === 'wear') {
+    pref.wear = (look.wear + 1) % WEAR_NAMES.length; label = WEAR_NAMES[pref.wear];
   } else if (what === 'awning') {
     pref.awning = next(AWNINGS, look.awning); if (pref.awning === AWNINGS[0]) pref.accent = (look.accent + 1) % s.accents.length; label = AWNING_NAMES[pref.awning];
   }

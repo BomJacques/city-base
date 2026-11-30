@@ -316,13 +316,13 @@ test('a whole section can be tapped through every facade, and one tap undoes it'
   }
 });
 
-test('windows, tops, balconies, ground floors, colours and awnings go round for a whole section, and are saved', () => {
+test('windows, tops, balconies, ground floors, colours, awnings and wear go round for a whole section, and are saved', () => {
   for (const style of STYLE_IDS) {
     // (two bays: no section is narrower than that)
     const city = build([...row(style, 4, 5), ...row(style, 4, 5, 1), ...row(style, 4, 5, 2)]);
     const s = STYLES[style];
-    const counts = { windows: s.mains.length, top: s.tops.length, balcony: BALCONIES.length, ground: s.shops.length, colour: s.walls.length, awning: AWNINGS.length };
-    const read = { windows: 'main', top: 'parapet', balcony: 'balcony', ground: 'shop', colour: 'colour', awning: 'awning' };
+    const counts = { windows: s.mains.length, top: s.tops.length, balcony: BALCONIES.length, ground: s.shops.length, colour: s.walls.length, awning: AWNINGS.length, wear: 4 };
+    const read = { windows: 'main', top: 'parapet', balcony: 'balcony', ground: 'shop', colour: 'colour', awning: 'awning', wear: 'wear' };
     for (const what of SECTION_KINDS.filter((k) => k !== 'facade')) {
       const seen = new Set();
       for (let i = 0; i < counts[what]; i++) {
@@ -458,7 +458,8 @@ test('open ground beside a wall gets street things and trees; a lane gets its ar
   }
   assert.deepEqual([...seen].sort(), ['pole', 'street', 'tree']);
   const lane = build([['flats', 10, 0], ['flats', 13, 0]]);
-  assert.ok(findThings(lane, 0, []).filter((t) => !FRONT.includes(t.type)).every((t) => t.x0 < 10 || t.x0 > 13), 'nothing in the lane');
+  // (what is up on the roofs does not count)
+  assert.ok(findThings(lane, 0, []).filter((t) => !FRONT.includes(t.type) && !t.type.startsWith('kit-')).every((t) => t.x0 < 10 || t.x0 > 13), 'nothing in the lane');
 });
 
 test('ivy grows on plain wall near a tree and goes with the tree', () => {

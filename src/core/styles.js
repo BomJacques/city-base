@@ -81,7 +81,7 @@ export const STYLES = {
 export const STYLE_IDS = Object.keys(STYLES);
 
 /** What can sit below or around one window. */
-export const EXTRAS = ['none', 'aircon-box', 'aircon-slim', 'vent', 'window-box', 'hood-canvas', 'balc-lace', 'balc-timber', 'balc-steel', 'balc-solid', 'balc-planter'];
+export const EXTRAS = ['none', 'aircon-box', 'aircon-slim', 'vent', 'window-box', 'hood-canvas', 'hood-tin', 'screen-louvre', 'balc-lace', 'balc-timber', 'balc-steel', 'balc-solid', 'balc-planter', 'balc-lattice'];
 
 /** How a whole section can carry balconies. where: the first floor up, every floor, every other floor, or one bay. */
 export const BALCONIES = [
@@ -93,6 +93,9 @@ export const BALCONIES = [
   { id: 'planters', name: 'Planter boxes', piece: 'balc-planter', where: 'every' },
   { id: 'boxes', name: 'Window boxes', piece: 'window-box', where: 'every' },
   { id: 'canvas', name: 'Canvas sunshades', piece: 'hood-canvas', where: 'every' },
+  { id: 'tin', name: 'Iron window hoods', piece: 'hood-tin', where: 'every' },
+  { id: 'louvres', name: 'Louvre sun screens', piece: 'screen-louvre', where: 'every' },
+  { id: 'lattice', name: 'Timber lattice', piece: 'balc-lattice', where: 'first' },
 ];
 
 export const TOP_NAMES = {
@@ -125,7 +128,20 @@ export const LINKS = {
   busstop: ['bus-stop', 'none'],
   car: ['car-sedan', 'car-ute', 'car-wagon', 'car-van', 'car-taxi', 'none'],
   hoarding: ['hoarding-paint', 'hoarding-soap', 'hoarding-drink', 'none'],
+  // odds and ends on a roof, to suit the building under it
+  'kit-brick': ['roof-chimney', 'roof-whirly', 'roof-skylight', 'roof-tank', 'roof-cat', 'none'],
+  'kit-flats': ['roof-hoist', 'roof-tank', 'roof-whirly', 'roof-chairs', 'roof-plants', 'roof-cat', 'none'],
+  'kit-office': ['roof-cooling', 'roof-antenna', 'roof-whip', 'roof-tank', 'roof-whirly', 'none'],
 };
+/** The services on the outsides of walls, and the choices each can be tapped through (walls.js). */
+export const FITS = {
+  low: ['fit-gas', 'fit-meter', 'none'], run: ['fit-conduit', 'none'], box: ['fit-junction', 'fit-cable', 'fit-dish', 'none'], lamp: ['fit-lamp', 'none'],
+};
+export const FIT_NAMES = {
+  low: { 'fit-gas': 'Gas meter', 'fit-meter': 'Meter box', none: 'No meter' }, run: { 'fit-conduit': 'Conduit', none: 'No conduit' },
+  box: { 'fit-junction': 'Junction box', 'fit-cable': 'Wires', 'fit-dish': 'Dish', none: 'Bare wall' }, lamp: { 'fit-lamp': 'Door lamp', none: 'No lamp' },
+};
+export const WEAR_NAMES = ['Fresh paint', 'Weathered', 'Peeling', 'Run-down'];
 /** The shops a row can hold; each section of brick shops is one. wares: what it puts out on the footpath. */
 export const TRADES = [
   { id: 'butcher', name: 'Butcher', wares: 'street-aframe' }, { id: 'milkbar', name: 'Milk bar', wares: 'foot-icecream' },
@@ -172,6 +188,9 @@ export const LINK_NAMES = {
   busstop: { 'bus-stop': 'Bus stop', none: 'No bus stop' },
   car: { 'car-sedan': 'Sedan', 'car-ute': 'Ute', 'car-wagon': 'Station wagon', 'car-van': 'Van', 'car-taxi': 'Taxi', none: 'Empty kerb' },
   hoarding: { 'hoarding-paint': 'Paint hoarding', 'hoarding-soap': 'Soap hoarding', 'hoarding-drink': 'Lemonade hoarding', none: 'No hoarding' },
+  'kit-brick': { 'roof-chimney': 'Chimney', 'roof-whirly': 'Roof vent', 'roof-skylight': 'Skylight', 'roof-tank': 'Water tank', 'roof-cat': 'Cat', none: 'Bare roof' },
+  'kit-flats': { 'roof-hoist': 'Clothes hoist', 'roof-tank': 'Water tank', 'roof-whirly': 'Roof vent', 'roof-chairs': 'Deck chairs', 'roof-plants': 'Pot plants', 'roof-cat': 'Cat', none: 'Bare roof' },
+  'kit-office': { 'roof-cooling': 'Cooling tower', 'roof-antenna': 'Mobile antenna', 'roof-whip': 'Radio aerial', 'roof-tank': 'Water tank', 'roof-whirly': 'Roof vent', none: 'Bare roof' },
 };
 
 /** What each choice is called when it is tapped through. */
@@ -188,5 +207,5 @@ export const PIECE_NAMES = {
   'bridge-brick': 'Covered walkway', 'bridge-flats': 'Open walkway', 'bridge-office': 'Glass bridge',
   'over-brick': 'Sleepout', 'over-flats': 'Closed-in balcony', 'over-office': 'Glass box',
   blank: 'Plain wall', none: 'Nothing', 'aircon-box': 'Box air-conditioner', 'aircon-slim': 'Slim air-conditioner', vent: 'Vent',
-  'window-box': 'Window box', 'hood-canvas': 'Canvas sunshade', 'balc-lace': 'Iron lace balcony', 'balc-timber': 'Timber balcony', 'balc-steel': 'Steel balcony', 'balc-solid': 'Solid balcony', 'balc-planter': 'Planter balcony',
+  'window-box': 'Window box', 'hood-canvas': 'Canvas sunshade', 'hood-tin': 'Iron window hood', 'screen-louvre': 'Louvre screen', 'balc-lattice': 'Lattice balcony', 'balc-lace': 'Iron lace balcony', 'balc-timber': 'Timber balcony', 'balc-steel': 'Steel balcony', 'balc-solid': 'Solid balcony', 'balc-planter': 'Planter balcony',
 };
