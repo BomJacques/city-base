@@ -15,7 +15,7 @@ export const SUPPORT_CHOICES = ['auto', 'steel', 'timber', 'iron'];
 
 export const key = (layer, x, y) => `${layer},${x},${y}`;
 export const inside = (x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < WIDTH && y < HEIGHT;
-export const createCity = (name = 'My street') => ({ name, cells: new Map(), prefs: new Map(), drawn: new Map(), street: new Map(), next: 1, settings: { support: 'auto', connect: true, things: true } });
+export const createCity = (name = 'My street') => ({ name, cells: new Map(), prefs: new Map(), drawn: new Map(), street: new Map(), next: 1, settings: { support: 'auto', connect: true, things: true, fill: 'all' } });
 export const cellAt = (city, x, y, layer = 0) => city.cells.get(key(layer, x, y));
 
 const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]];
@@ -161,6 +161,8 @@ export function fromData(data) {
   if (SUPPORT_CHOICES.includes(data.settings?.support)) city.settings.support = data.settings.support;
   if (data.settings?.connect === false) city.settings.connect = false;
   if (data.settings?.things === false) city.settings.things = false;
+  // (how much building goes in under things held in the air: see infill.js)
+  if (['half', 'short', 'none'].includes(data.settings?.fill)) city.settings.fill = data.settings.fill;
   // remembered choices: what each may hold is checked again where it is used
   for (const [k, v] of Object.entries(data.prefs && typeof data.prefs === 'object' ? data.prefs : {})) {
     if (k.startsWith('l:') && typeof v === 'string') city.prefs.set(k, v);

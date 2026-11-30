@@ -8,7 +8,8 @@ import { layerCamera } from './core/layers.js';
 const BUDGET = 30e6; // pixels of drawn buildings held before the ones out of sight are given up
 const LARGEST = 2000; // the longest side of one building's picture
 
-export function createDrawnLayer(renderer, over) {
+/** legs(b): whether a building stands on its own stumps, or has something built in under it. */
+export function createDrawnLayer(renderer, over, legs = () => true) {
   const pictures = new Map(); // building → its picture on the chip
   const born = new Map(); // building → when it was drawn
   const scratch = canvasOf(1, 1); const trial = canvasOf(1, 1);
@@ -16,11 +17,13 @@ export function createDrawnLayer(renderer, over) {
   let stroke = null;
   let frameNo = 0; let sharpened = 0;
 
+  /** Changes when a building's stumps need painting again. */
+  const stance = (city, b) => `${footing(city, b)}|${legs(b)}`;
   const release = (b) => { const had = pictures.get(b); if (had) { renderer.drop(had.tex); pictures.delete(b); } };
   function paint(canvas, city, b, k) {
     const f = frameOf(plan(b)); const fine = Math.min(k, LARGEST / Math.max(f.w, f.h));
     canvas.width = Math.ceil(f.w * fine); canvas.height = Math.ceil(f.h * fine);
-    paintBuilding(canvas.getContext('2d'), b, fine, f.ox, f.oy, under(city, b));
+    paintBuilding(canvas.getContext('2d'), b, fine, f.ox, f.oy, under(city, b), legs(b));
     return { k: fine, ...f };
   }
   const seen = (f, cam, view) => {
@@ -44,7 +47,7 @@ export function createDrawnLayer(renderer, over) {
     /** After any change: lets go of buildings that have gone, and any whose stumps now stand differently. */
     sync(city, now, fresh = true) {
       const there = new Set(city.drawn.values());
-      for (const [b] of pictures) if (!there.has(b) || pictures.get(b).footing !== footing(city, b)) release(b);
+      for (const [b] of pictures) if (!there.has(b) || pictures.get(b).footing !== stance(city, b)) release(b);
       // (a Pen building simply appears; a Quick one springs up)
       for (const b of there) if (!born.has(b)) born.set(b, fresh && !b.family ? now : -100);
       for (const [b] of born) if (!there.has(b)) born.delete(b);
@@ -64,7 +67,7 @@ export function createDrawnLayer(renderer, over) {
         if (stale && !settled) more = true;
         if (!pic || (stale && settled && sharpened < 2)) {
           if (pic) { release(b); sharpened++; }
-          const made = paint(scratch, city, b, want); pic = { ...made, tex: r.upload(scratch), size: scratch.width * scratch.height, footing: footing(city, b) }; pictures.set(b, pic);
+          const made = paint(scratch, city, b, want); pic = { ...made, tex: r.upload(scratch), size: scratch.width * scratch.height, footing: stance(city, b) }; pictures.set(b, pic);
         } else if (stale) more = true;
         pic.used = frameNo;
         // a new building springs up from its foot

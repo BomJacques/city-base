@@ -27,9 +27,10 @@ export function autoMaterial(style, gap) {
  *   { part: 'foot' | 'cap' | 'joint', ax, ay, stage }                                             a fitting at a point
  *   { part: 'cloth', ax, ay, bx, by, stage }                                                      a panel from corner to corner
  */
-export function planSupports(occupied, { width, height, material = 'auto' }) {
+export function planSupports(occupied, { width, height, material = 'auto', take }) {
   const occ = (x, y) => (x >= 0 && x < width && y >= 0 && y < height ? occupied(x, y) : null);
-  return spans(occ, width, height).filter((s) => s.kind !== 'tunnel').map((s) => support(occ, s, material));
+  // (take: asked of each stretch, the material to scaffold it in, or nothing where building holds it instead)
+  return spans(occ, width, height).filter((s) => s.kind !== 'tunnel').flatMap((s) => { const m = take ? take(s) : material; return m ? [support(occ, s, m)] : []; });
 }
 
 /** Every stretch of floor with nothing under it: bays a to b on floor y, whether a building holds each end, and its kind. */

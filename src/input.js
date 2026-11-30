@@ -30,7 +30,8 @@ export function attachInput(el, on) {
     }
     if (pointers.size > 1) return;
     primary = e.pointerId; last = { x: p.x, y: p.y, t: e.timeStamp }; speed = { x: 0, y: 0 };
-    mode = on.pans(e) ? 'pan' : 'pending';
+    // (with eye gaze there is no dragging: a pointer that wanders between down and up still means that one spot)
+    mode = !on.still?.() && on.pans(e) ? 'pan' : 'pending';
     if (mode === 'pending') on.hover(p.x, p.y);
   });
 
@@ -43,7 +44,7 @@ export function attachInput(el, on) {
       const now = spread(); on.pan(now.x - last.x, now.y - last.y); on.zoom(now.x, now.y, now.d / last.d); last = now; return;
     }
     if (e.pointerId !== primary) return;
-    if (mode === 'pending' && Math.hypot(p.x - p.startX, p.y - p.startY) > SLOP) {
+    if (mode === 'pending' && !on.still?.() && Math.hypot(p.x - p.startX, p.y - p.startY) > SLOP) {
       mode = 'stroke'; strokeAt = performance.now() / 1000; on.strokeStart(p.startX, p.startY); last = { x: p.startX, y: p.startY };
     }
     // (with every point the Pencil reported in between, for a smooth drawn line)

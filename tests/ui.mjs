@@ -57,8 +57,8 @@ await swipe([m - 3, 1], [m - 1, 1]); check('one finger drawn along lays a row', 
 await q('undo').click(); check('undo takes the whole stroke back', (await count_()) === 1);
 await q('redo').click(); check('redo lays it again', (await count_()) === 4);
 await swipe([m - 3, 0], [m - 1, 0]); await q('style-flats').click(); await swipe([m + 2, 3], [m + 3, 3]);
-const sup = await ev(() => window.__longland.supports());
-check('blocks in mid-air are given supports', sup.length === 1 && sup[0].kind === 'legs' && sup[0].y === 3, sup);
+const under_ = await ev(() => window.__longland.held());
+check('blocks in mid-air are held up by building', under_.length === 1 && under_[0].treatment === 'mixed' && (await ev(() => window.__longland.supports())).length === 0, under_);
 await wait(250); await shot('going-up');
 await wait(2200);
 check('building settles, and the loop rests', !(await ev(() => window.__longland.busy())));
@@ -124,7 +124,8 @@ await q('menu').click(); await q('finger-build').click();
 check('the menu gives fingers back to building', !(await ev(() => window.__longland.ui().fingerMoves)));
 
 // ---------- menu ----------
-await q('support-timber').click(); check('scaffolding can be all timber', (await ev(() => window.__longland.supports())).every((s) => s.material === 'timber'));
+// (the scaffolding itself, which the menu can still ask for)
+await q('fill-none').click(); await q('support-timber').click(); check('scaffolding can be all timber', (await ev(() => window.__longland.supports())).every((s) => s.material === 'timber'));
 await q('support-auto').click(); await q('example').click(); await wait(3200); await q('zoom-fit').click(); await wait(600);
 const kinds = new Set((await ev(() => window.__longland.supports())).map((s) => s.kind));
 check('the example street goes in, with overhangs, bridges and legs', (await count_()) > n2 + 80 && kinds.has('strut') && kinds.has('bridge') && kinds.has('legs'), [...kinds]);
@@ -132,6 +133,7 @@ await shot('example');
 
 const shut = async () => { if (await q('menu-panel').isVisible()) await q('menu').click(); };
 const menu = async (item) => { if (!(await q('menu-panel').isVisible())) await q('menu').click(); await q(item).click(); };
+await menu('fill-all'); await shut();
 // ---------- between buildings ----------
 await q('zoom-fit').click(); await wait(600);
 const kindsOfLink = new Set((await ev(() => window.__longland.links())).map((l) => l.type));

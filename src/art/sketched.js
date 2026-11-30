@@ -26,7 +26,7 @@ const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); return `#${[16
 const overlap = (A, B) => A.flatMap(([a, b]) => B.map(([p, q]) => [Math.max(a, p), Math.min(b, q)]).filter(([m, n]) => n > m));
 
 /** Paints one into a context, k pixels to a floor, with the world point (ox, oy) at its top left. */
-export function paintSketched(c, b, k, ox, oy, others) {
+export function paintSketched(c, b, k, ox, oy, others, stumps = true) {
   const s = SKETCH_STYLES[b.style]; const wall = s.colours[b.colour]; const parts = b.parts; const pts = parts[0];
   const X = (x) => (x - ox) * k; const Y = (y) => (oy - y) * k;
   const shape = new Path2D(); pts.forEach(([x, y], i) => (i ? shape.lineTo(X(x), Y(y)) : shape.moveTo(X(x), Y(y)))); shape.closePath();
@@ -35,7 +35,7 @@ export function paintSketched(c, b, k, ox, oy, others) {
   const { x0, y0, x1, y1 } = box(pts);
 
   // legs under anything held in the air, down to the street or to a roof beneath
-  if (y0 > 0.1) {
+  if (y0 > 0.1 && stumps) {
     const legs = [];
     for (let x = x0 + 0.3; x < x1 - 0.2; x += 1.1) {
       const own = heights(parts, x); if (!own.length) continue; const top = Math.min(...own);

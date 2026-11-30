@@ -4,6 +4,7 @@ import { GROUPS, PAINTS, NAME_LONGEST, isAction, shopAt, nameShop, isKind, isSho
 import { layerCamera, simplify, used, furthest, RISE, SCALE } from './core/layers.js';
 import { drawnAt, turnDrawn, removeDrawn, retidy, under } from './core/drawn.js';
 import { fitAt, cycleFit } from './core/walls.js';
+import { FILL_SETTINGS, heldAt, heldBox, cycleHeld } from './core/infill.js';
 import { capture, captureDrawn, stamp, fits, footprint, readSaved, MOST_SAVED } from './core/saved.js';
 import { TIDY, box } from './core/shapes.js';
 import { DRAWN_STYLES, canvasOf, plan, paintBuilding, frameOf } from './art/drawn.js';
@@ -24,6 +25,8 @@ import { createSigns } from './art/signs.js';
 import { createRenderer, rgb } from './render/gl.js';
 import { drawScene } from './render/scene.js';
 import { attachInput } from './input.js';
+import { createGaze } from './gaze.js';
+import { HOLDS } from './core/dwell.js';
 
 const STORE = 'longlandst.v1';
 /** Saved buildings are kept apart from the street, so that starting again leaves them. */
@@ -37,11 +40,15 @@ const MODES = [['blocks', 'Blocks'], ['pen', 'Pen'], ['quick', 'Quick']];
 const HINTS = {
   blocks: 'Tap above the street to build.<br>Drag to lay several. Two fingers move and zoom.',
   pen: 'Draw round a shape and it fills with building.<br>An open line drops to the street. Tap a building for new windows.<br>Loose, Tidy and Crisp set how neat it comes out.',
+  gaze: 'Choose a spot above the street to build.<br>The arrows move the view. Rest stops everything.',
   quick: 'Tap: a small house, or another floor on a roof.<br>Level line: a row. Upright line: a tower.<br>Any other line: a roofline. Loop: that shape.',
 };
 /** What the Change tool can tap through, a section at a time. */
 const KINDS = [['facade', 'Facade'], ['windows', 'Windows'], ['top', 'Top'], ['balcony', 'Balconies'], ['ground', 'Ground'], ['colour', 'Colour'], ['wear', 'Wear'], ['save', 'Save']];
 const clock = () => performance.now() / 1000;
+/** Eye gaze: off, the device clicks, or look and hold. */
+const GAZE_MODES = [['off', 'Off'], ['device', 'Device clicks'], ['dwell', 'Look and hold']];
+const GAZE_ZOOM = 96; // the smallest a block is shown when eye gaze comes on, so that one is easy to look at
 const DEPTHS = [...Array(LAYERS).keys()];
 const DEPTH_NAMES = ['Front layer', 'Second layer', 'Third layer: less detail', 'Fourth layer: nearly silhouettes', 'Back layer: nearly silhouettes'];
 
@@ -50,6 +57,7 @@ const ICONS = {
   undo: icon('<path d="M9 7 4 12l5 5"/><path d="M4 12h10a5 5 0 0 1 0 10h-2"/>'), redo: icon('<path d="m15 7 5 5-5 5"/><path d="M20 12H10a5 5 0 0 0 0 10h2"/>'),
   menu: icon('<path d="M4 7h16M4 12h16M4 17h16"/>'), plus: icon('<path d="M12 5v14M5 12h14"/>'), minus: icon('<path d="M5 12h14"/>'),
   street: icon('<path d="M3 20h18M7 20V9M17 20v-6"/><circle cx="7" cy="6" r="3"/><path d="M14 14h6l-1-4h-4Z"/>'),
+  eye: icon('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'),
   fit: icon('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'), build: icon('<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M12 8v8M8 12h8"/>'),
   change: icon('<path d="M4 9a8 8 0 0 1 13.5-3.5L20 8M20 3v5h-5M20 15a8 8 0 0 1-13.5 3.5L4 16M4 21v-5h5"/>'),
   erase: icon('<path d="m7 20-4-4a2 2 0 0 1 0-3l9-9a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-8 8Z"/><path d="m8.5 8.5 7 7M7 20h13"/>'),
@@ -63,8 +71,12 @@ app.innerHTML = `
   <div class="seg modes" role="group" aria-label="Play mode">${MODES.map(([v, n]) => `<button data-mode="${v}" data-testid="mode-${v}">${n}</button>`).join('')}</div>
   <button class="ib" data-testid="undo" aria-label="Undo">${ICONS.undo}</button>
   <button class="ib" data-testid="redo" aria-label="Redo">${ICONS.redo}</button>
+  <button class="ib" data-testid="gaze-toggle" aria-label="Eye gaze">${ICONS.eye}</button>
   <button class="ib" data-testid="menu" aria-label="Menu" aria-expanded="false">${ICONS.menu}</button>
 </header>
+<nav class="rail" data-testid="gaze-rail" aria-label="Eye gaze controls">
+  ${[['left', '&#9664; Left', 'pan'], ['right', 'Right &#9654;', 'pan'], ['up', '&#9650; Up', 'pan'], ['down', 'Down &#9660;', 'pan'], ['closer', 'Closer', ''], ['further', 'Further', ''], ['undo', 'Undo', ''], ['redo', 'Redo', ''], ['layer', 'Layer 1', ''], ['menu', 'Menu', ''], ['rest', 'Rest', '']].map(([v, n, kind]) => `<button data-gz="${v}" data-testid="gz-${v}"${kind === 'pan' ? ' data-repeat="1"' : ''}>${n}</button>`).join('')}
+</nav>
 <main class="stage">
   <canvas data-testid="view" aria-label="The street"></canvas>
   <canvas class="over" data-testid="over" width="0" height="0" aria-hidden="true"></canvas>
@@ -82,19 +94,25 @@ app.innerHTML = `
     <button type="submit" data-testid="name-done">Done</button><button type="button" data-testid="name-cancel">Cancel</button>
   </form>
   <div class="menu" data-testid="menu-panel" hidden>
+    <fieldset class="eyes"><legend>Eye gaze</legend><div class="seg">${GAZE_MODES.map(([v, n]) => `<button data-gaze="${v}" data-testid="gaze-${v}">${n}</button>`).join('')}</div><p>For a Tobii or other eye gaze device: big buttons and no dragging. <span data-testid="gaze-seen"></span></p></fieldset>
+    <fieldset class="eyes hold"><legend>How long to hold</legend><div class="seg">${Object.keys(HOLDS).map((v) => `<button data-hold="${v}" data-testid="hold-${v}">${v[0].toUpperCase()}${v.slice(1)} (${HOLDS[v] / 1000} s)</button>`).join('')}</div></fieldset>
     <fieldset><legend>Between buildings</legend><div class="seg"><button data-connect="on" data-testid="connect-on">Things up high</button><button data-connect="off" data-testid="connect-off">Plain alleys</button></div><p>Different buildings leave a slim alley between them. Washing and walkways can cross it.</p></fieldset>
     <fieldset><legend>Little things</legend><div class="seg"><button data-things="on" data-testid="things-on">Come and go</button><button data-things="off" data-testid="things-off">None</button></div><p>Trees, washing, lamps, roof gardens and street things appear to suit what is near them.</p></fieldset>
-    <fieldset><legend>Scaffolding</legend><div class="seg">${[['auto', 'Auto'], ['steel', 'Steel tube'], ['timber', 'Timber'], ['iron', 'Iron']].map(([v, n]) => `<button data-support="${v}" data-testid="support-${v}">${n}</button>`).join('')}</div></fieldset>
-    <fieldset><legend>One finger</legend><div class="seg"><button data-finger="build" data-testid="finger-build">Builds</button><button data-finger="move" data-testid="finger-move">Moves the view</button></div><p>With a Pencil, the Pencil builds and fingers move.</p></fieldset>
+    <fieldset><legend>Held up by</legend><div class="seg">${[['all', 'Buildings'], ['half', 'Some'], ['short', 'Short gaps'], ['none', 'Scaffold']].map(([v, n]) => `<button data-fill="${v}" data-testid="fill-${v}">${n}</button>`).join('')}</div><p>What goes under overhangs, bridges and floating parts. Change can set any one of them.</p></fieldset>
+    <fieldset class="by-hand"><legend>Scaffolding</legend><div class="seg">${[['auto', 'Auto'], ['steel', 'Steel tube'], ['timber', 'Timber'], ['iron', 'Iron']].map(([v, n]) => `<button data-support="${v}" data-testid="support-${v}">${n}</button>`).join('')}</div></fieldset>
+    <fieldset class="by-hand"><legend>One finger</legend><div class="seg"><button data-finger="build" data-testid="finger-build">Builds</button><button data-finger="move" data-testid="finger-move">Moves the view</button></div><p>With a Pencil, the Pencil builds and fingers move.</p></fieldset>
     <button class="row" data-testid="example">Add an example street</button>
-    <button class="row" data-testid="big">Add a big city (speed check)</button>
-    <label class="row"><input type="checkbox" data-testid="show-speed"> Show speed</label>
-    <button class="row danger" data-testid="clear">Start again</button>
+    <button class="row by-hand" data-testid="big">Add a big city (speed check)</button>
+    <label class="row by-hand"><input type="checkbox" data-testid="show-speed"> Show speed</label>
+    <button class="row eyes-only" data-testid="full-screen">Fill the screen</button>
+    <button class="row danger" data-testid="clear" data-slow="1">Start again</button>
+    <button class="row eyes-only" data-testid="menu-close">Close the menu</button>
     <p>Your city saves itself on this device.</p>
   </div>
 </main>
 <footer class="dock">
   <div class="seg tools" role="group" aria-label="Tool">${[['build', 'Build'], ['street', 'Street'], ['change', 'Change'], ['erase', 'Erase'], ['move', 'Move']].map(([v, n]) => `<button data-tool="${v}" data-testid="tool-${v}">${ICONS[v]}<span>${n}</span></button>`).join('')}</div>
+  <div class="palette">
   <div class="styles" role="group" aria-label="Building style">${STYLE_CHOICES.map((id) => `<button data-style="${id}" data-testid="style-${id}"><canvas width="96" height="96"></canvas><span>${CHOICE_NAMES[id] ?? STYLES[id].name}</span></button>`).join('')}</div>
   <div class="saved" role="group" aria-label="Saved buildings" data-testid="saved"></div>
   <div class="seg kinds" role="group" aria-label="What to change">${KINDS.map(([v, n]) => `<button data-kind="${v}" data-testid="kind-${v}">${n}</button>`).join('')}</div>
@@ -103,9 +121,11 @@ app.innerHTML = `
   <div class="swatches" role="group" aria-label="Colour">${Array.from({ length: DRAWN_KINDS }, (_, i) => `<button data-colour="${i}" data-testid="colour-${i}" aria-label="Colour ${i + 1}"></button>`).join('')}</div>
   <div class="seg tidy" role="group" aria-label="How neat">${Object.keys(TIDY).map((v) => `<button data-tidy="${v}" data-testid="tidy-${v}">${v[0].toUpperCase()}${v.slice(1)}</button>`).join('')}</div>
   <div class="seg groups" role="group" aria-label="Part of the street">${GROUPS.map((g) => `<button data-group="${g.id}" data-testid="group-${g.id}">${g.name}</button>`).join('')}</div>
-  ${GROUPS.map((g) => `<div class="picks" data-picks="${g.id}" role="group" aria-label="${g.name}">${g.items.map(([kind, name]) => `<button data-pick="${kind}" data-testid="pick-${kind}"><canvas width="128" height="88"></canvas><span>${name}</span></button>`).join('')}</div>`).join('')}
+  ${GROUPS.map((g) => `<div class="picks" data-picks="${g.id}" role="group" aria-label="${g.name}">${g.items.map(([kind, name]) => `<button data-pick="${kind}" data-testid="pick-${kind}"><canvas width="128" height="88"></canvas><span>${name}</span></button>`).join('')}<button class="more" data-more="${g.id}" data-testid="more-${g.id}">More &#9654;</button></div>`).join('')}
   <p class="tip" data-testid="tip" hidden></p>
-</footer>`;
+  </div>
+</footer>
+<p class="resting" data-testid="resting">Resting. Look at <b>Wake</b> to carry on.</p>`;
 
 const $ = (q) => app.querySelector(q);
 const $$ = (q) => [...app.querySelectorAll(q)];
@@ -113,7 +133,10 @@ const el = (id) => $(`[data-testid="${id}"]`);
 const canvas = el('view'); const stage = $('.stage');
 
 // ---- what is kept ----
-const ui = { tool: 'build', style: 'brick', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
+const ui = { tool: 'build', style: 'brick', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
+let resting = false; // eye gaze: nothing but Wake can be chosen
+const pages = {}; // eye gaze: which page of each row of the palette is showing
+const gazing = () => ui.gaze !== 'off';
 /** What the Street tool is holding. */
 const chosen = () => ui.picks[ui.group];
 let lastShape = null; // the shape just drawn with the Pen, which the neatness buttons redraw
@@ -135,6 +158,8 @@ function load() {
     for (const [k, n] of [['look', DRAWN_KINDS], ['colour', DRAWN_KINDS], ['sketch', SKETCH_KINDS]]) if (Number.isInteger(data.ui?.[k]) && data.ui[k] >= 0 && data.ui[k] < n) ui[k] = data.ui[k];
     if (Object.hasOwn(TIDY, data.ui?.tidy)) ui.tidy = data.ui.tidy;
     if (DEPTHS.includes(data.ui?.layer)) ui.layer = data.ui.layer;
+    if (GAZE_MODES.some(([m]) => m === data.ui?.gaze)) ui.gaze = data.ui.gaze;
+    if (Object.hasOwn(HOLDS, data.ui?.hold)) ui.hold = data.ui.hold;
     if (GROUPS.some((g) => g.id === data.ui?.group)) ui.group = data.ui.group;
     for (const g of GROUPS) { const k = data.ui?.picks?.[g.id]; if (isKind(k) && groupOf(k) === g.id) ui.picks[g.id] = k; }
   } catch {
@@ -157,7 +182,7 @@ const history = createHistory();
 const born = new Map(); const partBorn = new Map(); let gone = [];
 const fresh = new Map(); let leaving = [];
 const MOST_POPS = 260; // a change bigger than this (a whole street at once) simply appears
-const bare = () => ({ items: [], shown: [], spots: new Map(), sections: new Map(), links: [], fits: [], supports: [] });
+const bare = () => ({ items: [], shown: [], spots: new Map(), sections: new Map(), links: [], fits: [], held: [], stumps: new Set(), supports: [] });
 const depths = DEPTHS.map(bare); let growUntil = 0;
 /** The dressing of the layer being worked on. */
 const here = () => depths[ui.layer];
@@ -169,7 +194,7 @@ function recompute(animate = true, which = DEPTHS) {
   for (const n of which) {
     const was = depths[n]; const made = dress(city, n); const shown = simplify(made.items, n);
     pops(n, was.shown, shown, came, went);
-    const supports = planSupports((x, y) => cellAt(city, x, y, n)?.style, { width: WIDTH, height: HEIGHT, material: city.settings.support });
+    const supports = planSupports((x, y) => cellAt(city, x, y, n)?.style, { width: WIDTH, height: HEIGHT, take: (s) => made.scaffold.get(`${s.a},${s.y}`) });
     for (const s of supports) for (const p of s.parts) {
       p.key = `${n}:${s.material}:${p.part}:${p.ax.toFixed(2)}:${p.ay.toFixed(2)}:${p.bx?.toFixed(2)}:${p.by?.toFixed(2)}`;
       if (!partBorn.has(p.key)) { partBorn.set(p.key, animate ? now : -100); if (animate) growUntil = Math.max(growUntil, now + supportDone(p.stage)); }
@@ -242,13 +267,16 @@ function markFor(sx, sy) {
   if (sketch) { const q = box(sketch.parts.flat()); return { x: q.x0, y: q.y0, w: q.x1 - q.x0, h: q.y1 - q.y0, colour: ui.tool === 'erase' ? '#c0392b' : '#ffe9a8', fill: ui.tool === 'erase' ? 0.18 : 0.07 }; }
   const there = cellAt(city, x, y, ui.layer);
   if (ui.tool === 'erase') return { x, y, w: 1, h: 1, colour: '#c0392b', fill: there ? 0.3 : 0.06 };
-  if (ui.tool === 'change') { const f = fitUnder(w); if (f) return fitMark(f); const t = changeTarget(w); return t?.link ? linkMark(t.link) : t ? sectionMark(t.x, t.y) : null; }
+  if (ui.tool === 'change') { const f = fitUnder(w); if (f) return fitMark(f); const t = changeTarget(w); if (t) return t.link ? linkMark(t.link) : sectionMark(t.x, t.y); const h = heldUnder(w); return h ? heldMark(h) : null; }
   if (!there) return { x, y, w: 1, h: 1, colour: '#fff6dc', fill: 0.2 };
   return detailMark(detailAt(city, here(), w.x, w.y, ui.layer));
 }
 /** The meter, wire or lamp under a point, for the Change tool (too small to be seen far back). */
 const fitUnder = (w) => (ui.change !== 'wear' && ui.change !== 'save' && ui.layer < 2 ? fitAt(here().fits, w.x, w.y) : null);
 const fitMark = (f) => ({ x: f.x - 0.03, y: f.y - 0.03, w: f.w + 0.06, h: f.h + 0.06, colour: '#ffe9a8', fill: 0.12 });
+/** What holds a floor up, under a point, for the Change tool. */
+const heldUnder = (w) => (ui.change !== 'wear' && ui.change !== 'save' && !cellAt(city, Math.floor(w.x), Math.floor(w.y), ui.layer) ? heldAt(here().held, w.x, w.y) : null);
+const heldMark = (h) => ({ ...heldBox(h), colour: '#ffe9a8', fill: 0.1 });
 /** Keeps a copy of a building among the saved ones. */
 function keepBuilding(one, mark_) {
   if (!one) return;
@@ -407,7 +435,8 @@ function tap(sx, sy) {
   const there = cellAt(city, x, y, ui.layer);
   if (ui.tool === 'change') {
     const f = fitUnder(w); if (f) return turn(cycleFit(city, f), () => fitMark(f));
-    const t = changeTarget(w); if (!t) return;
+    const t = changeTarget(w);
+    if (!t) { const h = heldUnder(w); if (h) turn(cycleHeld(city, h), () => heldMark(h)); return; }
     if (t.link) return turn(cycleLink(city, t.link), () => linkMark(t.link));
     return turn(cycleSection(city, here(), t, ui.change, ui.layer), () => sectionMark(t.x, t.y));
   }
@@ -434,11 +463,14 @@ function strokeTo(sx, sy) {
 }
 function stepBack(redo) { closeName(); const step = redo ? history.redo(city) : history.undo(city); if (!step) return; changed(redo ? step : step.map((c) => ({ ...c, before: c.after, after: c.before })).reverse()); }
 
+/** A click or tap on the street (look and hold has its own way in). */
+const clicked = (sx, sy) => { if (!resting && !gaze?.echo(sx, sy)) tap(sx, sy); };
 attachInput(canvas, {
+  still: gazing,
   pans: (e) => ui.tool === 'move' || e.button === 1 || e.button === 2 || space || (e.pointerType === 'touch' && ui.fingerMoves),
   pen: () => { if (ui.penSeen) return; ui.penSeen = true; ui.fingerMoves = true; buttons(); saveSoon(); toast('Pencil builds, fingers move. Change this in the menu.', 3.2); },
   stop: () => { fling = null; tween = null; closeMenu(); closeName(); },
-  tap,
+  tap: clicked,
   // with the Change tool a drag only looks around
   strokeStart: (sx, sy) => {
     if (ui.tool === 'change' || stamping()) { dragFrom = { sx, sy }; return; }
@@ -473,6 +505,7 @@ function buttons() {
   for (const b of $$('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === ui.tool);
   for (const b of $$('[data-style]')) b.setAttribute('aria-pressed', b.dataset.style === ui.style);
   for (const b of $$('[data-support]')) b.setAttribute('aria-pressed', b.dataset.support === city.settings.support);
+  for (const b of $$('[data-fill]')) b.setAttribute('aria-pressed', b.dataset.fill === city.settings.fill);
   for (const b of $$('[data-finger]')) b.setAttribute('aria-pressed', (b.dataset.finger === 'move') === ui.fingerMoves);
   for (const b of $$('[data-connect]')) b.setAttribute('aria-pressed', (b.dataset.connect === 'on') === (city.settings.connect !== false));
   for (const b of $$('[data-kind]')) b.setAttribute('aria-pressed', b.dataset.kind === ui.change);
@@ -498,12 +531,33 @@ function buttons() {
   tip.textContent = ui.tool === 'erase' ? 'Tap or drag to take things and buildings away.' : 'Drag to look around. Pinch to zoom.';
   const built = used(city);
   for (const b of $$('[data-layer]')) { const n = +b.dataset.layer; b.setAttribute('aria-pressed', n === ui.layer); b.classList.toggle('built', built[n]); }
-  const hint = el('hint'); if (hint.dataset.mode !== ui.mode) { hint.dataset.mode = ui.mode; hint.innerHTML = HINTS[ui.mode]; }
+  const hint = el('hint'); const which = gazing() ? 'gaze' : ui.mode; if (hint.dataset.mode !== which) { hint.dataset.mode = which; hint.innerHTML = HINTS[which]; }
   hint.hidden = !!art?.drawing || street || (blocks ? city.cells.size + city.drawn.size + city.street.size > 0 : city.drawn.size > 0);
   el('show-speed').checked = ui.speed; el('speed').hidden = !ui.speed;
+  // eye gaze
+  app.classList.toggle('gaze', gazing()); app.classList.toggle('asleep', resting);
+  for (const b of $$('[data-gaze]')) b.setAttribute('aria-pressed', b.dataset.gaze === ui.gaze);
+  for (const b of $$('[data-hold]')) b.setAttribute('aria-pressed', b.dataset.hold === ui.hold);
+  $('.hold').hidden = ui.gaze !== 'dwell';
+  el('gz-undo').disabled = !history.canUndo; el('gz-redo').disabled = !history.canRedo;
+  el('gz-layer').textContent = `Layer ${ui.layer + 1}`; el('gz-rest').textContent = resting ? 'Wake' : 'Rest'; el('gz-rest').setAttribute('aria-pressed', resting);
+  turnPages();
+}
+/** With eye gaze a row of the palette shows as many big choices as fit, and More brings the next lot. */
+function turnPages() {
+  for (const row of $$('[data-picks]')) {
+    const picks = [...row.querySelectorAll('[data-pick]')]; const more = row.querySelector('.more');
+    const wide = row.clientWidth; const each = 104; const all = !gazing() || row.hidden || !wide || picks.length * each <= wide;
+    const per = all ? picks.length : Math.max(3, Math.floor((wide - each) / each));
+    const count = Math.ceil(picks.length / per); const page = (pages[row.dataset.picks] ?? 0) % count;
+    for (const [i, b] of picks.entries()) b.classList.toggle('turned', Math.floor(i / per) !== page);
+    more.hidden = all;
+  }
 }
 let toastTimer = 0;
-function toast(text, seconds = 1.5) { const t = el('toast'); t.textContent = text; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, seconds * 1000); }
+/** With eye gaze there is no tapping or dragging to speak of. */
+const byEye = (text) => text.replace(' Drag a thing to move it.', '').replace('Tap or drag along', 'Look along').replace('or drag along a row ', '').replace(/Tap/g, 'Choose').replace(/tap/g, 'choose');
+function toast(text, seconds = 1.5) { const t = el('toast'); t.textContent = gazing() ? byEye(text) : text; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, seconds * 1000); }
 let sure = false;
 function closeMenu() { el('menu-panel').hidden = true; el('menu').setAttribute('aria-expanded', 'false'); sure = false; el('clear').textContent = 'Start again'; }
 
@@ -547,6 +601,7 @@ function renderSaved() {
   for (const [i, b] of [...row.querySelectorAll('[data-fav]')].entries()) { savedPicture(b.querySelector('canvas'), saved[i]); b.addEventListener('click', () => { ui.fav = i; buttons(); saveSoon(); }); }
   row.querySelector('.forget')?.addEventListener('click', () => { saved.splice(ui.fav, 1); keepSaved(); renderSaved(); buttons(); toast('Forgotten', 1.2); });
 }
+for (const b of $$('[data-fill]')) b.addEventListener('click', () => { if (FILL_SETTINGS.includes(b.dataset.fill)) city.settings.fill = b.dataset.fill; changed(); });
 for (const b of $$('[data-support]')) b.addEventListener('click', () => { if (SUPPORT_CHOICES.includes(b.dataset.support)) city.settings.support = b.dataset.support; changed(); });
 for (const b of $$('[data-finger]')) b.addEventListener('click', () => { ui.fingerMoves = b.dataset.finger === 'move'; buttons(); saveSoon(); });
 el('example').addEventListener('click', () => { closeMenu(); ui.layer = 0; const added = exampleStreet(city, cam.x); if (!edit(added)) return toast('There is no clear stretch of street left'); glide(fitCamera(added.filter((c) => c.after).map((c) => c.after), view)); });
@@ -555,6 +610,35 @@ el('clear').addEventListener('click', () => {
   if (!sure) { sure = true; el('clear').textContent = 'Tap again to clear everything (Undo brings it back)'; return; }
   closeMenu(); edit(clearAll(city));
 });
+// ---- eye gaze ----
+function setGaze(mode) {
+  if (!GAZE_MODES.some(([m]) => m === mode)) return;
+  const was = gazing(); ui.gaze = mode; resting = false; mark = null; closeName();
+  if (gazing()) { if (ui.mode !== 'blocks') setMode('blocks'); if (ui.tool === 'move') ui.tool = 'build'; }
+  if (mode === 'off') closeMenu();
+  buttons(); saveSoon(); gaze?.wake();
+  // blocks big enough to look at, once the screen has taken its new shape
+  if (gazing() && !was) requestAnimationFrame(() => { if (cam && cam.zoom < GAZE_ZOOM) zoomStep(GAZE_ZOOM / cam.zoom); buttons(); });
+}
+el('gaze-toggle').addEventListener('click', () => { setGaze(gazing() ? 'off' : 'device'); if (gazing()) toast('Eye gaze is on. The menu can switch to look and hold.', 3.5); });
+for (const b of $$('[data-gaze]')) b.addEventListener('click', () => setGaze(b.dataset.gaze));
+for (const b of $$('[data-hold]')) b.addEventListener('click', () => { ui.hold = b.dataset.hold; buttons(); saveSoon(); });
+for (const b of $$('[data-more]')) b.addEventListener('click', () => { pages[b.dataset.more] = (pages[b.dataset.more] ?? 0) + 1; turnPages(); });
+const nudge = (dx, dy) => glide(clampCamera({ ...cam, x: cam.x + (dx * view.w * 0.22) / cam.zoom, y: cam.y + (dy * view.h * 0.22) / cam.zoom }, view));
+const RAIL = {
+  left: () => nudge(-1, 0), right: () => nudge(1, 0), up: () => nudge(0, 1), down: () => nudge(0, -1),
+  closer: () => zoomStep(1.3), further: () => zoomStep(1 / 1.3), undo: () => stepBack(false), redo: () => stepBack(true),
+  layer: () => setLayer((ui.layer + 1) % LAYERS), menu: () => el('menu').click(),
+  rest: () => { resting = !resting; closeMenu(); closeName(); mark = null; buttons(); request(); },
+};
+for (const b of $$('[data-gz]')) b.addEventListener('click', () => RAIL[b.dataset.gz]());
+el('menu-close').addEventListener('click', closeMenu);
+el('full-screen').addEventListener('click', async () => {
+  try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); closeMenu(); }
+  catch { toast('The browser wants a real click for this: or press F11', 3.2); }
+});
+/** Says in the menu whether the pointer is following the eyes, which look and hold needs. */
+setInterval(() => { if (el('menu-panel').hidden || !gaze) return; el('gaze-seen').textContent = ui.gaze === 'dwell' ? (gaze.seeing() ? 'The pointer is moving: the game can see it.' : 'The pointer is not moving. Look and hold needs it to follow the eyes.') : ''; }, 600);
 el('show-speed').addEventListener('change', (e) => { ui.speed = e.target.checked; buttons(); saveSoon(); request(); });
 /** Zoom buttons hold the street where it is when it is in sight, so that zooming in does not leave only sky. */
 const zoomStep = (f) => { const street = toScreen(cam, view, 0, 0).y; glide(zoomAt(cam, view, view.w / 2, street > 0 && street < view.h * 1.1 ? Math.min(street, view.h * 0.88) : view.h / 2, f)); };
@@ -577,7 +661,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 'b') setTool('build'); if (k === 's') setTool('street'); if (k === 'c' && ui.mode === 'blocks') setTool('change'); if (k === 'e') setTool('erase'); if (k === 'v') setTool('move');
   if (['1', '2', '3'].includes(k) && ui.mode === 'blocks') { ui.style = STYLE_IDS[+k - 1]; setTool('build'); }
   if (k === '[') setLayer(ui.layer + 1); if (k === ']') setLayer(ui.layer - 1);
-  if (k === 'escape') closeMenu();
+  if (k === 'escape') { closeMenu(); if (resting) { resting = false; buttons(); } }
 });
 window.addEventListener('keyup', (e) => { if (e.code === 'Space') space = false; });
 window.addEventListener('pagehide', save);
@@ -712,7 +796,15 @@ const moves = (now) => born.size > 0 || gone.length > 0 || fresh.size > 0 || lea
 load();
 const signs = createSigns();
 const renderer = createRenderer(canvas, buildAtlas, () => { art.reset(); signs.reset(); request(); });
-const art = renderer ? createDrawnLayer(renderer, el('over')) : null;
+const art = renderer ? createDrawnLayer(renderer, el('over'), (b) => depths[b.layer ?? 0].stumps.has(b.id)) : null;
+const gaze = renderer ? createGaze({
+  root: app, canvas, mode: () => ui.gaze, hold: () => HOLDS[ui.hold], resting: () => resting,
+  // taking away is worth a longer look
+  factor: () => (ui.tool === 'erase' ? 1.5 : 1), street: (x, y) => tap(x, y),
+}) : null;
+// an address ending in #gaze (the device clicks) or #gaze-hold (look and hold) starts that way
+const asked = { '#gaze': 'device', '#gaze-hold': 'dwell' }[location.hash]; if (asked) ui.gaze = asked;
+if (ui.gaze !== 'off') { ui.mode = 'blocks'; if (ui.tool === 'move') ui.tool = 'build'; }
 if (!renderer) {
   stage.innerHTML = '<p class="cannot">This browser cannot draw the street (it needs WebGL 2). A recent Safari, Chrome, Edge or Firefox will do it.</p>';
 } else {
@@ -723,8 +815,9 @@ if (!renderer) {
     if (!cam) { view = { w, h }; cam = savedView && Number.isFinite(savedView.x + savedView.y + savedView.zoom) ? clampCamera(savedView, view) : places().length ? fitCamera(places(), view) : startCamera(view); }
     // the street stays the same distance from the bottom when the screen changes shape
     else { const y = cam.y + (h - view.h) / 2 / cam.zoom; view = { w, h }; cam = clampCamera({ ...cam, y }, view); }
-    queued = false; frame();
+    queued = false; frame(); turnPages();
   }).observe(stage);
+  gaze.wake();
 }
 
 // for the browser checks
@@ -741,6 +834,8 @@ window.__longland = {
   popping: () => ({ in: fresh.size, out: leaving.length }),
   street: () => [...city.street.values()].map((t) => ({ ...t })),
   own: () => here().links.filter((l) => l.choice !== 'none').map(({ type, x0, choice }) => ({ type, x0, choice })),
+  gaze: () => ({ mode: ui.gaze, hold: ui.hold, resting, progress: gaze.progress(), seeing: gaze.seeing() }),
+  held: () => here().held.map(({ id, treatment }) => ({ id, treatment })),
   saved: () => saved.length, fits: () => here().fits.map((f) => ({ ...f })),
   signs: () => depths.flatMap((d) => d.items.filter((i) => i.words).map((i) => i.words)),
   drawn: () => art.describe(city), drawing: () => art.drawing, preview: () => art.previewing,

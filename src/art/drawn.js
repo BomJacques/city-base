@@ -92,8 +92,8 @@ export function plan(b) {
 
 // ---- painting one building ----
 /** Paints a building into a context, k pixels to a floor, with the world point (ox, oy) at its top left. */
-export function paintBuilding(c, b, k, ox, oy, others) {
-  if (b.family === 'sketch') return paintSketched(c, b, k, ox, oy, others);
+export function paintBuilding(c, b, k, ox, oy, others, stumps = true) {
+  if (b.family === 'sketch') return paintSketched(c, b, k, ox, oy, others, stumps);
   const s = DRAWN_STYLES[b.style]; const wall = s.colours[b.colour]; const p = plan(b);
   const X = (x) => (x - ox) * k; const Y = (y) => (oy - y) * k;
   const rect = (x, y, w, h, colour) => { c.fillStyle = colour; c.fillRect(X(x), Y(y + h), w * k, h * k); };
@@ -102,7 +102,7 @@ export function paintBuilding(c, b, k, ox, oy, others) {
   const trace = (pts, close) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y)))); if (close) c.closePath(); };
 
   // stumps under anything held up in the air
-  if (p.y0 > 0.2) {
+  if (p.y0 > 0.2 && stumps) {
     const timber = b.style < 2; const dark = timber ? '#5a3f2e' : '#4a5563'; const pale = timber ? '#9a7352' : '#9ba6ad';
     const n = Math.max(2, Math.round(p.w / 1.2)); const feet = [];
     for (let i = 0; i < n; i++) { const x = p.x0 + 0.3 + ((p.w - 0.6) * i) / (n - 1); const own = heights(b.parts, x); if (!own.length) continue; const top = Math.min(...own); const foot = roofBelow(others, x, top - 0.05); if (top - foot > 0.1) feet.push({ x, top: top + 0.05, foot }); }

@@ -66,6 +66,33 @@ export function drawWalls(DRAW, { shadow, light, INK }) {
   };
   DRAW['roof-whip'] = (g) => { g.line(0.15, 1.3, 0.15, 0.25, STEEL, 0.026); g.line(0.15, 0.25, 0.15, 0.02, STEEL_DARK, 0.011); g.line(0.06, 1.3, 0.04, 0.55, STEEL_DARK, 0.012); g.line(0.24, 1.3, 0.27, 0.7, STEEL_DARK, 0.012); for (const y of [0.55, 0.85]) g.line(0.05, y, 0.26, y, STEEL, 0.012); g.disc(0.15, 0.025, 0.018, '#c9453f'); g.rect(0.02, 1.29, 0.26, 0.05, STEEL_DARK); };
 
+  // ---- what holds floors up (drawn in light greys, coloured by the game) ----
+  const curve = (g, pts, fill) => { const c = g.c; c.fillStyle = fill; c.beginPath(); for (const [kind, ...v] of pts) { if (kind === 'M') c.moveTo(...v); else if (kind === 'L') c.lineTo(...v); else c.quadraticCurveTo(...v); } c.closePath(); c.fill(); };
+  DRAW['fill-bracket'] = (g) => {
+    // a stone corbel curving out from the wall on its left, under a flat head
+    curve(g, [['M', 0, 0.1], ['L', 0.94, 0.1], ['L', 0.94, 0.2], ['Q', 0.28, 0.24, 0.2, 0.9], ['L', 0, 0.9]], '#d9d5d2');
+    curve(g, [['M', 0.2, 0.9], ['Q', 0.28, 0.24, 0.94, 0.2], ['L', 0.94, 0.25], ['Q', 0.34, 0.3, 0.25, 0.9]], '#8d8791');
+    g.rect(0, 0, 1, 0.11, '#f4f1ee'); g.rect(0, 0.095, 1, 0.025, '#9b959c'); for (const [x, y] of [[0.1, 0.34], [0.34, 0.19], [0.09, 0.6]]) g.disc(x, y, 0.035, '#bdb7ba'); g.rect(0, 0.1, 0.045, 0.8, '#f4f1ee'); g.rect(0, 0.86, 0.27, 0.04, '#b6b0b4');
+  };
+  DRAW['fill-span'] = (g) => {
+    curve(g, [['M', 0, 0], ['L', 1, 0], ['L', 1, 0.62], ['L', 0.93, 0.62], ['Q', 0.5, -0.1, 0.07, 0.62], ['L', 0, 0.62]], '#d9d5d2');
+    curve(g, [['M', 0.07, 0.62], ['Q', 0.5, -0.1, 0.93, 0.62], ['L', 0.88, 0.62], ['Q', 0.5, 0.01, 0.12, 0.62]], '#8d8791');
+    g.rect(0, 0, 1, 0.075, '#f4f1ee'); g.rect(0, 0.07, 1, 0.022, '#9b959c'); g.poly([[0.46, 0.092], [0.54, 0.092], [0.525, 0.235], [0.475, 0.235]], '#efebe8');
+    for (const x of [0.16, 0.3, 0.7, 0.84]) g.line(x, 0.1, x + (x - 0.5) * 0.18, 0.2, '#b6b0b4', 0.01);
+  };
+  DRAW['fill-pier'] = (g) => {
+    g.rect(0, 0, 0.3, 1, '#d9d5d2'); g.rect(0, 0, 0.07, 1, '#f4f1ee'); g.rect(0.22, 0, 0.08, 1, '#a9a3a9');
+    for (let y = 0; y < 1; y += 0.2) { g.rect(0, y, 0.3, 0.012, '#9b959c'); g.rect(0, y + 0.012, 0.22, 0.008, '#f1eeeb'); }
+  };
+  DRAW['fill-arch'] = (g) => {
+    g.rect(0, 0, 1, 1, '#d9d5d2'); for (let y = 0.02; y < 1; y += 0.14) g.rect(0, y, 1, 0.008, '#bdb7ba');
+    // the way through, dark, with a ring of stones over it
+    curve(g, [['M', 0.1, 1], ['L', 0.1, 0.5], ['Q', 0.5, -0.18, 0.9, 0.5], ['L', 0.9, 1]], '#efebe8');
+    curve(g, [['M', 0.16, 1], ['L', 0.16, 0.52], ['Q', 0.5, -0.06, 0.84, 0.52], ['L', 0.84, 1]], '#4a4458');
+    curve(g, [['M', 0.16, 1], ['L', 0.16, 0.52], ['Q', 0.3, 0.28, 0.42, 0.25], ['L', 0.28, 0.5], ['L', 0.28, 1]], '#2f2b40');
+    g.rect(0.16, 0.93, 0.68, 0.07, '#6a6472'); for (const x of [0.04, 0.9]) g.rect(x, 0.5, 0.07, 0.035, '#9b959c'); g.rect(0, 0.97, 1, 0.03, '#a9a3a9');
+  };
+
   // ---- wear ----
   const blot = (g, name, n, cx, cy, rx, ry, colours, r) => { for (let i = 0; i < n; i++) { const a = unit(name, i, 'a') * Math.PI * 2; const d = Math.sqrt(unit(name, i, 'd')); oval(g, cx + Math.cos(a) * d * rx, cy + Math.sin(a) * d * ry, r * (0.5 + unit(name, i, 'r')), r * 0.7 * (0.5 + unit(name, i, 's')), any(colours, name, i, 'c'), a); } };
   DRAW['peel'] = (g) => {

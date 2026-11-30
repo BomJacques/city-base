@@ -18,10 +18,13 @@ function paintAlone(name, p, res) {
   return { name, p, one, full: { w, h }, box, w: box.x1 - box.x0, h: box.y1 - box.y0 };
 }
 
+/** Orders to try the pieces in: no one of them packs every set best. */
+const ORDERS = [(a, b) => b.h - a.h || b.w - a.w, (a, b) => b.w * b.h - a.w * a.h, (a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h) || b.w * b.h - a.w * a.h, (a, b) => b.w - a.w || b.h - a.h];
+
 /** Fits the pieces on the sheet, tallest first, each as low as it will go against the outline of those already there
  *  (a "skyline" packer). Gives each a place; false if they do not fit. */
-export function arrange(list, size) {
-  list.sort((a, b) => b.h - a.h || b.w - a.w || a.name.localeCompare(b.name));
+export function arrange(list, size, order = ORDERS[0]) {
+  list.sort((a, b) => order(a, b) || a.name.localeCompare(b.name));
   const line = [{ x: 0, y: 0, w: size }]; // how high each stretch across the sheet is filled
   for (const q of list) {
     const w = q.w + MARGIN * 2; const h = q.h + MARGIN * 2; let best = null;
@@ -43,7 +46,7 @@ export function buildAtlas(maxSize = 4096) {
   const size = Math.min(4096, maxSize); let res = 384; let list;
   for (;;) {
     list = Object.entries(PIECES).map(([name, p]) => paintAlone(name, p, res));
-    if (arrange(list, size) || res <= 64) break;
+    if (ORDERS.some((order) => arrange(list, size, order)) || res <= 64) break;
     for (const q of list) { q.one.width = 0; q.one.height = 0; }
     res -= 32;
   }

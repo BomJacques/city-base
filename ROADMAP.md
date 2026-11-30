@@ -1,6 +1,6 @@
 # Longland St: plan
 
-Status on 1 December 2026: **Phases 1, 1b, 3a, 4 and 5 are built** and online. Your check of the automatic rules is still wanted before the Change button loses those jobs.
+Status on 1 December 2026: **Phases 1, 1b, 3a, 4, 5 and 5b are built**, plus an eye gaze option, and all are online. Your check of the automatic rules is still wanted before the Change button loses those jobs.
 
 A cozy side-view city builder set in a Brisbane-style city of the 1990s, drawn like a 1940s picture. You build upward from an empty street; the game fits the windows, pipes and scaffolding itself; your own art replaces mine.
 
@@ -38,6 +38,10 @@ On this computer the folder is called `citybase/`.
 
 ---
 
+## Added: eye gaze (1 December 2026)
+
+"Can we add an eye gaze functionality option for use on a tobii device?" Your picks: TD I-Series (Windows); the device's clicking and the game's own look-and-hold, switchable; Blocks and Street first; large (not extra large) targets. **Built, not yet tried on a device.** Later: Pen drawing by eye, moving a placed thing by eye.
+
 ## Phases
 
 Each phase ends with something to try. The next starts when you say so.
@@ -51,7 +55,7 @@ Each phase ends with something to try. The next starts when you say so.
 | 3 | 3a. Layers (from Phase 3) | Built |
 | 4 | 4. Automatic rules, shops and street | Built; your check of the rules, then Change goes |
 | 5 | 5. Walls, roofs and fine control | Built |
-| 6 | 5b. Buildings instead of scaffolding | |
+| 6 | 5b. Buildings instead of scaffolding | Built |
 | 7 | 3b. Zoom and distance (the rest of Phase 3) | |
 | 8 | 6. Movement | |
 | 9 | 2. Sprite sheet, your art and the look | When the detail is in |
@@ -212,6 +216,8 @@ Not automated yet: balconies stacking in columns on flats beyond what the design
 **Sprite sheet:** the rest of the wall details and the roof pieces.
 
 ### Phase 5b: Buildings instead of scaffolding
+
+**Built 1 December 2026.** Your choices: infill rooms, arches and passages, brackets and piers (no stair towers); a mixed, older look; the game fills nearly everything, with a menu setting; all three modes. Low houses keep timber stumps. Water tanks, signs and gantries on scaffolding are not built.
 
 Added 30 November 2026: "eventually... remove the scaffolding ala townscaper and just replace it with other types of buildings. Things that need obvious scaffolding remain but I don't want it to all be on stilts... same behaviour as the current scaffolds, just less... scaffold-y".
 

@@ -9,6 +9,7 @@
 import { cellAt, key, joined, setDetail, setPref, WIDTH, HEIGHT } from './city.js';
 import { STYLES, EXTRAS, PANELS, BALCONIES, TOP_NAMES, AWNINGS, AWNING_NAMES, LINKS, LINK_NAMES, PIECE_NAMES, TRADES, SIGNS, ADVERTS, DISPLAYS, FRONTS, GLASS, FITS, WEAR_NAMES } from './styles.js';
 import { wearOf, servicesOf } from './walls.js';
+import { planInfill } from './infill.js';
 import { thingsOn, isShop, isKind, isAction, tradeOf, stand, painted, givesWay, cleanName, shutter, STREET_TYPES, SHOP_WIDE, PAINTS } from './street.js';
 import { PIECES } from './pieces.js';
 import { spans } from './scaffold.js';
@@ -230,7 +231,11 @@ export function dress(city, layer = 0) {
   // what is round the buildings is needed first: some of it changes what the walls do. Whatever you have placed on the
   // street yourself has its room first.
   const placed = thingsOn(city, layer).filter((t) => isKind(t.kind) && !isAction(t.kind));
-  const own = surroundings(city, layer);
+  // whatever holds floors up fills its bays: nothing of the game's own goes there, bar what runs along the front
+  const fill = planInfill(city, layer);
+  const filled = (l) => { for (let x = l.x0; x < l.x1; x++) for (let y = l.y; y < l.y + (l.h ?? 1); y++) if (fill.covered.has(`${x},${y}`)) return true; return false; };
+  const own = surroundings(city, layer).filter((l) => ['powerpole', 'busstop', 'car'].includes(l.type) || !filled(l));
+  for (const f of fill.items) { const it = place(f.id, f.piece, f.x, f.y, f.z, 3, f.tint, f.flip); it.w = f.w; it.h = f.h; }
   // most shops put something out in front
   if (city.settings.things !== false) {
     for (const [id, s] of sections) {
@@ -543,7 +548,7 @@ export function dress(city, layer = 0) {
   }
 
   items.sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x);
-  return { items, spots, sections, links, fits };
+  return { items, spots, sections, links, fits, held: fill.held, scaffold: fill.scaffold, stumps: fill.stumps };
 }
 
 /** What is under a point on a block: { x, y, slot: 'window' | 'extra' | 'pipe' | 'top' | 'awning' }, or null if there is no block there. */

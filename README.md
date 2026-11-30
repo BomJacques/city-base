@@ -47,6 +47,33 @@ Five depths, chosen on the strip at the top left (**1** is the front). Everythin
 - Your things take the place of the game's own in the same spot. **Erase** takes either away; where a building stands behind one of the game's poles or trees, tap its foot.
 - Vehicles and crossings go on the front street only. Further layers take shops, footpath things, trees and poles.
 
+## Eye gaze
+
+For a Tobii Dynavox I-Series or any other device that turns the eyes into a pointer. A web page cannot read an eye tracker itself.
+
+- **Turn it on** with the eye button at the top (the device does the clicking), or open the address ending `#gaze` (device clicks) or `#gaze-hold` (look and hold). The choice is remembered.
+- **Screen:** tools down the left, big arrows, Closer, Further, Undo, Redo, Layer, Menu and **Rest** down the right, one row of large choices along the bottom with **More** for the rest. Blocks are shown large.
+- **No dragging:** one spot at a time. A click that wanders still counts as one spot.
+- **Device clicks:** use the device's own dwell or switch clicking.
+- **Look and hold** (menu): rest the eyes and a ring fills, then it selects. Short 0.6 s, Medium 1 s, Long 1.6 s. It selects once until you look away; arrows keep going; erasing and starting again take longer. It needs the pointer to move with the eyes, and the menu says whether it does. Turn the device's own clicking off for this, or leave it: a click on what was just selected is ignored.
+- **Rest** stops everything until you look at **Wake**.
+- **Not by eye yet:** Pen and Quick drawing, dragging a street thing to move it (take it away and put it down again).
+
+## Held up by buildings
+
+Anything with nothing under it is held up by more building, in all three modes. It comes and goes as you build, and whatever you put there takes its place.
+
+| Under | Appears |
+| --- | --- |
+| A short overhang | A curved stone or concrete bracket |
+| A bridge between two buildings | One arch, with a pier down each wall where it is not far |
+| Anything higher or wider | Rooms with windows and doors in their own older colours, here and there a way through or a pier |
+| A house raised one floor off the street | Timber stumps, as before |
+
+- **Change** and tap one to go round rooms, arches, piers, scaffolding and back to the game's choice.
+- **Menu, Held up by:** Buildings (nearly all), Some (tall gaps stay scaffolded), Short gaps (brackets and arches only), Scaffold (as it used to be).
+- Scaffolding still goes up round anything new while it is built. The rules are in `src/core/infill.js`.
+
 ## Walls, roofs and wear
 
 All of this arrives by itself; **Change** taps any of it to another kind or takes it away.
@@ -99,7 +126,7 @@ Where two different buildings stand side by side, each draws in its edge and a s
 | Ivy | Plain wall low down near a tree | The tree goes |
 - A building is made of **sections** a few bays wide. Each section has its own windows, tone, parapet, shopfront and awning: brick piers between shops, glass-block stair towers in the flats, tall glazing, lift shafts and plant floors in the towers. Building on never repaints what is there; only the section you add to adjusts (its parapet and top floor move up, a stair tower appears once it is three bays wide and three floors high, a tower gets its tall base at five floors).
 - Where things connect: a floor between two buildings becomes a walkway or glass bridge, a short overhang a sleepout or box balcony, different styles get a party wall or a slab between them, and flat roofs beside a taller part get a rail.
-- Anything with nothing under it is held up: braces for a short overhang, a girder between two buildings, otherwise legs with decks and ladders.
+- With **Held up by: Scaffold**, braces hold a short overhang, a girder spans two buildings, and otherwise legs with decks and ladders go down.
 - A short burst of scaffolding goes up round each new block.
 - With an Apple Pencil, the Pencil builds and fingers move the view.
 - The menu has the scaffolding material, an example street, a big city to check speed, a speed readout and Start again.
