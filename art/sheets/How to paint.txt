@@ -1,0 +1,31 @@
+Longland St: sheets for painting
+
+18 layered files, sorted by type. 371 pieces. Each file is 4096 x 4096 pixels; one block (one window bay
+by one floor) is 512 pixels; people and birds are drawn four times larger and wall details twice, to give
+room to paint. Start with "0 Paint test".
+
+ON THE IPAD
+1. Save the zip to Files and tap it to unpack it.
+2. In Procreate tap Import and pick a .psd file.
+3. The layers, from the bottom: Backdrop, Stand-ins, Paint here, Guide.
+4. Paint on "Paint here", inside the boxes. Keep the Guide on top; lock it if you like.
+5. To finish: hide Backdrop, Stand-ins and Guide, then Share > PNG. Keep the file's name.
+
+Too few layers on your iPad at this size? Say so, and I can make half-size sheets.
+
+WHAT THE GUIDE SHOWS
+- A box for each piece, with its name and size in blocks. Paint outside a box is not used.
+- Orange dashes: that side repeats, so its edges must join up with themselves.
+- Red cross: where a moving piece is pinned to turn. Keep joints round about it.
+- "game colours it": the stand-in is shown in a sample colour.
+- "glass lights up": at night light comes from where the stand-in's glass is, so keep glass about there.
+
+KEY COLOURS (a first proposal, to be settled with the paint test)
+Red wall or body, green trim, blue accent, cyan roof and metal, yellow glass, magenta lamps and lit
+windows, black fine lines and deepest shade, white highlights. A darker shade of a key colour becomes
+that colour in shadow. Use a hard-edged brush. The distant scenery is painted as you want it to look.
+
+NOT YET
+The game cannot load painted sheets yet. Paint the test sheet first; once it loads and the colours
+come through as you want, paint the rest. A piece never moves once published; new pieces go in empty
+places or new sheets.

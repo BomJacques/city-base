@@ -128,11 +128,11 @@ export const PAINT = {
   },
 };
 
-/** Paints one scene onto its own canvas. */
-export function paintScene(id) {
+/** Paints one scene onto its own canvas, so many pixels to a unit. */
+export function paintScene(id, sharp = SHARP) {
   const q = id === 'ridge' ? RIDGE : id === 'suburb' ? SUBURB : SCENES.find((s) => s.id === id);
-  const c = document.createElement('canvas'); c.width = Math.round(q.w * SHARP); c.height = Math.round(q.h * SHARP);
-  const ctx = c.getContext('2d'); ctx.scale(SHARP, SHARP); PAINT[id](pen(ctx), q.w, q.h);
+  const c = document.createElement('canvas'); c.width = Math.round(q.w * sharp); c.height = Math.round(q.h * sharp);
+  const ctx = c.getContext('2d'); ctx.scale(sharp, sharp); PAINT[id](pen(ctx), q.w, q.h);
   return c;
 }
 

@@ -47,6 +47,18 @@ Five depths, chosen on the strip at the top left (**1** is the front). Everythin
 - Your things take the place of the game's own in the same spot. **Erase** takes either away; where a building stands behind one of the game's poles or trees, tap its foot.
 - Vehicles and crossings go on the front street only. Further layers take shops, footpath things, trees and poles.
 
+## Side streets
+
+In the Street tool, under **Road**, choose **Side street** and tap the front road. A street runs back between your buildings in perspective, to a crest among trees.
+
+- It takes three bays on every row. Buildings in its way are **set aside**, not destroyed: move the street (drag its mouth) or erase it and they are back. Nothing new can be built in its way.
+- Along it you see the sides of your buildings. On a back row where you have built nothing near it, the game stands its own, which go when you build there. Past the fifth row all the buildings are the game's, the same every time for that street, ready to be walked into one day.
+- Not yet: walking into it (**Click to enter street**), traffic or people on it, Pen and Quick buildings making way for it.
+
+## Camera blur
+
+In the menu: **rows behind** and **sky and distance**, each Off, Soft, Medium or Strong. The row you are working on stays sharp, and each row further back is softer. Off to begin with, and hidden with eye gaze.
+
 ## Four views and the distance
 
 The buttons at the top right jump between views; pinching and + and − still zoom freely, and never change the tool.
@@ -70,7 +82,7 @@ The front street has its own life. **Menu, Movement:** Still, Calm, Steady (to b
 | --- | --- |
 | Traffic | Sedans, wagons, utes, panel vans, taxis, buses, motorbikes and bicycles in two lanes, keeping left. They queue, and stop at red lights and for people crossing |
 | Buses | Pull up at bus stops, open their doors, and take on whoever is waiting |
-| Lights and crossings | Put down **Traffic lights** or a **Crossing** with the Street tool. Lights change by themselves; people cross when it is safe |
+| Lights and crossings | Put down **Traffic lights** or a **Crossing** with the Street tool. Lights change by themselves; people cross when it is safe. Coming over the road they are seen face on, and from behind going away |
 | People | Walk the footpath by the buildings, stop for a bus, come and go through doors. Some come out on balconies, roof terraces and roofs for a while |
 | Wheelchairs | A few people in powered wheelchairs go along the footpath and cross at crossings. An older lady in blue, with white hair, rolls backwards in a manual chair, pushing with one foot and looking back over a shoulder; there is one of her, found near where you were looking when the street came to life |
 | Birds | Ibis round the bins, pigeons, magpies and lorikeets on the footpath, roofs, wires and trees |
@@ -91,6 +103,15 @@ The clock under the view buttons opens a slider, **Play** and six times: Dawn, M
 | Street | Fewer people and vehicles late at night, more on balconies in the evening, birds go to roost |
 
 A shop shut by the hour can be held open: tap it with **Open or shut** (or with its own trade). One you open this way stays open; one you shut stays shut.
+
+## Sheets for painting
+
+`art/sheets/`, made by `node sheets.mjs <folder with esbuild and playwright>` (the app itself does not need Playwright), holds one layered file (PSD, for Procreate) for each type: buildings (walls and edges, windows, wall details, ground floors and awnings, roofs, balconies and links, wear), shops and signs, street things and trees, vehicles, people and wheelchairs, birds, construction, sky and light, distant scenery, and a small **Paint test** to try first. `art/Longland-sheets.zip` is the lot, with `How to paint.txt` and an overview picture.
+
+- 4096 pixels square; one block is 512 pixels. People and birds are drawn four times larger, wall details twice.
+- Layers from the bottom: Backdrop, Stand-ins, **Paint here**, Guide. Hide the others before saving a PNG.
+- `art/sheets/layout.json` says where every piece is. Once there it does not move; new pieces take empty places or new sheets. `--fresh` lays them out again, only for before anything is painted.
+- **The game cannot load painted sheets yet.** The key colours printed on the sheets are a proposal, to be settled with the paint test.
 
 ## Eye gaze
 

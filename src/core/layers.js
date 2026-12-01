@@ -9,6 +9,11 @@ export const SCALE = [1, 0.82, 0.68, 0.57, 0.48];
 export const RISE = [0, 0.9, 1.8, 2.7, 3.6];
 /** How much of each layer's colour is taken over by the haze. The last two are close to silhouettes. */
 export const HAZE = [0, 0.22, 0.42, 0.62, 0.74];
+/** The camera's blur, in screen units: back is added with each row behind the one being worked on, far to the sky and
+ *  the distance. Set apart, in the menu. */
+export const BLUR_CHOICES = [['off', 'Off'], ['soft', 'Soft'], ['medium', 'Medium'], ['strong', 'Strong']];
+export const BACK_BLUR = { off: 0, soft: 1.1, medium: 2.4, strong: 4.4 };
+export const FAR_BLUR = { off: 0, soft: 1.6, medium: 3.8, strong: 7.5 };
 /** How solid a layer in front of the one being worked on is. */
 export const GHOST = 0.2;
 

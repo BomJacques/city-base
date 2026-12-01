@@ -1,7 +1,7 @@
 // Draws everything that moves, at the right depth among the pieces of the front street. Where it all is, and what it is
 // doing, comes from core/motion.js; this only poses and places the pieces.
 import { PIECES } from '../core/pieces.js';
-import { LANES, LEG, appearance, legPose, legTo, pushStroke, STROKE, folk, crew, lamp, ROWS } from '../core/motion.js';
+import { LANES, LEG, appearance, legPose, legTo, pushStroke, STROKE, folk, crew, lamp, ROWS, facing } from '../core/motion.js';
 import { PAINTS, painted } from '../core/street.js';
 import { rgb } from './gl.js';
 
@@ -112,6 +112,56 @@ export function createMovers() {
     else if (who.bag && !worker && (walking || pose === 'stand')) part('p-bag', px, py, 0, flip, undefined, alpha, s);
   }
 
+  /** Someone walking (or waiting) face on or from behind, feet at (x, y). view: 'front' or 'back'. */
+  function faceOn(x, y, who, view, { phase = 0, walking = true, alpha = 1, size = 1 } = {}) {
+    const s = size * who.tall; const front = view === 'front';
+    const skin = SKIN[who.skin]; const shirt = SHIRT[who.shirt]; const legs = TROUSER[who.legs];
+    const turn = 2 * Math.PI * phase; const hip = STAND + (walking ? 0.006 * Math.cos(2 * turn) : 0);
+    const at = (f, u) => [x + f * s, y + (u + SOLE) * s];
+    // each foot in turn comes off the ground, and the arm across from it swings
+    const lift = [-1, 1].map((side) => (walking ? Math.max(0, side * Math.sin(turn)) : 0));
+    const arm = (i) => {
+      const side = i ? 1 : -1; const long = 1 - 0.14 * lift[1 - i]; const out = 0.13; const back = 0.04;
+      const [sx, sy] = at(side * 0.056, hip + CHEST - 0.012);
+      const ex = sx + side * Math.sin(out) * ARM * long * s; const ey = sy - Math.cos(out) * ARM * long * s;
+      part('p-upper', sx, sy, -side * out, !front, shirt, alpha, s, long);
+      part('p-fore', ex, ey, -side * back, !front, skin, alpha, s, long);
+      return [ex + side * Math.sin(back) * ARM * long * s, ey - Math.cos(back) * ARM * long * s];
+    };
+    const hands = [arm(0), arm(1)];
+    for (const i of lift[0] > lift[1] ? [1, 0] : [0, 1]) {
+      const [lx, ly] = at((i ? 1 : -1) * 0.027, hip);
+      part(who.skirt ? 'p-leg-front-bare' : 'p-leg-front', lx, ly, 0, false, who.skirt ? skin : legs, alpha, s, ((hip + SOLE) / 0.287) * (1 - 0.15 * lift[i]));
+    }
+    const [hx, hy] = at(0, hip);
+    if (who.skirt) part('p-skirt', hx, hy + 0.012 * s, 0, false, TROUSER[(who.legs + 2) % TROUSER.length], alpha, s);
+    part(`p-torso-${view}`, hx, hy, 0, false, shirt, alpha, s);
+    headOn(...at(0, hip + NECK), who, view, alpha, s);
+    if (who.bag) part('p-bag', hands[1][0], hands[1][1], 0, false, undefined, alpha, s);
+  }
+  /** Head, hair and hat, face on or from behind. */
+  function headOn(x, y, who, view, alpha, s) {
+    part(`p-head-${view}`, x, y, 0, false, SKIN[who.skin], alpha, s);
+    part(`p-hair-${view}-${who.style}`, x, y, 0, false, HAIR[who.hair], alpha, s);
+    if (who.hat) part(who.hat === 'cap' ? `p-hat-cap-${view}` : `p-hat-${who.hat}`, x, y, 0, false, undefined, alpha, s);
+  }
+  /** A powered chair and its rider, face on or from behind. */
+  function chairOn(p, view, alpha, s) {
+    const who = lookOf(p.look); const front = view === 'front'; const hip = 0.215;
+    const skin = SKIN[who.skin]; const shirt = SHIRT[who.shirt]; const legs = TROUSER[who.legs]; const shell = SHELLS[p.id % SHELLS.length];
+    const at = (f, u) => [p.x + f * s, p.y + u * s];
+    const piece = (name, tint) => part(name, p.x, p.y, 0, false, tint, alpha, s);
+    const arms = () => { for (const side of [-1, 1]) { const [sx, sy] = at(side * 0.058, hip + CHEST - 0.012); const out = 0.34; part('p-upper', sx, sy, -side * out, !front, shirt, alpha, s); part('p-fore', sx + side * Math.sin(out) * ARM * s, sy - Math.cos(out) * ARM * s, -side * 0.2, !front, skin, alpha, s, 0.75); } };
+    const body = () => { const [hx, hy] = at(0, hip); part(`p-torso-${view}`, hx, hy, 0, false, shirt, alpha, s); headOn(...at(0, hip + NECK), who, view, alpha, s); };
+    if (front) {
+      piece('pc-front-back'); body(); piece('pc-front-base', shell);
+      // the lap, and the shins down to the footplate
+      for (const side of [-1, 1]) part('p-leg-front', ...at(side * 0.036, hip), 0, false, legs, alpha, s, 0.54);
+      part('p-skirt', ...at(0, hip + 0.014), 0, false, legs, alpha, s, 0.34);
+      piece('pc-front-wheels'); arms();
+    } else { body(); arms(); piece('pc-front-back'); piece('pc-front-base', shell); piece('pc-front-wheels'); }
+  }
+
   // ---- traffic ----
   function vehicle(v) {
     const { dir, y } = LANES[v.lane]; const left = v.x - v.w / 2;
@@ -170,9 +220,11 @@ export function createMovers() {
 
   const AFOOT = new Set(['walk', 'board', 'cross', 'leave']);
   function pedestrian(p) {
-    if (p.chair) return powered(p, Math.max(0, Math.min(1, p.fade)));
+    const alpha = Math.max(0, Math.min(1, p.fade)); const view = facing(p);
     // nearer the road, a little bigger
     const size = 1 + Math.max(0, ROWS[1] - p.y) * 0.075;
+    if (p.chair) return view ? chairOn(p, view, alpha, size) : powered(p, alpha);
+    if (view) return faceOn(p.x, p.y, lookOf(p.look), view, { phase: p.phase, walking: p.state === 'cross', alpha, size });
     person(p.x, p.y, p.dir, lookOf(p.look), AFOOT.has(p.state) ? 'walk' : p.state === 'look' ? 'look' : 'stand', { phase: p.phase, t: m.t + p.id, alpha: Math.max(0, Math.min(1, p.fade)), size });
   }
 

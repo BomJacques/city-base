@@ -13,6 +13,13 @@ export const PIECES = {
   'p-hat-sun': M(0.14, 0.16, 0.062, 0.145), 'p-hat-cap': M(0.14, 0.16, 0.062, 0.145), 'p-hat-hard': M(0.14, 0.16, 0.062, 0.145), 'p-helmet': M(0.14, 0.16, 0.062, 0.145, { tint: true }), 'p-vest': M(0.13, 0.23, 0.064, 0.205),
   'p-bag': M(0.1, 0.13, 0.05, 0.004), 'p-hammer': M(0.05, 0.11, 0.025, 0.09), 'p-driver': M(0.2, 0.2, 0.1, 0.2),
   'p-hair-set': M(0.14, 0.16, 0.062, 0.145, { tint: true }),
+  // ---- the same people seen face on and from behind, as when they cross the road ----
+  'p-torso-front': M(0.15, 0.23, 0.075, 0.205, { tint: true }), 'p-torso-back': M(0.15, 0.23, 0.075, 0.205, { tint: true }), 'p-head-front': M(0.14, 0.16, 0.07, 0.145, { tint: true }), 'p-head-back': M(0.14, 0.16, 0.07, 0.145, { tint: true }),
+  'p-hair-front-short': M(0.14, 0.16, 0.07, 0.145, { tint: true }), 'p-hair-front-long': M(0.14, 0.16, 0.07, 0.145, { tint: true }), 'p-hair-front-bun': M(0.14, 0.16, 0.07, 0.145, { tint: true }), 'p-hair-front-set': M(0.14, 0.16, 0.07, 0.145, { tint: true }),
+  'p-hair-back-short': M(0.14, 0.16, 0.07, 0.145, { tint: true }), 'p-hair-back-long': M(0.14, 0.16, 0.07, 0.145, { tint: true }), 'p-hair-back-bun': M(0.14, 0.16, 0.07, 0.145, { tint: true }), 'p-hair-back-set': M(0.14, 0.16, 0.07, 0.145, { tint: true }),
+  'p-hat-cap-front': M(0.14, 0.16, 0.07, 0.145), 'p-hat-cap-back': M(0.14, 0.16, 0.07, 0.145), 'p-leg-front': M(0.08, 0.31, 0.04, 0.015, { tint: true }), 'p-leg-front-bare': M(0.08, 0.31, 0.04, 0.015, { tint: true }),
+  // (a powered chair face on or from behind, pinned on the ground between its wheels)
+  'pc-front-back': M(0.2, 0.46, 0.1, 0.46), 'pc-front-base': M(0.3, 0.2, 0.15, 0.2, { tint: true }), 'pc-front-wheels': M(0.34, 0.34, 0.17, 0.34),
   // ---- wheelchairs: each pinned on the ground under the sitter's hips ----
   'wc-frame': M(0.4, 0.4, 0.14, 0.4), 'wc-wheel': M(0.27, 0.27, 0.135, 0.135), 'wc-caster': M(0.08, 0.08, 0.04, 0.04),
   'pc-base': M(0.44, 0.22, 0.18, 0.22, { tint: true }), 'pc-seat': M(0.24, 0.5, 0.11, 0.5), 'pc-arm': M(0.22, 0.1, 0.06, 0.05), 'pc-wheel': M(0.18, 0.18, 0.09, 0.09),

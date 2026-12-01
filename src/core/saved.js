@@ -1,6 +1,6 @@
 // Favourite buildings: taking a copy of one, and stamping it down again somewhere else. A saved building keeps its
 // shape, each block's windows and fittings, and each section's design, colours, wear and shop. No browser here.
-import { cellAt, key, inside, placeBlock, setPref, setDrawn, WIDTH, HEIGHT } from './city.js';
+import { coversColumn, cellAt, key, inside, placeBlock, setPref, setDrawn, WIDTH, HEIGHT } from './city.js';
 import { STYLES } from './styles.js';
 import { box } from './shapes.js';
 
@@ -61,7 +61,7 @@ export function footprint(saved, x, y) {
 export function fits(city, saved, x, y, layer = 0) {
   const at = footprint(saved, x, y);
   if (saved.drawn) return at.x >= 0 && at.x + at.w <= WIDTH;
-  return saved.cells.every((c) => inside(at.x + c.dx, at.y + c.dy) && !cellAt(city, at.x + c.dx, at.y + c.dy, layer));
+  return saved.cells.every((c) => inside(at.x + c.dx, at.y + c.dy) && !cellAt(city, at.x + c.dx, at.y + c.dy, layer) && !coversColumn(city, at.x + c.dx));
 }
 
 /** Puts a saved building down. Returns { changes, label }; no changes if there is no room. */

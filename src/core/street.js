@@ -1,6 +1,6 @@
 // The street itself: what you can put on it with the Street tool, where each thing stands, and how it is picked up
 // again. A placed thing is { id, layer, kind, x (its middle, in bays), flip, look }. No drawing and no browser here.
-import { setStreet, setPref, setDetail, cellAt, key, WIDTH } from './city.js';
+import { setStreet, setPref, setDetail, cellAt, key, WIDTH, SIDE_WIDE } from './city.js';
 import { PIECES } from './pieces.js';
 import { TRADES, FRONTS, PIECE_NAMES } from './styles.js';
 import { drawnAt } from './drawn.js';
@@ -23,7 +23,7 @@ export const GROUPS = [
     ['power-pole', 'Power pole'], ['post-street', 'Street sign'], ['post-lights', 'Traffic lights'], ['post-crossing', 'Crossing sign'], ['post-parking', 'Parking sign'], ['bus-stop', 'Bus stop'], ['post-taxi', 'Taxi rank'],
   ] },
   { id: 'road', name: 'Road', items: [
-    ['car-sedan', 'Sedan'], ['car-ute', 'Ute'], ['car-wagon', 'Wagon'], ['car-van', 'Van'], ['car-taxi', 'Taxi'], ['car-bus', 'Bus'], ['car-bike', 'Motorbike'], ['road-crossing', 'Crossing'],
+    ['side-street', 'Side street'], ['car-sedan', 'Sedan'], ['car-ute', 'Ute'], ['car-wagon', 'Wagon'], ['car-van', 'Van'], ['car-taxi', 'Taxi'], ['car-bus', 'Bus'], ['car-bike', 'Motorbike'], ['road-crossing', 'Crossing'],
   ] },
 ];
 const KINDS = new Map(GROUPS.flatMap((g) => g.items.map(([kind, name]) => [kind, { group: g.id, name }])));
@@ -41,7 +41,7 @@ export const shutter = (seed) => (unit('shutter', seed) < 0.6 ? 'gnd-shop-roller
 /** Vehicles painted in a colour of their own. */
 export const painted = (kind) => ['car-sedan', 'car-ute', 'car-wagon', 'car-van', 'car-bike'].includes(kind);
 /** Things with lettering on them cannot be turned round. */
-const ONE_WAY = new Set(['bus-stop', 'car-bus', 'car-taxi', 'post-taxi', 'foot-posters', 'foot-icecream', 'post-street', 'post-parking', 'road-crossing', 'street-postbox']);
+const ONE_WAY = new Set(['side-street', 'bus-stop', 'car-bus', 'car-taxi', 'post-taxi', 'foot-posters', 'foot-icecream', 'post-street', 'post-parking', 'road-crossing', 'street-postbox']);
 
 /** A freestanding shop front, for a building that has none of its own: this many bays wide. */
 export const SHOP_WIDE = 1.6;
@@ -49,6 +49,8 @@ export const SHOP_WIDE = 1.6;
 /** Where a thing stands: its row (things in one row make room for each other), its foot, how far forward, and size. */
 export function stand(kind) {
   if (isShop(kind)) return { row: 'shop', y: 0, z: 63, w: SHOP_WIDE, h: 0.97 };
+  // (a side street is not a thing standing on the road: it is picked up by its mouth)
+  if (kind === 'side-street') return { row: 'side', y: -0.6, z: 0, w: SIDE_WIDE, h: 0.6 };
   const { w, h } = PIECES[kind];
   if (kind === 'road-crossing') return { row: 'paint', y: -2.02, z: 70, w, h };
   if (kind.startsWith('car-')) return { row: 'road', y: kind === 'car-bus' ? -1.2 : -1.12, z: 72, w, h };
@@ -58,6 +60,8 @@ export function stand(kind) {
 /** How much of the footpath or road a thing takes at its foot: trees spread overhead, but stand on a trunk. */
 const footWide = (kind) => { const s = stand(kind); return s.row === 'tall' ? Math.min(s.w, 0.8) : s.w; };
 export const snap = (x) => Math.max(0, Math.min(WIDTH, Math.round(x * 4) / 4));
+/** Where a thing goes if put at x: most things to the nearest quarter bay; a side street over whole bays. */
+export const placeAt = (kind, x) => (kind === 'side-street' ? Math.max(SIDE_WIDE / 2, Math.min(WIDTH - SIDE_WIDE / 2, Math.floor(x) + 0.5)) : snap(x));
 /** How far apart a drag lays them. */
 export const spacing = (kind) => Math.max(0.5, Math.ceil((footWide(kind) + (stand(kind).row === 'road' ? 0.5 : 0.15)) * 4) / 4);
 const crowd = (a, ax, b, bx) => stand(a).row === stand(b).row && Math.abs(ax - bx) < ((footWide(a) + footWide(b)) / 2) * 0.62;
@@ -93,7 +97,7 @@ export const givesWay = (link, placed) => STREET_TYPES.includes(link.type) && li
 /** Puts a thing down, taking away whatever placed thing it would stand on. Returns the changes. */
 export function addThing(city, kind, x, layer = 0) {
   if (!isKind(kind) || isAction(kind) || !Number.isFinite(x)) return [];
-  const at = snap(x); const changes = [];
+  const at = placeAt(kind, x); const changes = [];
   for (const t of thingsOn(city, layer)) {
     if (!crowd(t.kind, t.x, kind, at)) continue;
     if (t.kind === kind && t.x === at) return [];
@@ -121,8 +125,8 @@ export function turnThing(city, id) {
 }
 
 export function moveThing(city, id, x) {
-  const t = city.street.get(id); if (!t || snap(x) === t.x) return [];
-  return [setStreet(city, id, { ...t, x: snap(x) })];
+  const t = city.street.get(id); if (!t || placeAt(t.kind, x) === t.x) return [];
+  return [setStreet(city, id, { ...t, x: placeAt(t.kind, x) })];
 }
 export const removeThing = (city, id) => (city.street.has(id) ? [setStreet(city, id, null)] : []);
 

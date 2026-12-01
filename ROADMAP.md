@@ -107,6 +107,8 @@ Possible later play mode: **Paint** (the brush test, `PaintTest.html`).
 
 ### Phase 2: Sprite sheet, your art and the look
 
+**Sheets prepared 1 December 2026** (your request: laid out by type). They are in `art/sheets/` and replace the slot layout described under Sprite sheet below: cells of 128 pixels in place of 512 slots, one set of sheets per type. Still to build: loading painted sheets into the game, the colours and the halftone.
+
 **You will see:** the faded Brisbane morning colours, halftone shadows and sky, and the stand-ins redrawn to the sheet.
 
 **You can try:**
@@ -243,6 +245,13 @@ In this order:
 **Sprite sheet:** the moving sheet. Layers are listed below.
 
 **Built 1 December 2026.** Your choices: all four, a steady street (with a menu setting), people on balconies and roofs as well as the footpath, and things reacting when you build. People and traffic are on the front layer only. The stand-in pieces differ a little from the list below (no separate walk and wait figures, hand with the forearm, shoe with the shin): the list will be matched to `src/core/pieces.js` when the sheet is made in Phase 2.
+
+### Asked for on 1 December 2026
+
+- **People crossing the road face on**, not sideways. Built that day: face on coming towards you (and waiting to cross), from behind going away; powered wheelchairs too.
+- **Streets that travel into the distance.** Your picks: in perspective with building sides showing; a Side street item you place and drag; running far back, ready to be entered later. Built that day.
+- **Camera blur for the rows and the background**, adjustable. Built that day in the menu.
+- **Later: a "click to enter street" button** that loads the front view of that street, keeping the other buildings in the same places. Next to design: which row each side becomes, what happens to your front-street buildings when seen from inside, and the way back. The far buildings are already fixed for each street, so they can be loaded as they look.
 
 ### Phase 7: Keeping and sharing
 

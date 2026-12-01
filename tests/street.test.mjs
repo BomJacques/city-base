@@ -57,7 +57,7 @@ test('poles, wires and parked cars run along a built front street only', () => {
 // ---- the Street tool ----
 test('everything that can be put on the street has a drawing, and so has every shop window and sign', () => {
   const drawn = new Set(DRAWN);
-  for (const g of GROUPS) for (const [kind, name] of g.items) { assert.ok(name, kind); if (!isShop(kind)) assert.ok(PIECES[kind] && drawn.has(kind), kind); else assert.ok(isAction(kind) || tradeOf(kind) >= 0, kind); }
+  for (const g of GROUPS) for (const [kind, name] of g.items) { assert.ok(name, kind); if (kind === 'side-street') continue; else if (!isShop(kind)) assert.ok(PIECES[kind] && drawn.has(kind), kind); else assert.ok(isAction(kind) || tradeOf(kind) >= 0, kind); }
   for (const t of TRADES) { for (const piece of [`sign-${t.id}`, `show-${t.id}`]) assert.ok(PIECES[piece] && drawn.has(piece), piece); assert.ok(LINKS.wares.includes(t.wares), t.id); }
   for (const f of [...FRONTS, ...STYLES.brick.ground, ...STYLES.flats.ground, ...STYLES.office.ground]) assert.ok(PIECES[f] && drawn.has(f) && PIECE_NAMES[f], f);
   for (const f of FRONTS) assert.ok(DISPLAYS[f], f);

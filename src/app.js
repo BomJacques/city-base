@@ -1,7 +1,7 @@
 // Longland St: the page, the tools, saving, and the loop that draws.
-import { createCity, setDrawn, styleFor, cellAt, key, inside, addBlock, removeBlock, clearAll, setPref, toData, fromData, WIDTH, HEIGHT, LAYERS, SUPPORT_CHOICES, DRAWN_KINDS, SKETCH_KINDS } from './core/city.js';
-import { GROUPS, PAINTS, NAME_LONGEST, isAction, shopAt, nameShop, isKind, isShop, groupOf, tradeOf, painted, stand, box as thingBox, snap, spacing, thingAt, ownAt, addThing, turnThing, moveThing, removeThing, openShop } from './core/street.js';
-import { layerCamera, simplify, used, furthest, RISE, SCALE } from './core/layers.js';
+import { coversColumn, createCity, setDrawn, styleFor, cellAt, key, inside, addBlock, removeBlock, clearAll, setPref, toData, fromData, WIDTH, HEIGHT, LAYERS, SUPPORT_CHOICES, DRAWN_KINDS, SKETCH_KINDS } from './core/city.js';
+import { GROUPS, PAINTS, NAME_LONGEST, isAction, shopAt, nameShop, isKind, isShop, groupOf, tradeOf, painted, stand, box as thingBox, snap, placeAt, spacing, thingAt, ownAt, addThing, turnThing, moveThing, removeThing, openShop } from './core/street.js';
+import { BLUR_CHOICES, BACK_BLUR, FAR_BLUR, layerCamera, simplify, used, furthest, RISE, SCALE } from './core/layers.js';
 import { drawnAt, turnDrawn, removeDrawn, retidy, under } from './core/drawn.js';
 import { fitAt, cycleFit } from './core/walls.js';
 import { FILL_SETTINGS, heldAt, heldBox, cycleHeld } from './core/infill.js';
@@ -33,6 +33,8 @@ import { PACES, createMotion, worldOf, step as stepMotion, noticed, folk, crew }
 import { createMovers } from './render/moving.js';
 import { daylight, closedAt, wrapHour, clockText, CHOICES, MORNING, HOUR_TAKES } from './core/daylight.js';
 import { createNight } from './render/night.js';
+import { createSides } from './render/sidestreet.js';
+import { setAside, sideStreets, inGap, lotsOf } from './core/sidestreet.js';
 
 const STORE = 'longlandst.v1';
 /** Saved buildings are kept apart from the street, so that starting again leaves them. */
@@ -110,6 +112,8 @@ app.innerHTML = `
     <fieldset class="eyes"><legend>Eye gaze</legend><div class="seg">${GAZE_MODES.map(([v, n]) => `<button data-gaze="${v}" data-testid="gaze-${v}">${n}</button>`).join('')}</div><p>For a Tobii or other eye gaze device: big buttons and no dragging. <span data-testid="gaze-seen"></span></p></fieldset>
     <fieldset class="eyes hold"><legend>How long to hold</legend><div class="seg">${Object.keys(HOLDS).map((v) => `<button data-hold="${v}" data-testid="hold-${v}">${v[0].toUpperCase()}${v.slice(1)} (${HOLDS[v] / 1000} s)</button>`).join('')}</div></fieldset>
     <fieldset><legend>Movement</legend><div class="seg">${PACE_CHOICES.map(([v, n]) => `<button data-pace="${v}" data-testid="pace-${v}">${n}</button>`).join('')}</div><p>Traffic, people, birds, and workers where you build. Still holds everything where it is.</p></fieldset>
+    <fieldset class="by-hand"><legend>Camera blur: rows behind</legend><div class="seg">${BLUR_CHOICES.map(([v, n]) => `<button data-blur="${v}" data-testid="blur-${v}">${n}</button>`).join('')}</div></fieldset>
+    <fieldset class="by-hand"><legend>Camera blur: sky and distance</legend><div class="seg">${BLUR_CHOICES.map(([v, n]) => `<button data-blurfar="${v}" data-testid="blurfar-${v}">${n}</button>`).join('')}</div><p>The row you are working on stays sharp.</p></fieldset>
     <fieldset><legend>Between buildings</legend><div class="seg"><button data-connect="on" data-testid="connect-on">Things up high</button><button data-connect="off" data-testid="connect-off">Plain alleys</button></div><p>Different buildings leave a slim alley between them. Washing and walkways can cross it.</p></fieldset>
     <fieldset><legend>Little things</legend><div class="seg"><button data-things="on" data-testid="things-on">Come and go</button><button data-things="off" data-testid="things-off">None</button></div><p>Trees, washing, lamps, roof gardens and street things appear to suit what is near them.</p></fieldset>
     <fieldset><legend>Held up by</legend><div class="seg">${[['all', 'Buildings'], ['half', 'Some'], ['short', 'Short gaps'], ['none', 'Scaffold']].map(([v, n]) => `<button data-fill="${v}" data-testid="fill-${v}">${n}</button>`).join('')}</div><p>What goes under overhangs, bridges and floating parts. Change can set any one of them.</p></fieldset>
@@ -147,7 +151,7 @@ const el = (id) => $(`[data-testid="${id}"]`);
 const canvas = el('view'); const stage = $('.stage');
 
 // ---- what is kept ----
-const ui = { tool: 'build', style: 'brick', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', hour: MORNING, group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
+const ui = { tool: 'build', style: 'brick', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', blur: 'off', blurFar: 'off', hour: MORNING, group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
 let resting = false; // eye gaze: nothing but Wake can be chosen
 const pages = {}; // eye gaze: which page of each row of the palette is showing
 const gazing = () => ui.gaze !== 'off';
@@ -174,6 +178,8 @@ function load() {
     if (DEPTHS.includes(data.ui?.layer)) ui.layer = data.ui.layer;
     if (Object.hasOwn(HOLDS, data.ui?.hold)) ui.hold = data.ui.hold;
     if (Object.hasOwn(PACES, data.ui?.pace)) ui.pace = data.ui.pace;
+    if (Object.hasOwn(BACK_BLUR, data.ui?.blur)) ui.blur = data.ui.blur;
+    if (Object.hasOwn(FAR_BLUR, data.ui?.blurFar)) ui.blurFar = data.ui.blurFar;
     if (Number.isFinite(data.ui?.hour) && data.ui.hour >= 0 && data.ui.hour < 24) ui.hour = data.ui.hour;
     if (GROUPS.some((g) => g.id === data.ui?.group)) ui.group = data.ui.group;
     for (const g of GROUPS) { const k = data.ui?.picks?.[g.id]; if (isKind(k) && groupOf(k) === g.id) ui.picks[g.id] = k; }
@@ -199,6 +205,7 @@ const fresh = new Map(); let leaving = [];
 const MOST_POPS = 260; // a change bigger than this (a whole street at once) simply appears
 const bare = () => ({ items: [], shown: [], spots: new Map(), sections: new Map(), links: [], fits: [], held: [], stumps: new Set(), supports: [] });
 const depths = DEPTHS.map(bare); let growUntil = 0;
+const sideDraw = createSides(); let sides = []; // side streets, with what stands along them
 // ---- what moves ----
 const motion = createMotion(1); const movers = createMovers();
 let around = null; let steppedAt = 0; let ticking = false;
@@ -211,17 +218,22 @@ const here = () => depths[ui.layer];
  *  into place. */
 function recompute(animate = true, which = DEPTHS) {
   const now = clock(); const came = []; const went = [];
+  // (what stands where a side street runs is set aside)
+  const seen_ = setAside(city); const gaps = sideStreets(city);
   for (const n of which) {
-    const was = depths[n]; const made = dress(city, n, closed); const shown = simplify(made.items, n);
+    const was = depths[n]; const made = dress(seen_, n, closed);
+    if (gaps.length) { made.items = made.items.filter((i) => i.piece === 'power-wires' || !inGap(gaps, i.x + i.w / 2)); made.links = made.links.filter((l) => !inGap(gaps, l.x0 + 0.5) || stand(l.choice === 'none' ? 'street-bin' : l.choice)?.row === 'road'); }
+    const shown = simplify(made.items, n);
     pops(n, was.shown, shown, came, went);
-    const supports = planSupports((x, y) => cellAt(city, x, y, n)?.style, { width: WIDTH, height: HEIGHT, take: (s) => made.scaffold.get(`${s.a},${s.y}`) });
+    const supports = planSupports((x, y) => cellAt(seen_, x, y, n)?.style, { width: WIDTH, height: HEIGHT, take: (s) => made.scaffold.get(`${s.a},${s.y}`) });
     for (const s of supports) for (const p of s.parts) {
       p.key = `${n}:${s.material}:${p.part}:${p.ax.toFixed(2)}:${p.ay.toFixed(2)}:${p.bx?.toFixed(2)}:${p.by?.toFixed(2)}`;
       if (!partBorn.has(p.key)) { partBorn.set(p.key, animate ? now : -100); if (animate) growUntil = Math.max(growUntil, now + supportDone(p.stage)); }
     }
     depths[n] = { ...made, shown, supports };
   }
-  if (which.includes(0) || !around) around = worldOf(depths[0], city);
+  if (which.includes(0) || !around) around = worldOf(depths[0], seen_);
+  sides = gaps.map((t) => ({ t, lots: lotsOf(city, t, (n, x, y) => depths[n].items.find((i) => i.tint && i.piece.startsWith('wall-') && Math.floor(i.x + i.w / 2) === x && Math.floor(i.y + i.h / 2) === y)?.tint ?? null) }));
   const wanted = new Set(depths.flatMap((d) => d.supports.flatMap((s) => s.parts.map((p) => p.key))));
   for (const k of [...partBorn.keys()]) if (!wanted.has(k)) partBorn.delete(k);
   if (!animate || came.length + went.length > MOST_POPS) { fresh.clear(); leaving = []; return; }
@@ -251,7 +263,8 @@ function show(changes) {
   }
 }
 /** The layers whose blocks a change touches: all of them for a setting or a remembered choice. */
-const touched = (changes) => (!changes || changes.some((c) => c.pref) ? DEPTHS : [...new Set(changes.map((c) => (c.after ?? c.before).layer ?? 0))]);
+// (a side street runs through every row)
+const touched = (changes) => (!changes || changes.some((c) => c.pref || (c.street && (c.before ?? c.after)?.kind === 'side-street')) ? DEPTHS : [...new Set(changes.map((c) => (c.after ?? c.before).layer ?? 0))]);
 function changed(changes) { if (changes) show(changes); recompute(true, touched(changes)); if (changes) notice(changes); art?.sync(city, clock()); buttons(); saveSoon(); request(); }
 const MOST_NOTICED = 150; // (a whole city arriving at once is not building)
 /** Tells whatever moves where something has just been built: blocks, and drawn buildings a bay at a time. */
@@ -408,7 +421,7 @@ function detailMark(d) {
 /** An outline round something on the street, or where it would go. */
 function thingMark(kind, x, colour = '#ffe9a8') { const q = thingBox(kind, x); return { x: q.x0, y: q.y0, w: q.x1 - q.x0, h: q.y1 - q.y0, colour, fill: colour === '#c0392b' ? 0.18 : 0.1 }; }
 /** Is this a height at which the chosen thing would be put down? */
-const level = (kind, y) => { const row = stand(kind).row; return row === 'road' || row === 'paint' ? y > -2.3 && y < 1.2 : y > -1 && y < (row === 'tall' ? 4 : 2.2); };
+const level = (kind, y) => { const row = stand(kind).row; return row === 'road' || row === 'paint' || row === 'side' ? y > -2.3 && y < 1.2 : y > -1 && y < (row === 'tall' ? 4 : 2.2); };
 function streetMark(w) {
   const kind = chosen();
   if (isShop(kind)) {
@@ -434,7 +447,12 @@ function streetTap(w) {
   const held = thingAt(city, w.x, w.y, ui.layer);
   if (held && held.kind === kind) return turn(turnThing(city, held.id), () => thingMark(held.kind, held.x));
   if (!level(kind, w.y)) return toast('Tap down along the street', 2);
-  if (w.x >= 0 && w.x <= WIDTH) edit(addThing(city, kind, w.x, ui.layer));
+  if (w.x >= 0 && w.x <= WIDTH && edit(addThing(city, kind, w.x, ui.layer)) && kind === 'side-street') sideSaid(w.x);
+}
+/** A side street has just gone in: say what became of anything that was in its way. */
+function sideSaid(x) {
+  const at = placeAt('side-street', x); const hid = [...city.cells.values()].some((c) => c.x + 1 > at - 1.5 && c.x < at + 1.5);
+  toast(hid ? 'Buildings in its way are set aside. Move or erase the street to bring them back' : 'Drag its mouth to move it', 3.2);
 }
 /** A drag with the Street tool: one that starts on a thing carries it along; any other lays the chosen thing. */
 let laying = null;
@@ -446,6 +464,12 @@ function streetStroke(sx, sy) {
   }
   if (laying.id !== undefined) { edit(moveThing(city, laying.id, w.x + laying.off)); return; }
   const kind = chosen(); if (!allowed(kind) || kind === 'shop-name') return;
+  if (kind === 'side-street') {
+    // one at a time: the drag then carries it
+    if (!level(kind, w.y) || w.x < 0 || w.x > WIDTH || !edit(addThing(city, kind, w.x, 0))) return;
+    const made = [...city.street.values()].find((t) => t.kind === kind && t.x === placeAt(kind, w.x)); if (made) laying = { id: made.id, off: 0 };
+    sideSaid(w.x); return;
+  }
   if (isShop(kind)) {
     // each row of shops passed over takes the chosen trade, once
     const x = Math.floor(w.x); const spot = w.y > -0.6 && cellAt(city, x, 0, ui.layer) && here().spots.get(key(ui.layer, x, 0));
@@ -524,6 +548,7 @@ function tap(sx, sy) {
     if (t.link) return turn(cycleLink(city, t.link), () => linkMark(t.link));
     return turn(cycleSection(city, here(), t, ui.change, ui.layer), () => sectionMark(t.x, t.y));
   }
+  if (!there && coversColumn(city, x)) return toast('A side street runs here', 2);
   if (!there) { edit(addBlock(city, x, y, styleFor(city, ui.style, x, y, ui.layer), ui.layer)); return; }
   const at = detailAt(city, here(), w.x, w.y, ui.layer);
   turn(cycleDetail(city, here(), at, ui.layer), () => detailMark(at));
@@ -623,6 +648,8 @@ function buttons() {
   for (const b of $$('[data-gaze]')) b.setAttribute('aria-pressed', b.dataset.gaze === ui.gaze);
   for (const b of $$('[data-hold]')) b.setAttribute('aria-pressed', b.dataset.hold === ui.hold);
   for (const b of $$('[data-pace]')) b.setAttribute('aria-pressed', b.dataset.pace === ui.pace);
+  for (const b of $$('[data-blur]')) b.setAttribute('aria-pressed', b.dataset.blur === ui.blur);
+  for (const b of $$('[data-blurfar]')) b.setAttribute('aria-pressed', b.dataset.blurfar === ui.blurFar);
   $('.hold').hidden = ui.gaze !== 'dwell';
   el('gz-undo').disabled = !history.canUndo; el('gz-redo').disabled = !history.canRedo;
   el('gz-layer').textContent = `Layer ${ui.layer + 1}`; el('gz-rest').textContent = resting ? 'Wake' : 'Rest'; el('gz-rest').setAttribute('aria-pressed', resting);
@@ -655,7 +682,7 @@ el('menu').addEventListener('click', () => { if (!el('menu-panel').hidden) retur
 el('undo').addEventListener('click', () => stepBack(false));
 el('redo').addEventListener('click', () => stepBack(true));
 const setTool = (t) => { closeName(); ui.tool = t; mark = null; dragFrom = null; buttons(); saveSoon(); request(); if (t === 'change') toast('Tap a building, or anything on or round it.', 2.6); if (t === 'street') streetHelp(); };
-const HELP = { 'shop-name': 'Tap a shop to write its sign.', 'shop-shut': 'Tap a shop to shut it, or to open it again.' };
+const HELP = { 'side-street': 'Tap the road to run a street off into the distance. Drag its mouth to move it.', 'shop-name': 'Tap a shop to write its sign.', 'shop-shut': 'Tap a shop to shut it, or to open it again.' };
 const streetHelp = () => toast(HELP[chosen()] ?? (isShop(chosen()) ? 'Tap a building to open the shop. Tap again for another front.' : 'Tap or drag along the street. Drag a thing to move it.'), 3);
 for (const b of $$('[data-group]')) b.addEventListener('click', () => { closeName(); ui.group = b.dataset.group; mark = null; buttons(); saveSoon(); streetHelp(); request(); });
 for (const b of $$('[data-pick]')) b.addEventListener('click', () => { closeName(); ui.picks[ui.group] = b.dataset.pick; buttons(); saveSoon(); if (isAction(chosen())) streetHelp(); });
@@ -675,6 +702,8 @@ for (const b of $$('[data-kind]')) b.addEventListener('click', () => {
   if (ui.change === 'save') toast('Tap a building to save it', 2.4);
 });
 for (const b of $$('[data-pace]')) b.addEventListener('click', () => { ui.pace = b.dataset.pace; buttons(); saveSoon(); request(); });
+for (const b of $$('[data-blur]')) b.addEventListener('click', () => { ui.blur = b.dataset.blur; buttons(); saveSoon(); request(); });
+for (const b of $$('[data-blurfar]')) b.addEventListener('click', () => { ui.blurFar = b.dataset.blurfar; buttons(); saveSoon(); request(); });
 for (const b of $$('[data-things]')) b.addEventListener('click', () => { city.settings.things = b.dataset.things === 'on'; changed(); });
 for (const b of $$('[data-connect]')) b.addEventListener('click', () => { city.settings.connect = b.dataset.connect === 'on'; changed(); });
 for (const b of $$('[data-tool]')) b.addEventListener('click', () => setTool(b.dataset.tool));
@@ -779,6 +808,13 @@ function streetThumbnails() {
       c.fillStyle = '#2f6a74'; c.fillRect(8, 24, W - 16, 40); c.fillStyle = '#fbe7a6'; c.font = '700 22px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ABC...', W / 2, 45);
       continue;
     }
+    if (kind === 'side-street') {
+      // a road running away between two buildings
+      c.fillStyle = '#b9d0cf'; c.fillRect(0, 0, W, H); const m = W / 2; const shape = (colour, points) => { c.fillStyle = colour; c.beginPath(); points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); };
+      shape('#8da37c', [[0, H], [0, H * 0.5], [W, H * 0.5], [W, H]]); shape('#4b4957', [[m - 34, H], [m - 5, H * 0.32], [m + 5, H * 0.32], [m + 34, H]]); shape('#d9cf9e', [[m - 3, H], [m - 1, H * 0.4], [m + 1, H * 0.4], [m + 3, H]]);
+      for (const k of [-1, 1]) { shape('#b4674c', [[m + k * 48, H * 0.9], [m + k * 48, 4], [m + k * 24, H * 0.22], [m + k * 24, H * 0.62]]); shape('#9aa3a8', [[m + k * 21, H * 0.56], [m + k * 21, H * 0.24], [m + k * 9, H * 0.3], [m + k * 9, H * 0.42]]); }
+      continue;
+    }
     if (kind === 'shop-shut') { const unit = H - 4; c.drawImage(pieceCanvas('gnd-shop-roller', unit / 0.74), (W - unit / 0.74) / 2, 2 - (unit / 0.74) * 0.27); continue; }
     if (isShop(kind)) {
       // the window with its goods, close up
@@ -863,7 +899,7 @@ function frame() {
   const reach = view.w / cam.zoom / 2 + 1; movers.set(motion, around, pace, cam.x - reach, cam.x + reach, day.lamps);
   night.set(day, ui.hour, now);
   drawScene(renderer, {
-    movers, day, night, time: now,
+    movers, day, night, time: now, sides: { list: sides, draw: sideDraw, hour: ui.hour }, blur: { back: gazing() ? 0 : BACK_BLUR[ui.blur], far: gazing() ? 0 : FAR_BLUR[ui.blurFar] },
     cam, view, born, partBorn, gone, fresh, leaving, active: ui.layer, far: furthest(city, ui.layer),
     layers: depths.map((d) => ({ items: d.shown, supports: d.supports })),
     siteMaterial: city.settings.support === 'auto' ? 'steel' : city.settings.support,

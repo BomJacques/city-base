@@ -2,3 +2,6 @@ node_modules/
 site/
 tmp/
 *.log
+# the painting sheets are large and are made again by sheets.mjs
+art/sheets/**/*.psd
+art/Longland-sheets.zip

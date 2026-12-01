@@ -7,7 +7,7 @@ import { exampleStreet, bigCity } from '../src/core/examples.js';
 import { addThing } from '../src/core/street.js';
 import { PIECES } from '../src/core/pieces.js';
 import { groundDepth, clampCamera, startCamera, levelCamera, toScreen } from '../src/core/camera.js';
-import { LANES, PACES, ROWS, STEP, LEG, CRANE_AFTER, CRANE_STAY, WORKERS_STAY, worldOf, createMotion, step, noticed, folk, crew, lamp, legPose, legTo, laneTarget, walkerTarget, chairTarget, birdTargets, appearance, pushStroke, noticed as built_, STROKE, STRIDE, HOME_ROOM, LADY_ROW } from '../src/core/motion.js';
+import { facing, LANES, PACES, ROWS, STEP, LEG, CRANE_AFTER, CRANE_STAY, WORKERS_STAY, worldOf, createMotion, step, noticed, folk, crew, lamp, legPose, legTo, laneTarget, walkerTarget, chairTarget, birdTargets, appearance, pushStroke, noticed as built_, STROKE, STRIDE, HOME_ROOM, LADY_ROW } from '../src/core/motion.js';
 
 const world = (city) => { const d = dress(city, 0); for (const it of d.items) it.id = `0|${it.piece}|${it.x.toFixed(3)}|${it.y.toFixed(3)}`; return worldOf(d, city); };
 /** The example street with lights, a crossing and a bus stop put down. */
@@ -194,4 +194,21 @@ test('a few people go about in powered wheelchairs: along the footpath, across a
     assert.ok(m.walkers.filter((p) => p.chair && p.state !== 'leave').length >= 1);
   }
   assert.ok(near); assert.ok(most >= 2 && most <= 12, `${most}`); assert.ok(states.has('walk') && states.has('cross'), [...states].join()); assert.ok(!states.has('wait') && !states.has('board'), [...states].join());
+});
+
+test('people crossing the road are seen face on coming towards us and from behind going away, and from the side otherwise', () => {
+  const { w } = street(); const seen = new Set(); let wrong = 0;
+  for (const seed of [1, 2, 3]) {
+    const m = createMotion(seed); const before = new Map();
+    run(m, w, 300, PACES.busy, () => {
+      for (const p of m.walkers) {
+        const view = facing(p); const was = before.get(p.id);
+        if (p.state === 'cross' && was?.state === 'cross' && Math.abs(p.y - was.y) > 1e-6 && view !== (p.y < was.y ? 'front' : 'back')) wrong++;
+        if (!['cross', 'queue'].includes(p.state)) assert.equal(view, null, p.state);
+        if (view) seen.add(`${view}.${p.chair ? 'chair' : 'foot'}`);
+        before.set(p.id, { state: p.state, y: p.y });
+      }
+    });
+  }
+  assert.equal(wrong, 0); for (const k of ['front.foot', 'back.foot', 'front.chair']) assert.ok(seen.has(k), [...seen].join());
 });

@@ -179,6 +179,9 @@ function walker(m, x, more = {}) {
   const speed = more.chair ? between(m, 0.48, 0.66) : between(m, 0.3, 0.52);
   return { id: m.next++, x, y: one(m, ROWS), dir: rand(m) < 0.5 ? -1 : 1, speed, phase: rand(m), state: 'walk', timer: 0, far: between(m, 6, 28), gone: 0, fade: 0, look: rand(m), done: new Set(), ...more };
 }
+/** How someone is seen: 'front' coming over the road towards us (or waiting to), 'back' going over it away from us,
+ *  and otherwise null, from the side. */
+export const facing = (p) => (p.state === 'queue' ? 'front' : p.state === 'cross' ? (p.up ? 'back' : 'front') : null);
 export const walkerTarget = (world, pace) => (world.built.length ? Math.min(MOST_WALKERS, Math.round((2 + world.built.length * 0.28) * pace)) : 0);
 /** How many people in powered wheelchairs are about, besides those walking: a couple even on a short street. */
 export const chairTarget = (world, pace) => (world.built.length && pace > 0 ? Math.min(6, Math.max(pace > 0.5 ? 2 : 1, Math.round(walkerTarget(world, pace) * 0.2))) : 0);
