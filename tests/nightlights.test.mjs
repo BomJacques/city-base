@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { sunAt, moonAt, sunWarmth, SUN, MOON } from '../src/core/sky.js';
 import { signLight, blinkerOn, pulse, windowTone, shopTone, EVERY } from '../src/core/nightlights.js';
 import { daylight } from '../src/core/daylight.js';
+import { starAt, meteorAt, satelliteAt } from '../src/core/stars.js';
 
 test('the sun crosses by day and the moon by night, each rising on the left and setting on the right', () => {
   assert.ok(sunAt(12).up > 0.95 && sunAt(8).along < sunAt(12).along && sunAt(12).along < sunAt(17).along);
@@ -32,4 +33,13 @@ test('only a few things flash, slowly, each at its own rate', () => {
   const b = lights[0]; const seen = Array.from({ length: 200 }, (_, i) => pulse(b, i * 0.05));
   assert.ok(Math.max(...seen) > 0.95 && Math.min(...seen) === 0);
   assert.equal(blinkerOn('wall-brick', 1), null);
+});
+
+test('the stars drift, with a shooting star and a satellite only now and then', () => {
+  const a = starAt(3, 22, 0); assert.ok(starAt(3, 22, 30).x !== a.x && Math.abs(starAt(3, 22, 30).x - a.x) < 0.12, 'slowly');
+  for (let i = 0; i < 40; i++) { const m = starAt(i, 23.999, 5); const n = starAt(i, 0.001, 5); assert.ok(Math.abs(m.x - n.x) < 0.01 || Math.abs(Math.abs(m.x - n.x) - 1.3) < 0.01, 'no jump at midnight'); }
+  const times = Array.from({ length: 6000 }, (_, i) => i * 0.1);
+  const meteors = times.filter((t) => meteorAt(t)).length / times.length; const sats = times.filter((t) => satelliteAt(t)).length / times.length;
+  assert.ok(meteors > 0.01 && meteors < 0.08, `${meteors}`); assert.ok(sats > 0.3 && sats < 0.75, `${sats}`);
+  assert.ok(meteorAt(5.4) && !meteorAt(2));
 });

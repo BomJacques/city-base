@@ -9,10 +9,12 @@ import { SKY_AT, daylight, MORNING } from '../core/daylight.js';
 import { rgb } from './gl.js';
 import { planesAt } from '../core/planes.js';
 import { sunAt, moonAt, sunWarmth } from '../core/sky.js';
+import { STAR_COUNT, starAt, meteorAt, satelliteAt } from '../core/stars.js';
 import { horizon } from '../core/distance.js';
 
 const MOONLIGHT = { r: 226, g: 232, b: 255 };
 const MOON_LOW = { r: 255, g: 214, b: 170 }; const SUN_LOW = { r: 255, g: 142, b: 62 }; const SUN_HIGH = { r: 255, g: 244, b: 208 };
+const METEOR_LIGHT = { r: 255, g: 246, b: 226 }; const SATELLITE_LIGHT = { r: 235, g: 244, b: 255 };
 const SUNSET = { r: 255, g: 122, b: 56 }; const AFTERGLOW = { r: 255, g: 84, b: 140 };
 const between = (a, b, k) => ({ r: a.r + (b.r - a.r) * k, g: a.g + (b.g - a.g) * k, b: a.b + (b.b - a.b) * k });
 const PORT = { r: 255, g: 62, b: 48 }; const STARBOARD = { r: 70, g: 255, b: 120 };
@@ -118,12 +120,27 @@ export function drawScene(r, scene, now) {
     if (high < bottom || low > top) continue;
     r.fade(0, Y(high), view.w, (high - low) * z + 0.5, rgb(b), rgb(a));
   }
-  // stars, which hardly move
+  // stars, drifting slowly across (and hardly shifting as you move along the street)
   if (day.stars > 0.01) {
-    const p = places.glow;
-    for (let i = 0; i < 110; i++) {
-      const sx = ((((unit('starx', i) * 1.3 * view.w - cam.x * 1.6) % (view.w * 1.3)) + view.w * 1.3) % (view.w * 1.3)) - view.w * 0.15; const sy = unit('stary', i) * view.h * 0.62;
-      const size = 1.4 + unit('stars', i) ** 3 * 4; r.glow(sx - size, sy - size, sx + size, sy + size, p.u0, p.v0, p.u1, p.v1, MOONLIGHT, day.stars * (0.35 + unit('starb', i) * 0.65));
+    const p = places.glow; const wide = view.w * 1.3; const flown = scene.flown ?? 0;
+    for (let i = 0; i < STAR_COUNT; i++) {
+      const star = starAt(i, scene.hour ?? MORNING, flown);
+      const sx = ((((star.x * view.w - cam.x * 1.6 + view.w * 0.15) % wide) + wide) % wide) - view.w * 0.15; const sy = star.y * view.h;
+      const size = 1.4 + star.size ** 3 * 4; r.glow(sx - size, sy - size, sx + size, sy + size, p.u0, p.v0, p.u1, p.v1, MOONLIGHT, day.stars * (0.35 + star.bright * 0.65));
+    }
+    const dot = (x, y, size, colour, strength) => r.glow(x - size, y - size, x + size, y + size, p.u0, p.v0, p.u1, p.v1, colour, strength);
+    const sat = day.stars > 0.35 ? satelliteAt(flown) : null;
+    if (sat) { dot(sat.x * view.w, sat.y * view.h, 7, SATELLITE_LIGHT, day.stars * sat.strength * 0.65); dot(sat.x * view.w, sat.y * view.h, 3, SATELLITE_LIGHT, Math.min(1, day.stars * sat.strength * 1.25)); }
+    const meteor = day.stars > 0.35 ? meteorAt(flown) : null;
+    if (meteor) {
+      // a head, and a streak behind it that thins away
+      const w = places.white; const hx = meteor.x * view.w; const hy = meteor.y * view.h; const bx = -meteor.dx * view.w * meteor.tail; const by = -meteor.dy * view.h * meteor.tail;
+      const length = Math.hypot(bx, by) || 1; const nx = -by / length; const ny = bx / length; const pieces = 12;
+      for (let k = 0; k < pieces; k++) {
+        const a = k / pieces; const b = (k + 1) / pieces; const thick = (u) => 1.5 * (1 - u);
+        r.glowQuad(hx + bx * a + nx * thick(a), hy + by * a + ny * thick(a), hx + bx * b + nx * thick(b), hy + by * b + ny * thick(b), hx + bx * b - nx * thick(b), hy + by * b - ny * thick(b), hx + bx * a - nx * thick(a), hy + by * a - ny * thick(a), w.u0, w.v0, w.u1, w.v1, METEOR_LIGHT, day.stars * meteor.strength * (1 - a) ** 1.4);
+      }
+      dot(hx, hy, 7, METEOR_LIGHT, day.stars * meteor.strength * 0.8); dot(hx, hy, 2.5, METEOR_LIGHT, day.stars * meteor.strength);
     }
   }
   // the sun and the moon cross the sky from left to right, rising and setting behind the distance

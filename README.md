@@ -154,7 +154,7 @@ A shop shut by the hour can be held open: tap it with **Open or shut** (or with 
 
 The sun rises on the left about 5.30 am, crosses the sky and sets on the right about 6.45 pm, with warm colour along the horizon at both ends; the moon follows the same way through the night. Press **Play** on the clock to watch them.
 
-After dark: windows and shops in several colours; orange and blue-white street lamps; some shop signs, billboards and painted walls lit, by little lamps, borders of bulbs, neon or from inside; and a few small lights flashing slowly, each at its own rate. The night sky glows plum in the evening and turns teal in the small hours. On **Still** nothing flashes.
+After dark: windows and shops in several colours; orange and blue-white street lamps; some shop signs, billboards and painted walls lit, by little lamps, borders of bulbs, neon or from inside; and a few small lights flashing slowly, each at its own rate. The night sky glows plum in the evening and turns teal in the small hours. The stars drift slowly across, now and then one shoots, and a satellite goes quietly over. On **Still** nothing flashes or moves.
 
 ## Planes
 
