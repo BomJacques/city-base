@@ -38,7 +38,9 @@ function picture(name, unit) {
   return c;
 }
 const W = 2400; const U = 190; const GAP = 22; const names = Object.keys(PIECES).filter((n) => n !== 'white');
-const left = new Set(names); const groups = GROUPS.map(([title, test]) => [title, names.filter((n) => left.has(n) && test.test(n) && left.delete(n))]);
+const left = new Set(names); const moving = names.filter((n) => PIECES[n].move && left.delete(n));
+const groups = GROUPS.map(([title, test]) => [title, names.filter((n) => left.has(n) && test.test(n) && left.delete(n))]);
+groups.push(['Moving things: people, wheels and lamps, birds, cranes and hoists (their own sheet)', moving]);
 if (left.size) groups.push(['Other', [...left]]);
 const places = []; let y = 90;
 for (const [title, list] of groups) {

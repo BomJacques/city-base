@@ -3,7 +3,26 @@
 //   tint: drawn in greys and coloured by the game    tile: repeats along x, y or both, so its edges are carried into the margin
 //   scale: soft or smooth pieces are held smaller on the graphics chip
 const P = (w, h, more = {}) => ({ w, h, ...more });
+//   move: something that moves, kept on a sheet of its own   pivot: where it is pinned to turn, from its top left
+const M = (w, h, px, py, more = {}) => P(w, h, { move: true, pivot: [px, py], ...more });
 export const PIECES = {
+  // ---- people, in jointed pieces ----
+  'p-thigh': M(0.075, 0.17, 0.0375, 0.018, { tint: true }), 'p-shin': M(0.11, 0.17, 0.036, 0.014, { tint: true }), 'p-shin-bare': M(0.11, 0.17, 0.036, 0.014, { tint: true }),
+  'p-upper': M(0.06, 0.135, 0.03, 0.02, { tint: true }), 'p-fore': M(0.05, 0.135, 0.025, 0.014, { tint: true }), 'p-torso': M(0.13, 0.23, 0.064, 0.205, { tint: true }), 'p-skirt': M(0.17, 0.16, 0.085, 0.018, { tint: true }),
+  'p-head': M(0.14, 0.16, 0.062, 0.145, { tint: true }), 'p-hair-short': M(0.14, 0.16, 0.062, 0.145, { tint: true }), 'p-hair-long': M(0.14, 0.16, 0.062, 0.145, { tint: true }), 'p-hair-bun': M(0.14, 0.16, 0.062, 0.145, { tint: true }),
+  'p-hat-sun': M(0.14, 0.16, 0.062, 0.145), 'p-hat-cap': M(0.14, 0.16, 0.062, 0.145), 'p-hat-hard': M(0.14, 0.16, 0.062, 0.145), 'p-helmet': M(0.14, 0.16, 0.062, 0.145, { tint: true }), 'p-vest': M(0.13, 0.23, 0.064, 0.205),
+  'p-bag': M(0.1, 0.13, 0.05, 0.004), 'p-hammer': M(0.05, 0.11, 0.025, 0.09), 'p-driver': M(0.2, 0.2, 0.1, 0.2),
+  // ---- wheels, bus doors and crossing lamps; vehicles seen from their other side ----
+  'wheel-spin': M(0.15, 0.15, 0.075, 0.075), 'ride-bicycle': M(0.8, 0.43, 0.4, 0.43, { tint: true, scale: 0.7 }), 'car-bus-back': M(4, 1.4, 2, 1.4, { scale: 0.34 }), 'car-taxi-back': M(2, 0.84, 1, 0.84, { scale: 0.45 }),
+  'bus-doorway': M(0.56, 0.82, 0, 0.82, { scale: 0.45 }), 'bus-leaf': M(0.28, 0.82, 0, 0.82, { scale: 0.45 }), 'lamp-amber': M(0.15, 0.15, 0.075, 0.075, { scale: 0.5 }), 'lamp-green': M(0.15, 0.15, 0.075, 0.075, { scale: 0.5 }), 'lamp-off': M(0.15, 0.15, 0.075, 0.075, { scale: 0.5 }),
+  // ---- birds ----
+  'ibis-body': M(0.32, 0.18, 0.17, 0.12), 'ibis-neck': M(0.2, 0.22, 0.035, 0.2), 'ibis-leg': M(0.07, 0.15, 0.02, 0.012), 'ibis-wing': M(0.27, 0.18, 0.23, 0.045),
+  magpie: M(0.28, 0.18, 0.14, 0.176), 'magpie-wing': M(0.2, 0.14, 0.17, 0.035), pigeon: M(0.22, 0.15, 0.11, 0.147), 'pigeon-wing': M(0.16, 0.11, 0.135, 0.025), lorikeet: M(0.2, 0.14, 0.1, 0.137), 'lorikeet-wing': M(0.15, 0.11, 0.125, 0.025),
+  // ---- cranes and hoists ----
+  'crane-mast': M(0.4, 1, 0.2, 1, { scale: 0.55, tile: 'y' }), 'crane-jib': M(1, 0.32, 0, 0.29, { scale: 0.55, tile: 'x' }), 'crane-cab': M(0.62, 0.55, 0.31, 0.55, { scale: 0.55 }), 'crane-apex': M(0.4, 0.75, 0.2, 0.75, { scale: 0.55 }),
+  'crane-weight': M(0.7, 0.44, 0.35, 0, { scale: 0.45 }), 'crane-line': M(0.025, 1, 0.0125, 0, { tile: 'y' }), 'crane-trolley': M(0.26, 0.12, 0.13, 0.02, { scale: 0.55 }), 'crane-hook': M(0.14, 0.2, 0.07, 0, { scale: 0.6 }),
+  'crane-load': M(0.62, 0.4, 0.31, 0, { scale: 0.55 }), 'hoist-rail': M(0.1, 1, 0.05, 1, { scale: 0.55, tile: 'y' }), 'hoist-deck': M(0.46, 0.46, 0.22, 0.445, { scale: 0.55 }),
+
   // walls and edges
   'wall-brick': P(1, 1, { tint: true, tile: 'xy' }), 'wall-brick-b': P(1, 1, { tint: true, tile: 'xy' }), 'wall-render': P(1, 1, { scale: 0.7, tint: true, tile: 'xy' }),
   'wall-flats': P(1, 1, { scale: 0.7, tint: true, tile: 'xy' }), 'wall-office': P(1, 1, { scale: 0.7, tint: true, tile: 'xy' }), 'wall-podium': P(1, 1, { scale: 0.75, tint: true, tile: 'xy' }),

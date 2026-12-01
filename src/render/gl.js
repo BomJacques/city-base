@@ -15,12 +15,13 @@ const seen = new Map();
 export function rgb(hex) { let c = seen.get(hex); if (!c) { const n = parseInt(hex.slice(1), 16); c = { r: n >> 16, g: (n >> 8) & 255, b: n & 255 }; seen.set(hex, c); } return c; }
 const pack = (c, a) => (((a * 255 + 0.5) << 24) | ((c.b * a + 0.5) << 16) | ((c.g * a + 0.5) << 8) | (c.r * a + 0.5)) >>> 0;
 
-/** Returns null if the browser cannot do it. onRestore is called after the graphics chip has been taken away and given back. */
-export function createRenderer(canvas, makeAtlas, onRestore) {
+/** Returns null if the browser cannot do it. onRestore is called after the graphics chip has been taken away and given back.
+ *  makeMoving paints a second sheet, for the things that move. */
+export function createRenderer(canvas, makeAtlas, onRestore, makeMoving) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
   if (!gl) return null;
   const buffer = new ArrayBuffer(BATCH * 4 * 20); const floats = new Float32Array(buffer); const ints = new Uint32Array(buffer);
-  let program; let sizeAt; let hazeAt; let fadeAt; let vbo; let atlas; let sheet; let n = 0; let drawn = 0; let lost = false;
+  let program; let sizeAt; let hazeAt; let fadeAt; let vbo; let atlas; let sheet; let moving = null; let moveSheet = null; let current = null; let n = 0; let drawn = 0; let lost = false;
 
   function setup() {
     const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
@@ -38,6 +39,8 @@ export function createRenderer(canvas, makeAtlas, onRestore) {
     atlas = makeAtlas(gl.getParameter(gl.MAX_TEXTURE_SIZE));
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     sheet = texture(atlas.canvas);
+    if (makeMoving) { moving = makeMoving(gl.getParameter(gl.MAX_TEXTURE_SIZE)); moveSheet = texture(moving.canvas); moving.canvas.width = 0; moving.canvas.height = 0; gl.bindTexture(gl.TEXTURE_2D, sheet); }
+    current = sheet;
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     // the large picture is on the graphics chip now; let go of the copy
     atlas.canvas.width = 0; atlas.canvas.height = 0;
@@ -66,6 +69,10 @@ export function createRenderer(canvas, makeAtlas, onRestore) {
     gl,
     get places() { return atlas.places; },
     get res() { return atlas.res; },
+    /** Where each moving piece is on its sheet. */
+    get movers() { return moving?.places; },
+    /** Takes what is drawn next from the sheet of moving pieces, or (false) from the main one again. */
+    moving(on) { const want = on ? moveSheet : sheet; if (want === current) return; flush(); current = want; gl.bindTexture(gl.TEXTURE_2D, want); },
     get lost() { return lost; },
     /** Starts a frame on a screen of w by h units, with ratio device pixels to each. */
     begin(w, h, ratio) {
@@ -94,11 +101,11 @@ export function createRenderer(canvas, makeAtlas, onRestore) {
     /** How what is drawn next is hazed (a colour and how much of it) and how solid it is. */
     air(colour, amount = 0, solid = 1) { flush(); gl.uniform4f(hazeAt, colour.r / 255, colour.g / 255, colour.b / 255, amount); gl.uniform1f(fadeAt, solid); },
     /** A picture of its own (a drawn building), kept on the chip until dropped. */
-    upload(source) { flush(); const t = texture(source); gl.bindTexture(gl.TEXTURE_2D, sheet); return t; },
+    upload(source) { flush(); const t = texture(source); gl.bindTexture(gl.TEXTURE_2D, current); return t; },
     drop(t) { gl.deleteTexture(t); },
     /** Draws such a picture over a rectangle. */
     picture(t, x, y, w, h) {
-      flush(); gl.bindTexture(gl.TEXTURE_2D, t); this.quad(x, y, x + w, y, x + w, y + h, x, y + h, 0, 0, 1, 1); flush(); gl.bindTexture(gl.TEXTURE_2D, sheet);
+      flush(); gl.bindTexture(gl.TEXTURE_2D, t); this.quad(x, y, x + w, y, x + w, y + h, x, y + h, 0, 0, 1, 1); flush(); gl.bindTexture(gl.TEXTURE_2D, current);
     },
     end() { flush(); return drawn; },
   };

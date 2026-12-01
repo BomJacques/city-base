@@ -62,6 +62,21 @@ Any other tool can still be chosen in each view. Eye gaze keeps its own Closer a
 
 Far behind the street the scenery changes as you travel, from one end to the other: the Glass House Mountains, hills with television masts, the river and bridge, islands on the bay, a refinery and office towers, with a low blue range and suburbs of timber houses along the way. It slides much more slowly than the street. The pictures are stand-ins that suggest real places without copying them (`src/art/distance.js`).
 
+## Movement
+
+The front street has its own life. **Menu, Movement:** Still, Calm, Steady (to begin with) or Busy. Still holds everything where it is and stops redrawing.
+
+| What | Does |
+| --- | --- |
+| Traffic | Sedans, wagons, utes, panel vans, taxis, buses, motorbikes and bicycles in two lanes, keeping left. They queue, and stop at red lights and for people crossing |
+| Buses | Pull up at bus stops, open their doors, and take on whoever is waiting |
+| Lights and crossings | Put down **Traffic lights** or a **Crossing** with the Street tool. Lights change by themselves; people cross when it is safe |
+| People | Walk the footpath by the buildings, stop for a bus, come and go through doors. Some come out on balconies, roof terraces and roofs for a while |
+| Birds | Ibis round the bins, pigeons, magpies and lorikeets on the footpath, roofs, wires and trees |
+| When you build | Birds nearby take off and come back later; people look up. A worker or two arrives on top of what you added. Four or more blocks bring a tower crane, and a tall one a goods hoist. All leave within half a minute of your last block |
+
+Movement is on the front layer only (building further back still turns heads and startles birds). On any scaffolding that stays, a worker may walk the planks. The rules are in `src/core/motion.js`; the walk follows Walk Base's.
+
 ## Eye gaze
 
 For a Tobii Dynavox I-Series or any other device that turns the eyes into a pointer. A web page cannot read an eye tracker itself.
@@ -71,7 +86,7 @@ For a Tobii Dynavox I-Series or any other device that turns the eyes into a poin
 - **No dragging:** one spot at a time. A click that wanders still counts as one spot.
 - **Device clicks:** use the device's own dwell or switch clicking.
 - **Look and hold** (menu): rest the eyes and a ring fills, then it selects. Short 0.6 s, Medium 1 s, Long 1.6 s. It selects once until you look away; arrows keep going; erasing and starting again take longer. It needs the pointer to move with the eyes, and the menu says whether it does. Turn the device's own clicking off for this, or leave it: a click on what was just selected is ignored.
-- **Rest** stops everything until you look at **Wake**.
+- **Rest** stops all choosing until you look at **Wake**. The street carries on, to be watched.
 - **Not by eye yet:** Pen and Quick drawing, dragging a street thing to move it (take it away and put it down again).
 
 ## Held up by buildings
@@ -179,6 +194,7 @@ node pieces.mjs <folder whose node_modules holds esbuild and playwright>   # art
 | `src/core/shapes.js`, `src/core/drawn.js` | What a drawn stroke means; drawn buildings in the city |
 | `src/art/sketched.js`, `src/art/drawn.js` | Painting Pen buildings, and Quick buildings |
 | `src/drawlayer.js` | Showing drawn buildings, and the line under the pen |
+| `src/core/motion.js`, `src/art/moving.js`, `src/render/moving.js` | What moves: its rules, its pieces (on a second picture of their own) and how they are posed and placed |
 | `src/app.js`, `src/input.js` | Screens, saving, touch, Pencil and mouse |
 | `tests/cases/rules.json` | Building rules as inputs and expected results, for checking another version of the program (such as a Godot one) |
 
@@ -188,5 +204,6 @@ The support planner is adapted from Machine Base and reworked for blocks. Nothin
 
 - The newest additions have not been confirmed on a real iPad.
 - Drawn and block buildings do not react to each other beyond standing on one another.
+- Nothing moves on the layers further back; weather and the time of day come in Phase 8.
 - Stand-in art is painted by code at 384 pixels a block, so the closest zoom is slightly soft. Painted sheets (512) come in Phase 2.
 - Colour changing and halftone come in Phase 2.

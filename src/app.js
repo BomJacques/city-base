@@ -22,13 +22,15 @@ import { SITE_TIME, supportDone, POP_IN, POP_OUT } from './core/sequence.js';
 import { exampleStreet, bigCity } from './core/examples.js';
 import { PIECES } from './core/pieces.js';
 import { paintPiece } from './art/standin.js';
-import { buildAtlas } from './art/atlas.js';
+import { buildAtlas, buildMoving } from './art/atlas.js';
 import { createSigns } from './art/signs.js';
 import { createRenderer, rgb } from './render/gl.js';
 import { drawScene } from './render/scene.js';
 import { attachInput } from './input.js';
 import { createGaze } from './gaze.js';
 import { HOLDS } from './core/dwell.js';
+import { PACES, createMotion, worldOf, step as stepMotion, noticed, folk, crew } from './core/motion.js';
+import { createMovers } from './render/moving.js';
 
 const STORE = 'longlandst.v1';
 /** Saved buildings are kept apart from the street, so that starting again leaves them. */
@@ -42,7 +44,7 @@ const MODES = [['blocks', 'Blocks'], ['pen', 'Pen'], ['quick', 'Quick']];
 const HINTS = {
   blocks: 'Tap above the street to build.<br>Drag to lay several. Two fingers move and zoom.',
   pen: 'Draw round a shape and it fills with building.<br>An open line drops to the street. Tap a building for new windows.<br>Loose, Tidy and Crisp set how neat it comes out.',
-  gaze: 'Choose a spot above the street to build.<br>The arrows move the view. Rest stops everything.',
+  gaze: 'Choose a spot above the street to build.<br>The arrows move the view. Rest stops choosing, to look around.',
   quick: 'Tap: a small house, or another floor on a roof.<br>Level line: a row. Upright line: a tower.<br>Any other line: a roofline. Loop: that shape.',
 };
 /** What the Change tool can tap through, a section at a time. */
@@ -51,6 +53,8 @@ const clock = () => performance.now() / 1000;
 /** Eye gaze: off, the device clicks, or look and hold. */
 const GAZE_MODES = [['off', 'Off'], ['device', 'Device clicks'], ['dwell', 'Look and hold']];
 const GAZE_ZOOM = 96; // the smallest a block is shown when eye gaze comes on, so that one is easy to look at
+/** How busy the street is. */
+const PACE_CHOICES = [['still', 'Still'], ['calm', 'Calm'], ['steady', 'Steady'], ['busy', 'Busy']];
 const DEPTHS = [...Array(LAYERS).keys()];
 const DEPTH_NAMES = ['Front layer', 'Second layer', 'Third layer: less detail', 'Fourth layer: nearly silhouettes', 'Back layer: nearly silhouettes'];
 
@@ -97,6 +101,7 @@ app.innerHTML = `
   <div class="menu" data-testid="menu-panel" hidden>
     <fieldset class="eyes"><legend>Eye gaze</legend><div class="seg">${GAZE_MODES.map(([v, n]) => `<button data-gaze="${v}" data-testid="gaze-${v}">${n}</button>`).join('')}</div><p>For a Tobii or other eye gaze device: big buttons and no dragging. <span data-testid="gaze-seen"></span></p></fieldset>
     <fieldset class="eyes hold"><legend>How long to hold</legend><div class="seg">${Object.keys(HOLDS).map((v) => `<button data-hold="${v}" data-testid="hold-${v}">${v[0].toUpperCase()}${v.slice(1)} (${HOLDS[v] / 1000} s)</button>`).join('')}</div></fieldset>
+    <fieldset><legend>Movement</legend><div class="seg">${PACE_CHOICES.map(([v, n]) => `<button data-pace="${v}" data-testid="pace-${v}">${n}</button>`).join('')}</div><p>Traffic, people, birds, and workers where you build. Still holds everything where it is.</p></fieldset>
     <fieldset><legend>Between buildings</legend><div class="seg"><button data-connect="on" data-testid="connect-on">Things up high</button><button data-connect="off" data-testid="connect-off">Plain alleys</button></div><p>Different buildings leave a slim alley between them. Washing and walkways can cross it.</p></fieldset>
     <fieldset><legend>Little things</legend><div class="seg"><button data-things="on" data-testid="things-on">Come and go</button><button data-things="off" data-testid="things-off">None</button></div><p>Trees, washing, lamps, roof gardens and street things appear to suit what is near them.</p></fieldset>
     <fieldset><legend>Held up by</legend><div class="seg">${[['all', 'Buildings'], ['half', 'Some'], ['short', 'Short gaps'], ['none', 'Scaffold']].map(([v, n]) => `<button data-fill="${v}" data-testid="fill-${v}">${n}</button>`).join('')}</div><p>What goes under overhangs, bridges and floating parts. Change can set any one of them.</p></fieldset>
@@ -134,7 +139,7 @@ const el = (id) => $(`[data-testid="${id}"]`);
 const canvas = el('view'); const stage = $('.stage');
 
 // ---- what is kept ----
-const ui = { tool: 'build', style: 'brick', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
+const ui = { tool: 'build', style: 'brick', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
 let resting = false; // eye gaze: nothing but Wake can be chosen
 const pages = {}; // eye gaze: which page of each row of the palette is showing
 const gazing = () => ui.gaze !== 'off';
@@ -160,6 +165,7 @@ function load() {
     if (Object.hasOwn(TIDY, data.ui?.tidy)) ui.tidy = data.ui.tidy;
     if (DEPTHS.includes(data.ui?.layer)) ui.layer = data.ui.layer;
     if (Object.hasOwn(HOLDS, data.ui?.hold)) ui.hold = data.ui.hold;
+    if (Object.hasOwn(PACES, data.ui?.pace)) ui.pace = data.ui.pace;
     if (GROUPS.some((g) => g.id === data.ui?.group)) ui.group = data.ui.group;
     for (const g of GROUPS) { const k = data.ui?.picks?.[g.id]; if (isKind(k) && groupOf(k) === g.id) ui.picks[g.id] = k; }
   } catch {
@@ -184,6 +190,9 @@ const fresh = new Map(); let leaving = [];
 const MOST_POPS = 260; // a change bigger than this (a whole street at once) simply appears
 const bare = () => ({ items: [], shown: [], spots: new Map(), sections: new Map(), links: [], fits: [], held: [], stumps: new Set(), supports: [] });
 const depths = DEPTHS.map(bare); let growUntil = 0;
+// ---- what moves ----
+const motion = createMotion(1); const movers = createMovers();
+let around = null; let steppedAt = 0; let ticking = false;
 /** The dressing of the layer being worked on. */
 const here = () => depths[ui.layer];
 
@@ -201,6 +210,7 @@ function recompute(animate = true, which = DEPTHS) {
     }
     depths[n] = { ...made, shown, supports };
   }
+  if (which.includes(0) || !around) around = worldOf(depths[0], city);
   const wanted = new Set(depths.flatMap((d) => d.supports.flatMap((s) => s.parts.map((p) => p.key))));
   for (const k of [...partBorn.keys()]) if (!wanted.has(k)) partBorn.delete(k);
   if (!animate || came.length + went.length > MOST_POPS) { fresh.clear(); leaving = []; return; }
@@ -231,7 +241,22 @@ function show(changes) {
 }
 /** The layers whose blocks a change touches: all of them for a setting or a remembered choice. */
 const touched = (changes) => (!changes || changes.some((c) => c.pref) ? DEPTHS : [...new Set(changes.map((c) => (c.after ?? c.before).layer ?? 0))]);
-function changed(changes) { if (changes) show(changes); recompute(true, touched(changes)); art?.sync(city, clock()); buttons(); saveSoon(); request(); }
+function changed(changes) { if (changes) show(changes); recompute(true, touched(changes)); if (changes) notice(changes); art?.sync(city, clock()); buttons(); saveSoon(); request(); }
+const MOST_NOTICED = 150; // (a whole city arriving at once is not building)
+/** Tells whatever moves where something has just been built: blocks, and drawn buildings a bay at a time. */
+function notice(changes) {
+  if (ui.pace === 'still') return;
+  const spots = []; const done = new Set();
+  for (const c of changes) {
+    if (c.pref || c.street || c.before || !c.after || done.has(c.key)) continue;
+    done.add(c.key);
+    if (c.drawn) {
+      const b = city.drawn.get(c.key); if (!b) continue; const q = box(b.parts.flat());
+      for (let x = Math.floor(q.x0 + 0.3); x < q.x1 - 0.3; x++) spots.push({ x, y: Math.max(0, Math.floor(q.y1) - 1), layer: b.layer ?? 0 });
+    } else if (city.cells.has(c.key)) spots.push({ x: c.after.x, y: c.after.y, layer: c.after.layer });
+  }
+  if (spots.length && spots.length <= MOST_NOTICED) noticed(motion, spots);
+}
 function edit(changes) { if (!changes.length) return false; history.add(changes); changed(changes); return true; }
 
 // ---- view ----
@@ -561,6 +586,7 @@ function buttons() {
   app.classList.toggle('gaze', gazing()); app.classList.toggle('asleep', resting);
   for (const b of $$('[data-gaze]')) b.setAttribute('aria-pressed', b.dataset.gaze === ui.gaze);
   for (const b of $$('[data-hold]')) b.setAttribute('aria-pressed', b.dataset.hold === ui.hold);
+  for (const b of $$('[data-pace]')) b.setAttribute('aria-pressed', b.dataset.pace === ui.pace);
   $('.hold').hidden = ui.gaze !== 'dwell';
   el('gz-undo').disabled = !history.canUndo; el('gz-redo').disabled = !history.canRedo;
   el('gz-layer').textContent = `Layer ${ui.layer + 1}`; el('gz-rest').textContent = resting ? 'Wake' : 'Rest'; el('gz-rest').setAttribute('aria-pressed', resting);
@@ -607,6 +633,7 @@ for (const b of $$('[data-kind]')) b.addEventListener('click', () => {
   if (ui.change === 'wear') toast('Tap a building: round from fresh paint to run-down', 2.8);
   if (ui.change === 'save') toast('Tap a building to save it', 2.4);
 });
+for (const b of $$('[data-pace]')) b.addEventListener('click', () => { ui.pace = b.dataset.pace; buttons(); saveSoon(); request(); });
 for (const b of $$('[data-things]')) b.addEventListener('click', () => { city.settings.things = b.dataset.things === 'on'; changed(); });
 for (const b of $$('[data-connect]')) b.addEventListener('click', () => { city.settings.connect = b.dataset.connect === 'on'; changed(); });
 for (const b of $$('[data-tool]')) b.addEventListener('click', () => setTool(b.dataset.tool));
@@ -788,7 +815,11 @@ function frame() {
   renderer.begin(view.w, view.h, ratio);
   sharpening = false; art.start();
   const settled = !tween && !fling && now - movedAt > 0.18;
+  // (a long gap, as after a pause, counts as a short step)
+  const pace = PACES[ui.pace]; stepMotion(motion, pace && steppedAt ? Math.min(0.1, now - steppedAt) : 0, around, pace); steppedAt = now;
+  const reach = view.w / cam.zoom / 2 + 1; movers.set(motion, around, pace, cam.x - reach, cam.x + reach);
   drawScene(renderer, {
+    movers,
     cam, view, born, partBorn, gone, fresh, leaving, active: ui.layer, far: furthest(city, ui.layer),
     layers: depths.map((d) => ({ items: d.shown, supports: d.supports })),
     siteMaterial: city.settings.support === 'auto' ? 'steel' : city.settings.support,
@@ -810,8 +841,16 @@ function frame() {
   lastFrame = now;
   // one more frame after the last thing moves, so that it is drawn finished
   const moving = moves(now);
-  if (moving || wasMoving || ui.speed) request(); else if (art.drawing) requestInk();
+  if (moving || wasMoving || ui.speed) request(); else if (art.drawing) requestInk(); else if (pace) idle();
   wasMoving = moving;
+}
+/** The next picture when only the street's own life is moving: thirty a second is plenty, and kinder to a battery.
+ *  (Not while a line is being drawn, so that the pen keeps up.) */
+function idle() {
+  if (ticking) return; ticking = true;
+  // (counted off the screen's own refreshes: a timer is too coarse on some computers)
+  const wait = () => requestAnimationFrame(() => { if (clock() - steppedAt < 0.029) return wait(); ticking = false; if (!queued && !art.drawing) { sceneDue = true; frame(); } });
+  wait();
 }
 /** Is anything on the street still on the move? */
 const moves = (now) => born.size > 0 || gone.length > 0 || fresh.size > 0 || leaving.length > 0 || now < growUntil || !!fling || !!tween || !!flash || sharpening;
@@ -819,7 +858,7 @@ const moves = (now) => born.size > 0 || gone.length > 0 || fresh.size > 0 || lea
 // ---- start ----
 load();
 const signs = createSigns(); const distance = createDistance();
-const renderer = createRenderer(canvas, buildAtlas, () => { art.reset(); signs.reset(); distance.reset(); request(); });
+const renderer = createRenderer(canvas, buildAtlas, () => { art.reset(); signs.reset(); distance.reset(); request(); }, buildMoving);
 const art = renderer ? createDrawnLayer(renderer, el('over'), (b) => depths[b.layer ?? 0].stumps.has(b.id)) : null;
 const gaze = renderer ? createGaze({
   root: app, canvas, mode: () => ui.gaze, hold: () => HOLDS[ui.hold], resting: () => resting,
@@ -858,6 +897,8 @@ window.__longland = {
   gaze: () => ({ mode: ui.gaze, hold: ui.hold, resting, progress: gaze.progress(), seeing: gaze.seeing() }),
   level: () => viewLevel(), scene: () => sceneAt(cam.x).id,
   held: () => here().held.map(({ id, treatment }) => ({ id, treatment })),
+  motion: () => ({ pace: ui.pace, t: motion.t, vehicles: motion.vehicles.map(({ id, kind, lane, x, v, door }) => ({ id, kind, lane, x, v, door })), walkers: motion.walkers.map(({ id, x, y, state }) => ({ id, x, y, state })), birds: motion.birds.map(({ id, kind, x, y, state, on }) => ({ id, kind, x, y, state, on })), sites: motion.sites.length, cranes: motion.cranes.length, balconies: around.balconies.length, stops: around.stops.length, crossings: around.crossings.length }),
+  folk: () => folk(motion, around, PACES[ui.pace]).map(({ kind, x, y, pose }) => ({ kind, x, y, pose })), crew: () => { const c = crew(motion, around); return { men: c.men.length, hoists: c.hoists.length }; },
   saved: () => saved.length, fits: () => here().fits.map((f) => ({ ...f })),
   signs: () => depths.flatMap((d) => d.items.filter((i) => i.words).map((i) => i.words)),
   drawn: () => art.describe(city), drawing: () => art.drawing, preview: () => art.previewing,

@@ -98,6 +98,7 @@ export function drawScene(r, scene, now) {
   }
 
   // ---- the layers, back to front ----
+  const movers = scene.movers; movers?.begin({ r, X, Y, z: cam.zoom, seen, sprite });
   const air = rgb(AIR); const active = scene.active;
   for (let n = scene.far; n >= 0; n--) {
     const layer = scene.layers[n]; const solidity = n < active ? GHOST : 1;
@@ -139,8 +140,16 @@ export function drawScene(r, scene, now) {
 
     /** Buildings and what is round them; or, with front, what stands along the street in front of everything built. */
     const things = (front) => {
+      // (what moves along the footpath comes before the first thing that stands on the road)
+      let walked = !(front && movers && n === 0);
       for (const it of layer.items) {
-        if (!!it.front !== front || !seen(it.x, it.y, it.w, it.h)) continue;
+        if (!!it.front !== front) continue;
+        if (!walked && it.z >= 70) { walked = true; movers.footpath(); }
+        if (!seen(it.x, it.y, it.w, it.h)) continue;
+        if (movers && n === 0) {
+          if (!front) movers.behind(it);
+          else if (it.piece === 'post-lights') { sprite(it.piece, it.x, it.y, it.w, it.h, undefined, 1, 1, it.flip); movers.lights(it); continue; }
+        }
         if (it.words) { scene.sign(r, it.piece, it.words, X(it.x), Y(it.y + it.h), it.w * z, it.h * z); continue; }
         const born = scene.born.get(it.cell);
         const tint = it.tint ? rgb(it.tint) : undefined;
@@ -155,13 +164,17 @@ export function drawScene(r, scene, now) {
         if (it.stage === 1 && it.z === 10) sprite(it.piece, it.x, it.y, it.w, it.h, tint, 1, k);
         else sprite(it.piece, it.x, it.y + (1 - k) * 0.09, it.w, it.h, tint, k, 1, it.flip);
       }
+      if (!walked) movers.footpath();
       // (and those on their way out)
       for (const gone of scene.leaving) { if (gone.layer !== n || !!gone.item.front !== front) continue; const p = popOut(now - gone.born); if (p && seen(gone.item.x, gone.item.y, gone.item.w, gone.item.h)) popped(gone.item, p); }
     };
+    if (n === 0) movers?.cranes();
     things(false);
     // ---- buildings drawn with the Pen or Quick stand in front of the blocks of their layer ----
     scene.drawn?.(r, n);
+    if (n === 0) movers?.onWalls();
     things(true);
+    if (n === 0) movers?.road();
 
     // ---- the scaffold round anything new ----
     const site = `${scene.siteMaterial}-member`; const thick = PIECES[site].h * 0.85;
@@ -175,6 +188,7 @@ export function drawScene(r, scene, now) {
         else strip(site, part.ax, part.ay, bx, by, s.alpha, part.part === 'brace' ? thick * 0.7 : thick);
       }
     }
+    if (n === 0) movers?.air();
   }
   r.air(air);
   from_(layerCamera(cam, active));

@@ -4,6 +4,7 @@
 import { unit } from '../core/random.js';
 import { drawStreet } from './street.js';
 import { drawWalls } from './walls.js';
+import { drawMoving } from './moving.js';
 
 const FRAME = '#ece4cf'; const FRAME_SHADE = '#bfb49c'; const INK = '#1b2231';
 const shadow = (a) => `rgba(24, 28, 56, ${a})`;
@@ -876,6 +877,8 @@ DRAW['car-wagon'] = (g) => car(g, 1.95, 0.76, [[0.1, 0.4], [0.17, 0.08], [1.3, 0
 drawStreet(DRAW, { words, board, shadow, light, FRAME, FRAME_SHADE, INK, SERIF });
 // hoods and screens, services, roof things and wear
 drawWalls(DRAW, { shadow, light, INK });
+// people, birds, wheels, lamps and the building site (last, since it turns some of the vehicles round)
+drawMoving(DRAW, { words, INK });
 
 export const DRAWN = Object.keys(DRAW);
 

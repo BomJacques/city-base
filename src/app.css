@@ -86,12 +86,12 @@ button:disabled { opacity: .35; cursor: default; }
 #app.gaze .namebox { width: min(760px, calc(100% - 16px)); gap: 14px; padding: 14px; }
 #app.gaze .namebox input { min-height: 84px; font-size: 24px; }
 #app.gaze .namebox button { min-height: 84px; min-width: 130px; font-size: 20px; }
-#app.gaze .menu { left: 8px; right: 8px; top: 8px; bottom: 8px; width: auto; max-height: none; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; gap: 8px 16px; align-content: start; }
+#app.gaze .menu { left: 8px; right: 8px; top: 8px; bottom: 8px; width: auto; max-height: none; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; gap: 5px 16px; align-content: start; }
 #app.gaze .menu fieldset { margin: 0; }
-#app.gaze .menu .seg button { min-height: 72px; font-size: 16px; }
+#app.gaze .menu .seg button { min-height: 64px; font-size: 16px; }
 #app.gaze .menu fieldset p { margin: 4px 0 0; }
 #app.gaze .menu fieldset:not(.eyes) p, #app.gaze .menu > p { display: none; }
-#app.gaze .menu .row:not(.by-hand) { display: flex; justify-content: center; min-height: 72px; font-size: 17px; border: 2px solid var(--line); border-radius: 12px; }
+#app.gaze .menu .row:not(.by-hand) { display: flex; justify-content: center; min-height: 64px; font-size: 17px; border: 2px solid var(--line); border-radius: 12px; }
 #app.gaze.asleep .resting { display: block; position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 10; margin: 0; padding: 12px 22px; background: rgba(24, 27, 40, .9); color: #fdf6e3; border-radius: 10px; font-size: 20px; pointer-events: none; }
 #app.gaze.asleep .stage, #app.gaze.asleep .palette, #app.gaze.asleep .tools { opacity: .45; }
 .cannot { margin: 40px auto; max-width: 28em; padding: 0 16px; }

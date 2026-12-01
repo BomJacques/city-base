@@ -41,11 +41,14 @@ export function arrange(list, size, order = ORDERS[0]) {
   return true;
 }
 
-/** { canvas, res (pixels per block), places: { name: { u0, v0, u1, v1, and l, r, t, b: the part of the piece drawn } } } */
-export function buildAtlas(maxSize = 4096) {
-  const size = Math.min(4096, maxSize); let res = 384; let list;
+/** { canvas, res (pixels per block), places: { name: { u0, v0, u1, v1, and l, r, t, b: the part of the piece drawn } } }
+ *  Things that move are kept on a second, smaller sheet of their own: buildMoving. */
+export const buildAtlas = (maxSize = 4096) => sheetOf(Math.min(4096, maxSize), false);
+export const buildMoving = (maxSize = 4096) => sheetOf(Math.min(2048, maxSize), true);
+function sheetOf(size, moving) {
+  let res = 384; let list;
   for (;;) {
-    list = Object.entries(PIECES).map(([name, p]) => paintAlone(name, p, res));
+    list = Object.entries(PIECES).filter(([, p]) => !!p.move === moving).map(([name, p]) => paintAlone(name, p, res));
     if (ORDERS.some((order) => arrange(list, size, order)) || res <= 64) break;
     for (const q of list) { q.one.width = 0; q.one.height = 0; }
     res -= 32;
@@ -66,7 +69,7 @@ export function buildAtlas(maxSize = 4096) {
     one.width = 0; one.height = 0;
   }
   // flat colour is taken from the very middle of the white piece
-  const white = places.white; const u = (white.u0 + white.u1) / 2; const v = (white.v0 + white.v1) / 2;
-  places.white = { u0: u, v0: v, u1: u, v1: v, l: 0, r: 1, t: 0, b: 1 };
+  const white = places.white;
+  if (white) { const u = (white.u0 + white.u1) / 2; const v = (white.v0 + white.v1) / 2; places.white = { u0: u, v0: v, u1: u, v1: v, l: 0, r: 1, t: 0, b: 1 }; }
   return { canvas, res, places };
 }

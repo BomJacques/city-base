@@ -1,6 +1,6 @@
 # Longland St: plan
 
-Status on 1 December 2026: **Phases 1, 1b, 3a, 3b, 4, 5 and 5b are built**, plus an eye gaze option. Your check of the automatic rules is still wanted before the Change button loses those jobs. Next in order: Phase 6, movement.
+Status on 1 December 2026: **Phases 1, 1b, 3a, 3b, 4, 5, 5b and 6 are built**, plus an eye gaze option. Your check of the automatic rules is still wanted before the Change button loses those jobs. Next in order: Phase 2, the sprite sheet, when you think the detail is in; or Phase 7, keeping and sharing.
 
 A cozy side-view city builder set in a Brisbane-style city of the 1990s, drawn like a 1940s picture. You build upward from an empty street; the game fits the windows, pipes and scaffolding itself; your own art replaces mine.
 
@@ -57,7 +57,7 @@ Each phase ends with something to try. The next starts when you say so.
 | 5 | 5. Walls, roofs and fine control | Built |
 | 6 | 5b. Buildings instead of scaffolding | Built |
 | 7 | 3b. Zoom and distance (the rest of Phase 3) | Built |
-| 8 | 6. Movement | |
+| 8 | 6. Movement | Built; your iPad check |
 | 9 | 2. Sprite sheet, your art and the look | When the detail is in |
 | 10 | 7. Keeping and sharing | |
 | 11 | 8. Time of day and storm | |
@@ -241,6 +241,8 @@ In this order:
 4. Workers on the scaffolding, tower cranes and goods hoists.
 
 **Sprite sheet:** the moving sheet. Layers are listed below.
+
+**Built 1 December 2026.** Your choices: all four, a steady street (with a menu setting), people on balconies and roofs as well as the footpath, and things reacting when you build. People and traffic are on the front layer only. The stand-in pieces differ a little from the list below (no separate walk and wait figures, hand with the forearm, shoe with the shin): the list will be matched to `src/core/pieces.js` when the sheet is made in Phase 2.
 
 ### Phase 7: Keeping and sharing
 

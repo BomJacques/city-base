@@ -2,7 +2,9 @@
 // units per block. view is the size of the screen area: { w, h }.
 import { WIDTH, HEIGHT } from './city.js';
 
-export const GROUND_DEPTH = 1.5; // how far below the street can be seen
+export const GROUND_DEPTH = 2; // the most that can be seen below the street: both lanes of the road
+/** How far below the street a view this many blocks high can see. A very close one keeps its room for the buildings. */
+export const groundDepth = (tall) => Math.max(1.5, Math.min(GROUND_DEPTH, 1.5 + (tall - 4.4) * 0.85));
 const MARGIN = 3;
 
 export const zoomLimits = (view) => ({ min: Math.max(3.5, view.w / (WIDTH + MARGIN * 2)), max: Math.max(120, Math.min(view.w / 3.2, view.h / 3.2)) });
@@ -13,7 +15,7 @@ export function clampCamera(cam, view) {
   const zoom = Math.max(min, Math.min(max, cam.zoom));
   const half = view.w / zoom / 2; const tall = view.h / zoom / 2;
   const x = half * 2 >= WIDTH + MARGIN * 2 ? WIDTH / 2 : Math.max(-MARGIN + half, Math.min(WIDTH + MARGIN - half, cam.x));
-  const low = -GROUND_DEPTH + tall; const high = HEIGHT + 3 - tall;
+  const low = -groundDepth(tall * 2) + tall; const high = HEIGHT + 3 - tall;
   const y = high <= low ? low : Math.max(low, Math.min(high, cam.y));
   return { x, y, zoom };
 }
@@ -36,7 +38,7 @@ export function levelZoom(id, view) {
  *  is framed on them; the others have the street near the bottom). */
 export function levelCamera(id, cam, view, skyline = 0) {
   const zoom = levelZoom(id, view); const tall = view.h / zoom;
-  const ground = -GROUND_DEPTH + tall / 2;
+  const ground = -groundDepth(tall) + tall / 2;
   const y = id === 'roofs' ? Math.max(ground, skyline - tall * 0.12) : ground;
   return clampCamera({ x: id === 'city' ? WIDTH / 2 : cam.x, y, zoom }, view);
 }
@@ -59,7 +61,7 @@ export function zoomAt(cam, view, sx, sy, factor) {
 /** The opening view: about seven bays across, with the street near the bottom. */
 export function startCamera(view) {
   const zoom = Math.max(62, view.w / 7);
-  return clampCamera({ x: WIDTH / 2, y: -GROUND_DEPTH + view.h / zoom / 2, zoom }, view);
+  return clampCamera({ x: WIDTH / 2, y: -groundDepth(view.h / zoom) + view.h / zoom / 2, zoom }, view);
 }
 
 /** A view that takes in everything built, with some sky round it. */
@@ -68,5 +70,5 @@ export function fitCamera(cells, view) {
   const x0 = Math.min(...cells.map((c) => c.x)) - 1; const x1 = Math.max(...cells.map((c) => c.x)) + 2; const top = Math.max(...cells.map((c) => c.y)) + 3;
   const zoom = Math.min(view.w / (x1 - x0), view.h / (top + GROUND_DEPTH), view.w / 5);
   const { min } = zoomLimits(view); const z = Math.max(min, zoom);
-  return clampCamera({ x: (x0 + x1) / 2, y: -GROUND_DEPTH + view.h / z / 2, zoom: z }, view);
+  return clampCamera({ x: (x0 + x1) / 2, y: -groundDepth(view.h / z) + view.h / z / 2, zoom: z }, view);
 }

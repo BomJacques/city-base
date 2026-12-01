@@ -62,8 +62,13 @@ check('blocks in mid-air are held up by building', under_.length === 1 && under_
 await wait(250); await shot('going-up');
 await wait(2200);
 check('building settles, and the loop rests', !(await ev(() => window.__longland.busy())));
-const still = (await ev(() => window.__longland.stats())).frames; await wait(2500);
-check('nothing is redrawn while nothing happens', (await ev(() => window.__longland.stats())).frames - still <= 1);
+const frames = async () => (await ev(() => window.__longland.stats())).frames;
+const life = await ev(() => window.__longland.motion()); const f0 = await frames(); await wait(2000); const f1 = await frames(); const life2 = await ev(() => window.__longland.motion());
+check('the street has a life of its own: traffic and birds, moving', life.pace === 'steady' && f1 - f0 > 20 && f1 - f0 < 90 && life.vehicles.length > 3 && life.birds.length > 0 && life2.vehicles.some((v) => life.vehicles.some((u) => u.id === v.id && Math.abs(u.x - v.x) > 0.5)), { framesInTwoSeconds: f1 - f0, vehicles: life2.vehicles.length, birds: life2.birds.length });
+await q('menu').click(); await q('pace-still').click(); await q('menu').click(); await wait(400);
+const held_ = await ev(() => window.__longland.motion()); const still = await frames(); await wait(2500);
+check('held still, nothing moves and nothing is redrawn', (await frames()) - still <= 1 && JSON.stringify((await ev(() => window.__longland.motion())).vehicles) === JSON.stringify(held_.vehicles));
+await q('menu').click(); await q('pace-steady').click(); await q('menu').click();
 await q('style-office').click(); await tap(m - 1, 4); await tap(m, 4);
 await shot('built');
 
