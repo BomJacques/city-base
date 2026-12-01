@@ -277,6 +277,12 @@ In this order:
 - A few small lights flashing slowly, each at its own rate.
 - The sun and moon cross the sky with the hour.
 
+### Buildings that grow (built 1 December 2026, not yet published when noted)
+
+- Your choices: block by block; the whole building changes with its height; Homes, Business and Health replace the old three buttons.
+- Homes: house, units, flats, residential tower. Business: shops, commercial building, office tower. Health: surgery, medical centre, hospital.
+- Not yet: Pen and Quick buildings do not grow in this way.
+
 ### Phase 7: Keeping and sharing
 
 **You can try:**

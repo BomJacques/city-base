@@ -24,6 +24,8 @@ function sample(name) {
   if (is(/^(car-|ride-)/)) return '#6f93ad';
   if (is(/^pc-(base|front-base)/)) return '#4673b8';
   if (is(/awning|hood-canvas|blind/)) return '#8a3d3c';
+  if (is(/^pitch-/)) return '#b5563b';
+  if (is(/wall-board/)) return '#efe3bf';
   if (is(/brick/)) return '#b4674c';
   if (is(/flats|core-top/)) return '#cf957b';
   if (is(/office|mast|fin|podium/)) return '#9aa3a8';

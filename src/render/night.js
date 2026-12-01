@@ -104,7 +104,7 @@ export function createNight() {
         if (z > 14) halo(it.x + it.w / 2, it.y - 0.12, it.w * 1.7, 0.62, tone, lamps * 0.36);
         return;
       }
-      const office = block?.style === 'office';
+      const office = !!STYLES[block?.style]?.office;
       const common = p === 'gnd-lobby' || p === 'gnd-office-door' || p === 'gnd-colonnade' || p === 'win-stair' || BETWEEN.test(p);
       const a = common ? lamps * 0.75 : window_(it, office);
       if (a <= 0) return;

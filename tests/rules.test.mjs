@@ -11,7 +11,7 @@ import { DRAWN } from '../src/art/standin.js';
 import { createHistory } from '../src/core/history.js';
 import { hash32, unit } from '../src/core/random.js';
 import { PIECES } from '../src/core/pieces.js';
-import { STYLES, STYLE_IDS, EXTRAS, PIECE_NAMES, PANELS, BALCONIES, TOP_NAMES, AWNINGS, LINKS, LINK_NAMES } from '../src/core/styles.js';
+import { STYLES, STYLE_IDS, EXTRAS, PIECE_NAMES, PANELS, BALCONIES, TOP_NAMES, AWNINGS, LINKS, LINK_NAMES, likeOf } from '../src/core/styles.js';
 import { exampleStreet, bigCity } from '../src/core/examples.js';
 import { clampCamera, startCamera, toScreen, toWorld, zoomAt, zoomLimits, fitCamera, GROUND_DEPTH } from '../src/core/camera.js';
 import { siteParts, siteState, reveal, popIn, popOut, SITE_TIME } from '../src/core/sequence.js';
@@ -219,7 +219,7 @@ test('tapping goes round every choice and each is remembered', () => {
   const before = dress(city).spots.get(key(0, 4, 1)).pipe;
   cycleDetail(city, dress(city), { x: 4, y: 1, slot: 'pipe' });
   assert.equal(dress(city).spots.get(key(0, 4, 1)).pipe, !before);
-  for (const id of [...Object.entries(STYLES).flatMap(([n, s]) => [...s.windows, ...s.ground, `bridge-${n}`, `over-${n}`]), ...EXTRAS, 'blank']) { assert.ok(PIECE_NAMES[id], id); if (id !== 'blank' && id !== 'none') assert.ok(PIECES[id], `${id} has no piece`); }
+  for (const id of [...Object.entries(STYLES).flatMap(([n, s]) => [...s.windows, ...s.ground, `bridge-${likeOf(n)}`, `over-${likeOf(n)}`]), ...EXTRAS, 'blank']) { assert.ok(PIECE_NAMES[id], id); if (id !== 'blank' && id !== 'none') assert.ok(PIECES[id], `${id} has no piece`); }
 });
 
 test('a tap finds the pipe, the air-conditioner spot or the window', () => {

@@ -17,7 +17,7 @@
 //   kit-*     odds and ends on other roofs, to suit the building under: chimneys, tanks, a clothes hoist, antennas, a cat
 // (the last four of the street also follow buildings drawn with the Pen or Quick)
 import { cellAt, WIDTH } from './city.js';
-import { LINKS } from './styles.js';
+import { LINKS, STYLES, likeOf } from './styles.js';
 import { spans } from './scaffold.js';
 import { findLinks, ARCADE_SPAN } from './links.js';
 import { unit, pick } from './random.js';
@@ -60,7 +60,7 @@ export function findThings(city, layer = 0, links = []) {
     for (let i = 0; i + 1 < row.length; i++) {
       const a = row[i]; const b = row[i + 1]; const x0 = a.x + 1; const x1 = b.x;
       if (x1 - x0 < 1 || x1 - x0 > WASH_SPAN || !free(x0, x1, y)) continue;
-      const homes = a.style === 'flats' || b.style === 'flats'; const shops = a.style === 'brick' && b.style === 'brick';
+      const homes = likeOf(a.style) === 'flats' || likeOf(b.style) === 'flats'; const shops = likeOf(a.style) === 'brick' && likeOf(b.style) === 'brick';
       if ((!homes && !shops) || y % 3 !== Math.floor(unit('washfloor', x0, x1) * 3)) continue;
       add('washing', x0, x1, y, a, homes ? pick(['wash-clothes', 'wash-sheets'], 'wash', x0, y) : 'wash-bunting');
     }
@@ -74,7 +74,8 @@ export function findThings(city, layer = 0, links = []) {
   }
 
   // ---- roofs: gardens where shut in, a terrace beside something taller ----
-  const roofs = cells.filter((c) => !at(c.x, c.y + 1));
+  // (nothing stands on a pitched roof)
+  const roofs = cells.filter((c) => !at(c.x, c.y + 1) && !STYLES[c.style]?.pitched);
   for (let i = 0; i < roofs.length; i++) {
     const first = roofs[i]; let j = i; while (j + 1 < roofs.length && roofs[j + 1].y === first.y && roofs[j + 1].x === roofs[j].x + 1) j++;
     const last = roofs[j]; const y = first.y + 1; i = j;
@@ -102,15 +103,15 @@ export function findThings(city, layer = 0, links = []) {
   let lastBoard = -20;
   for (const c of roofs.slice().sort((a, b) => a.x - b.x || b.y - a.y)) {
     const next = at(c.x + 1, c.y); const y = c.y + 1;
-    if (y < 2 || !next || c.style === 'office' || next.style === 'office' || at(c.x + 1, y) || c.x - lastBoard < 10 || unit('hoarding', c.x, y) >= 0.3) continue;
+    if (y < 2 || !next || likeOf(c.style) === 'office' || likeOf(next.style) === 'office' || !roofs.includes(next) || at(c.x + 1, y) || c.x - lastBoard < 10 || unit('hoarding', c.x, y) >= 0.3) continue;
     if (!free(c.x, c.x + 2, y) || !free(c.x, c.x + 2, y + 1) || out.some((t) => t.y === y && t.x0 < c.x + 2 && t.x1 > c.x)) continue;
     lastBoard = c.x; add('hoarding', c.x, c.x + 2, y, c, pick(['hoarding-paint', 'hoarding-soap', 'hoarding-drink'], 'board', c.x, y), 2);
   }
 
   // ---- odds and ends on the other roofs, never two side by side ----
   for (const c of roofs.slice().sort((a, b) => a.x - b.x || a.y - b.y)) {
-    const y = c.y + 1; const type = `kit-${c.style}`;
-    if (unit('kit', c.x, y) >= { brick: 0.2, flats: 0.28, office: 0.34 }[c.style] || !free(c.x, c.x + 1, y)) continue;
+    const y = c.y + 1; const type = `kit-${likeOf(c.style)}`;
+    if (unit('kit', c.x, y) >= { brick: 0.2, flats: 0.28, office: 0.34 }[likeOf(c.style)] || !free(c.x, c.x + 1, y)) continue;
     if (out.some((t) => t.y <= y && t.y + t.h > y && t.x0 <= c.x && t.x1 > c.x) || out.some((t) => t.type.startsWith('kit-') && t.y === y && Math.abs(t.x0 - c.x) < 2)) continue;
     add(type, c.x, c.x + 1, y, c, pick(LINKS[type].slice(0, -1), 'kitwhat', c.x, y));
   }
@@ -127,7 +128,7 @@ export function findThings(city, layer = 0, links = []) {
       if (n <= ARCADE_SPAN && at(end, 0)) continue; // a lane: the arcade has it
       const bay = (d) => c.x + side * d;
       const put = (type, x, auto, high) => { used.add(x); add(type, x, x + 1, 0, c, auto, high); };
-      if (!used.has(bay(1)) && unit('street', c.x, side) < 0.7) put('street', bay(1), pick(STREET[c.style], 'streetkind', c.x, side), 1);
+      if (!used.has(bay(1)) && unit('street', c.x, side) < 0.7) put('street', bay(1), pick(STREET[likeOf(c.style)], 'streetkind', c.x, side), 1);
       if (n >= 3 && !used.has(bay(2)) && unit('tree', c.x, side) < 0.7 && trees.every((t) => Math.abs(t - bay(2)) >= 2)) { trees.push(bay(2)); put('tree', bay(2), pick(TREES, 'treekind', c.x, side), 3); }
       if (n >= 5 && !used.has(bay(4)) && unit('pole', c.x, side) < 0.6) put('pole', bay(4), 'street-lamp', 2);
     }

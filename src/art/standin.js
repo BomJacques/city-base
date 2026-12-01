@@ -71,6 +71,10 @@ const DRAW = {
     g.rect(0, 0, 1, 1, '#f6f4f0'); g.fleck('render', 160, 0, 0, 1, 0.9, 'rgba(120, 100, 90, 0.16)');
     g.rect(0, 0.885, 1, 0.018, '#ffffff'); g.rect(0, 0.903, 1, 0.075, '#d9d5d3'); g.rect(0, 0.978, 1, 0.022, '#aaa5ac');
   },
+  'wall-board'(g) {
+    g.rect(0, 0, 1, 1, '#f5f3ee'); for (let y = 0.07; y < 1; y += 0.083) { g.rect(0, y, 1, 0.012, '#cfcac4'); g.rect(0, y + 0.012, 1, 0.006, '#ffffff'); }
+    g.fleck('board', 40, 0, 0, 1, 1, 'rgba(120, 110, 100, 0.12)', 0.012);
+  },
   'wall-office'(g) {
     g.rect(0, 0, 1, 1, '#e8e8e6'); g.fleck('agg', 220, 0, 0, 1, 1, 'rgba(90, 90, 100, 0.2)', 0.007);
     g.rect(0, 0.82, 1, 0.18, '#cfcfd2'); g.rect(0, 0.815, 1, 0.012, '#ffffff'); g.rect(0, 0.985, 1, 0.015, '#a9a9b2');
@@ -638,6 +642,28 @@ const DRAW = {
     for (let r = 0; r < 3; r++) for (let q = 0; q < 2; q++) { g.rect(0.73 + q * 0.11, 0.5 + r * 0.075, 0.095, 0.062, '#8f9a9c'); g.rect(0.745 + q * 0.11, 0.52 + r * 0.075, 0.062, 0.008, INK); }
     g.rect(0.27, 0.97, 0.46, 0.03, '#bdb4a2');
   },
+  'gnd-house-door'(g) {
+    g.rect(0.2, 0.24, 0.66, 0.07, shadow(0.34)); g.poly([[0.17, 0.2], [0.83, 0.2], [0.88, 0.28], [0.12, 0.28]], '#9c4438'); g.line(0.17, 0.235, 0.83, 0.235, shadow(0.2), 0.008);
+    g.rect(0.33, 0.31, 0.34, 0.64, '#ece4cf'); g.rect(0.355, 0.335, 0.29, 0.615, '#2f5d46'); g.pane(0.41, 0.4, 0.18, 0.2, '#45606e'); g.rect(0.495, 0.4, 0.012, 0.2, '#2f5d46'); g.disc(0.6, 0.68, 0.016, '#e0bd6c');
+    g.rect(0.27, 0.945, 0.46, 0.025, '#e4ddca'); g.rect(0.23, 0.97, 0.54, 0.03, '#bdb4a2');
+    for (const x of [0.25, 0.72]) g.rect(x, 0.28, 0.03, 0.69, '#ece4cf');
+  },
+  'gnd-house-under'(g) {
+    g.rect(0, 0.06, 1, 0.94, g.grad(0, 0.06, 0, 1, ['#171b2a', '#2c3040', '#454450'])); g.rect(0, 0, 1, 0.07, '#e9e2d0'); g.rect(0, 0.07, 1, 0.03, shadow(0.5));
+    for (const x of [0.02, 0.9]) { g.rect(x, 0.07, 0.08, 0.93, '#8a6a4c'); g.rect(x, 0.07, 0.025, 0.93, '#ab8862'); g.rect(x - 0.012, 0.07, 0.104, 0.03, '#c9cdd0'); }
+    for (let x = 0.16; x < 0.86; x += 0.075) g.rect(x, 0.52, 0.03, 0.46, 'rgba(217, 210, 192, 0.75)'); g.rect(0.14, 0.5, 0.74, 0.03, '#efe8d8');
+  },
+  'gnd-house-stair'(g) {
+    g.rect(0, 0.06, 1, 0.94, g.grad(0, 0.06, 0, 1, ['#171b2a', '#2c3040', '#454450'])); g.rect(0, 0, 1, 0.07, '#e9e2d0'); g.rect(0, 0.07, 1, 0.03, shadow(0.5));
+    for (const x of [0.02, 0.9]) { g.rect(x, 0.07, 0.08, 0.93, '#8a6a4c'); g.rect(x, 0.07, 0.025, 0.93, '#ab8862'); }
+    for (let i = 0; i < 10; i++) { const x = 0.66 - i * 0.058; const y = 0.1 + i * 0.092; g.rect(x - 0.02, y, 0.2, 0.03, '#b4906c'); g.rect(x - 0.02, y + 0.03, 0.2, 0.012, '#6f5138'); }
+    g.line(0.78, 0.02, 0.2, 0.9, '#efe8d8', 0.028); for (let i = 0; i < 4; i++) g.line(0.76 - i * 0.18, 0.05 + i * 0.272, 0.76 - i * 0.18, 0.2 + i * 0.272, '#efe8d8', 0.02);
+  },
+  'win-house-door'(g) {
+    g.rect(0.2, 0.2, 0.66, 0.065, shadow(0.34)); g.poly([[0.18, 0.17], [0.82, 0.17], [0.86, 0.24], [0.14, 0.24]], '#9c4438');
+    g.rect(0.34, 0.28, 0.32, 0.72, '#ece4cf'); g.rect(0.365, 0.305, 0.27, 0.695, '#2f4666'); g.pane(0.42, 0.38, 0.16, 0.22, '#45606e'); g.rect(0.494, 0.38, 0.012, 0.22, '#2f4666'); g.disc(0.59, 0.68, 0.015, '#e0bd6c');
+    g.rect(0.12, 0.68, 0.22, 0.018, '#efe8d8'); g.rect(0.66, 0.68, 0.22, 0.018, '#efe8d8'); for (let x = 0.13; x < 0.34; x += 0.05) g.rect(x, 0.68, 0.014, 0.32, '#efe8d8'); for (let x = 0.68; x < 0.88; x += 0.05) g.rect(x, 0.68, 0.014, 0.32, '#efe8d8');
+  },
   'gnd-carport'(g) {
     g.rect(0.04, 0.2, 0.92, 0.8, g.grad(0, 0.2, 0, 1, ['#10141f', '#262a3a', '#3b3a47']));
     g.rect(0.04, 0.2, 0.92, 0.045, '#e4ddca'); g.rect(0.04, 0.245, 0.92, 0.02, shadow(0.6));
@@ -708,6 +734,23 @@ const DRAW = {
     g.disc(0.5, 0.29, 0.1, '#ffffff'); g.disc(0.5, 0.29, 0.07, '#6c6674'); for (const y of [0.26, 0.29, 0.32]) g.rect(0.44, y - 0.006, 0.12, 0.012, '#c9c3c8');
     g.rect(0.2, 0.43, 0.6, 0.1, '#f6f2ee'); g.rect(0.2, 0.52, 0.6, 0.012, '#9d969c'); g.rect(0, 0.585, 1, 0.035, '#aaa3a8');
   },
+  // pitched roofs, drawn pale for the game to colour: tiles in courses, iron in ribs
+  ...Object.fromEntries(['tile', 'iron'].flatMap((made) => {
+    const high = made === 'tile' ? 0.5 : 0.46;
+    const roof = (g, w, left, right) => {
+      const ridge = 0.06; const eave = high - 0.05;
+      const shape = [[0, eave], [left, ridge], [w - right, ridge], [w, eave]];
+      g.rect(left ? 0.06 : 0, eave, w - (left ? 0.06 : 0) - (right ? 0.06 : 0), 0.05, shadow(0.3)); g.poly(shape, made === 'tile' ? '#e8e2df' : '#e4e6e8');
+      const edge = (y, from) => (from ? from * (1 - (y - ridge) / (eave - ridge)) : 0);
+      if (made === 'tile') for (let y = ridge + 0.07; y < eave - 0.02; y += 0.07) g.line(edge(y, left), y, w - edge(y, right), y, 'rgba(70, 40, 40, 0.32)', 0.011);
+      else for (let x = 0.05; x < w - 0.02; x += 0.1) { const top = x < left ? eave - (eave - ridge) * (x / left) : x > w - right ? eave - (eave - ridge) * ((w - x) / right) : ridge; g.line(x, top + 0.015, x, eave - 0.012, 'rgba(60, 64, 80, 0.3)', 0.011); }
+      if (right) g.poly([[w - right, ridge], [w, eave], [w - right * 0.65, eave]], shadow(0.2));
+      g.line(left, ridge + 0.008, w - right, ridge + 0.008, 'rgba(255, 255, 255, 0.85)', 0.022); g.rect(0, eave - 0.012, w, 0.032, '#ffffff'); g.rect(0, eave + 0.02, w, 0.012, '#b9b2ac');
+    };
+    return [[`pitch-${made}-end`, (g) => roof(g, 1.08, 0.42, 0)], [`pitch-${made}-mid`, (g) => roof(g, 1, 0, 0)], [`pitch-${made}-one`, (g) => roof(g, 1.16, 0.36, 0.36)]];
+  })),
+  'fence-picket'(g) { for (let x = 0.01; x < 0.99; x += 0.083) g.poly([[x, 0.26], [x, 0.045], [x + 0.022, 0.015], [x + 0.044, 0.045], [x + 0.044, 0.26]], '#f1ecdd'); g.rect(0, 0.09, 1, 0.022, '#d8d0bc'); g.rect(0, 0.19, 1, 0.022, '#d8d0bc'); },
+  'fence-brick'(g) { g.rect(0, 0.05, 1, 0.17, '#9a5a46'); for (let y = 0.09; y < 0.22; y += 0.045) g.line(0, y, 1, y, shadow(0.2), 0.007); for (let x = 0.12; x < 1; x += 0.25) g.rect(x, 0.09, 0.05, 0.09, '#4a2f26'); g.rect(0, 0.025, 1, 0.032, '#d9d2c0'); },
   'top-flats'(g) { g.rect(0, 0, 1, 0.05, '#ffffff'); g.rect(0, 0.05, 1, 0.09, '#dcd8d6'); g.rect(0, 0.14, 1, 0.02, '#8f8a94'); g.rect(0, 0.05, 0.01, 0.09, '#b9b5ba'); },
   'top-office'(g) { g.rect(0, 0.04, 1, 0.18, '#d4d4d6'); for (let x = 0.02; x < 1; x += 0.125) { g.rect(x, 0.06, 0.05, 0.13, '#efefec'); g.rect(x + 0.05, 0.06, 0.016, 0.13, '#9b9ba6'); } g.rect(0, 0, 1, 0.045, '#ffffff'); g.rect(0, 0.195, 1, 0.025, '#8d8d98'); },
   'top-office-crest'(g) {
@@ -914,6 +957,12 @@ DRAW['car-sedan'] = (g) => car(g, 2, 0.72, [[0.46, 0.36], [0.64, 0.08], [1.3, 0.
 DRAW['car-ute'] = (g) => car(g, 2.05, 0.74, [[0.98, 0.38], [1.07, 0.08], [1.52, 0.08], [1.74, 0.38]], true);
 DRAW['car-wagon'] = (g) => car(g, 1.95, 0.76, [[0.1, 0.4], [0.17, 0.08], [1.3, 0.08], [1.55, 0.4]]);
 
+// the boards of surgeries, medical centres and hospitals (a blue H: the red cross is a protected sign)
+DRAW['sign-surgery'] = (g) => { g.rect(0.012, 0.018, 0.748, 0.182, shadow(0.3)); g.rect(0, 0, 0.748, 0.182, '#2f5d46'); g.rect(0.012, 0.012, 0.724, 0.006, '#e8d9a8'); g.rect(0.012, 0.164, 0.724, 0.006, '#e8d9a8'); words(g, 'DOCTOR’S SURGERY', 0.374, 0.093, 0.075, '#f4ead0', 0.69, 800); };
+DRAW['sign-medical'] = (g) => { g.rect(0.02, 0.03, 1.58, 0.21, shadow(0.3)); g.rect(0, 0, 1.58, 0.21, '#f4f6f2'); g.rect(0, 0.17, 1.58, 0.04, '#2f7f86'); g.rect(0.04, 0.03, 0.13, 0.12, '#2f7f86'); g.disc(0.105, 0.09, 0.034, '#f4f6f2'); words(g, 'MEDICAL CENTRE', 0.87, 0.092, 0.11, '#1f4a52', 1.3, 800); };
+DRAW['sign-hospital'] = (g) => {
+  for (const x of [0.3, 1.46]) g.rect(x, 0.36, 0.04, 0.16, '#5a5c66'); g.rect(0.02, 0.04, 1.76, 0.34, shadow(0.28)); g.rect(0, 0, 1.76, 0.34, '#f4f6f2'); g.rect(0.04, 0.04, 0.26, 0.26, '#2f5f9a'); words(g, 'H', 0.17, 0.175, 0.21, '#ffffff', 0.2, 800); words(g, 'HOSPITAL', 1.03, 0.175, 0.19, '#1f3a62', 1.34, 800);
+};
 // shop fronts and windows, footpath things, posts, more trees and vehicles
 drawStreet(DRAW, { words, board, shadow, light, FRAME, FRAME_SHADE, INK, SERIF, LETTERING });
 // houses with their front yards, park things and small buildings

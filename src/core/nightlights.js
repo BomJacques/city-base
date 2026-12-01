@@ -45,6 +45,8 @@ const BRIGHT = [RED, AMBER, GREEN, BLUE, PINK, AQUA, VIOLET];
  * wash it; bulbs: a border of bulbs, swelling slowly in turn; neon: a coloured tube round it; box: lit from inside.
  */
 export function signLight(piece, key) {
+  // (a medical centre and a hospital are always lit from inside)
+  if (piece === 'sign-medical' || piece === 'sign-hospital') return { style: 'box', colour: [240, 246, 255] };
   const list = piece.startsWith('hoarding-') ? BILLBOARD : piece.startsWith('advert-') ? PAINTED : piece.startsWith('sign-') ? SHOPSIGN : null;
   if (!list) return null;
   const style = pick(list, unit('signlight', key, piece)); if (!style) return null;

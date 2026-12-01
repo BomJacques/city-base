@@ -77,9 +77,9 @@ export const PIECES = {
   'alley-dark': P(0.28, 1), 'alley-bin': P(0.18, 0.3), 'alley-lamp': P(0.16, 0.2), 'alley-walk': P(0.44, 0.56, { scale: 0.75 }), 'alley-washing': P(0.34, 0.3, { scale: 0.75 }),
   'street-bin': P(0.36, 0.56), 'street-bench': P(0.8, 0.42), 'street-postbox': P(0.34, 0.62), 'street-phone': P(0.52, 0.96), 'street-aframe': P(0.34, 0.42),
   'tree-poinciana': P(2.4, 1.9, { scale: 0.45 }), 'tree-fig': P(2.5, 2.7, { scale: 0.4 }),
-  'tree-jacaranda': P(1.9, 2.3, { scale: 0.54 }), 'tree-palm': P(1.4, 2.7, { scale: 0.54 }), 'tree-frangipani': P(1.4, 1.5, { scale: 0.6 }), 'street-lamp': P(0.5, 2.1, { scale: 0.7 }),
+  'tree-jacaranda': P(1.9, 2.3, { scale: 0.5 }), 'tree-palm': P(1.4, 2.7, { scale: 0.5 }), 'tree-frangipani': P(1.4, 1.5, { scale: 0.55 }), 'street-lamp': P(0.5, 2.1, { scale: 0.7 }),
   // floors that bridge a gap or hang out from a wall
-  'bridge-brick': P(1, 1, { scale: 0.86 }), 'bridge-flats': P(1, 1, { scale: 0.86 }), 'bridge-office': P(1, 1, { scale: 0.86 }), 'over-brick': P(1, 1, { scale: 0.86 }), 'over-flats': P(1, 1, { scale: 0.86 }), 'over-office': P(1, 1, { scale: 0.86 }),
+  'bridge-brick': P(1, 1, { scale: 0.8 }), 'bridge-flats': P(1, 1, { scale: 0.8 }), 'bridge-office': P(1, 1, { scale: 0.8 }), 'over-brick': P(1, 1, { scale: 0.8 }), 'over-flats': P(1, 1, { scale: 0.8 }), 'over-office': P(1, 1, { scale: 0.8 }),
   // ground floor
   'gnd-shop': P(1, 1), 'gnd-door': P(1, 1), 'gnd-shop-split': P(1, 1), 'gnd-flat-door': P(1, 1), 'gnd-carport': P(1, 1, { scale: 0.75 }), 'gnd-flat-window': P(1, 1),
   'gnd-lobby': P(1, 1), 'gnd-office-door': P(1, 1), 'gnd-shop-blind': P(1, 1), 'gnd-shop-tiled': P(1, 1), 'gnd-podium': P(1, 1),
@@ -115,8 +115,15 @@ export const PIECES = {
   'top-office': P(1, 0.22, { tint: true, tile: 'x' }), 'top-office-crest': P(1, 0.52, { tint: true }),
   'top-brick-gable': P(1, 0.56, { tint: true }), 'top-brick-balusters': P(1, 0.36, { tint: true, tile: 'x' }), 'top-flats-eave': P(1, 0.2, { tint: true, tile: 'x' }), 'core-top': P(0.8, 0.5, { tint: true }),
   'top-brick-curve': P(1, 0.58, { tint: true }), 'top-brick-sign': P(1, 0.6, { tint: true, tile: 'x' }), 'top-flats-breeze': P(1, 0.34, { tint: true, tile: 'x' }),
-  'top-office-glass': P(1, 0.62, { tint: true, tile: 'x' }), 'top-office-plant': P(1, 0.5, { tint: true }), 'top-office-point': P(1, 0.72, { tint: true }), 'top-mast': P(1, 1.3, { scale: 0.75, tint: true }),
+  'top-office-glass': P(1, 0.62, { tint: true, tile: 'x' }), 'top-office-plant': P(1, 0.5, { tint: true }), 'top-office-point': P(1, 0.72, { tint: true }), 'top-mast': P(1, 1.3, { scale: 0.68, tint: true }),
   // street awnings
+  // houses that grow: boards, a pitched roof in pieces, a front door, what is under a high-set house, front fences
+  'wall-board': P(1, 1, { scale: 0.3, tint: true, tile: 'xy' }),
+  'pitch-tile-end': P(1.08, 0.5, { scale: 0.38, tint: true }), 'pitch-tile-mid': P(1, 0.5, { scale: 0.38, tint: true, tile: 'x' }), 'pitch-tile-one': P(1.16, 0.5, { scale: 0.38, tint: true }),
+  'pitch-iron-end': P(1.08, 0.46, { scale: 0.38, tint: true }), 'pitch-iron-mid': P(1, 0.46, { scale: 0.38, tint: true, tile: 'x' }), 'pitch-iron-one': P(1.16, 0.46, { scale: 0.38, tint: true }),
+  'gnd-house-door': P(1, 1, { scale: 0.5 }), 'gnd-house-under': P(1, 1, { scale: 0.4 }), 'gnd-house-stair': P(1, 1, { scale: 0.45 }), 'win-house-door': P(1, 1, { scale: 0.45 }),
+  'fence-picket': P(1, 0.26, { scale: 0.45, tile: 'x' }), 'fence-brick': P(1, 0.22, { scale: 0.4, tile: 'x' }),
+  'sign-surgery': P(0.76, 0.2, { scale: 0.6 }), 'sign-medical': P(1.6, 0.24, { scale: 0.45 }), 'sign-hospital': P(1.8, 0.52, { scale: 0.35 }),
   awning: P(1, 0.25, { tint: true, tile: 'x' }), 'awning-flat': P(1, 0.2, { tint: true, tile: 'x' }), 'awning-stripe': P(1, 0.2, { scale: 0.45, tile: 'x' }), 'blind-drop': P(1, 0.2, { scale: 0.45, tint: true, tile: 'x' }), 'awning-shade': P(1, 0.22, { tile: 'x' }), post: P(0.09, 0.72), tie: P(0.14, 0.3),
   // shop signs, dated parapets and painted wall adverts
   'sign-butcher': P(1.6, 0.2, { scale: 0.62 }), 'sign-milkbar': P(1.6, 0.2, { scale: 0.62 }), 'sign-newsagent': P(1.6, 0.2, { scale: 0.62 }), 'sign-hair': P(1.6, 0.2, { scale: 0.62 }),
@@ -137,7 +144,7 @@ export const PIECES = {
   'steel-foot': P(0.24, 0.08), 'timber-foot': P(0.3, 0.13), 'iron-foot': P(0.24, 0.1), 'timber-cap': P(0.28, 0.07),
   plank: P(1, 0.08, { tile: 'x' }), rail: P(1, 0.36, { tile: 'x' }), ladder: P(0.24, 0.5, { tile: 'y' }), cloth: P(1, 1, { scale: 0.6, tile: 'xy' }),
   // street and sky
-  footpath: P(1, 0.42, { tile: 'x' }), kerb: P(1, 0.14, { tile: 'x' }), road: P(2, 1.5, { scale: 0.5, tile: 'x' }), cloud: P(4, 1, { own: true }),
+  footpath: P(1, 0.42, { tile: 'x' }), kerb: P(1, 0.14, { tile: 'x' }), road: P(2, 1.5, { scale: 0.42, tile: 'x' }), cloud: P(4, 1, { own: true }),
   // clouds to be painted: places for them on the painting sheets, not yet shown in the sky
   'plane-jet': P(2.6, 0.85, { own: true }), 'plane-prop': P(2, 0.8, { own: true }),
   'cloud-puff': P(3, 1.4, { own: true }), 'cloud-small': P(1.8, 0.6, { own: true }), 'cloud-streak': P(5, 0.6, { own: true }),
@@ -147,6 +154,7 @@ export const PIECES = {
 };
 /** Pieces with glass: each also gets a picture of the light that comes out of it at night, named 'lit-' and its name. */
 export const LIT = [
+  'gnd-house-door', 'win-house-door',
   'win-sash', 'win-arch', 'win-shutter', 'win-slider', 'win-louvre', 'win-pair', 'win-ribbon', 'win-grid', 'win-slot', 'win-tall', 'win-balcony', 'win-stair', 'win-core', 'win-roofdoor',
   'win-triple', 'win-french', 'win-round', 'win-small', 'win-wide', 'win-awning', 'win-punched', 'win-curtain', 'win-fins', 'win-deco',
   'gnd-shop', 'gnd-door', 'gnd-shop-split', 'gnd-flat-door', 'gnd-flat-window', 'gnd-lobby', 'gnd-office-door', 'gnd-shop-blind', 'gnd-shop-tiled', 'gnd-podium', 'gnd-colonnade',

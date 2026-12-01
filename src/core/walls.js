@@ -6,7 +6,7 @@
 // Wear runs from fresh paint to run-down. A section starts somewhere by its age and style, goes a step further once
 // plenty has been built since, and stays wherever the player sets it.
 import { setPref } from './city.js';
-import { FITS, FIT_NAMES } from './styles.js';
+import { FITS, FIT_NAMES, likeOf } from './styles.js';
 import { PIECES } from './pieces.js';
 import { unit, pick } from './random.js';
 
@@ -19,7 +19,7 @@ const START = { brick: [0.14, 0.72, 0.93, 1], flats: [0.24, 0.82, 1, 1], office:
 /** A section's wear, 0 to 3. since: how many blocks have been built after its first. */
 export function wearOf(style, wing, since, chosen) {
   if (Number.isInteger(chosen) && chosen >= 0 && chosen <= 3) return chosen;
-  const u = unit('wear', style, wing); const start = START[style].findIndex((to) => u < to);
+  const u = unit('wear', style, wing); const start = START[likeOf(style)].findIndex((to) => u < to);
   return Math.min(3, start + (since > AGED ? 1 : 0));
 }
 

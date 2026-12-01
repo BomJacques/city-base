@@ -9,7 +9,7 @@ import { addDrawn } from '../src/core/drawn.js';
 import { openShop, nameShop, shopAt } from '../src/core/street.js';
 import { findThings } from '../src/core/near.js';
 import { createHistory } from '../src/core/history.js';
-import { STYLES, STYLE_IDS, FITS, FIT_NAMES, LINKS, LINK_NAMES, BALCONIES, EXTRAS, PIECE_NAMES, WEAR_NAMES } from '../src/core/styles.js';
+import { STYLES, STYLE_IDS, FITS, FIT_NAMES, LINKS, LINK_NAMES, BALCONIES, EXTRAS, PIECE_NAMES, WEAR_NAMES, blockStyle } from '../src/core/styles.js';
 import { PIECES } from '../src/core/pieces.js';
 import { DRAWN } from '../src/art/standin.js';
 
@@ -76,7 +76,7 @@ test('building by height mixes shops, flats and offices; a surprise carries on w
   assert.equal(styleFor(city, 'office', 3, 0), 'office');
   let same = 0; const made = new Set();
   for (let x = 2; x < 90; x += 4) {
-    const s = styleFor(city, 'surprise', x, 0); assert.ok(STYLES[s]); made.add(s); addBlock(city, x, 0, s);
+    const s = styleFor(city, 'surprise', x, 0); assert.ok(blockStyle(s)); made.add(s); addBlock(city, x, 0, s);
     for (let y = 1; y < 5; y++) { const next = styleFor(city, 'surprise', x, y); if (next === cellAt(city, x, y - 1).style) same++; addBlock(city, x, y, next); }
   }
   assert.equal(made.size, 3); assert.ok(same > 60, String(same));

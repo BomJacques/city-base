@@ -5,6 +5,7 @@
 //   bridge  up to five bays between two buildings: a girder with a brace at each end
 //   legs    everything else: uprights down to the street or the roof below, with braced bays, decks, ladders and cloth
 // Pure numbers. Nothing here ever passes through a block: legs stop at the first roof under them.
+import { likeOf } from './styles.js';
 import { unit } from './random.js';
 
 export const MATERIALS = ['steel', 'timber', 'iron'];
@@ -15,8 +16,8 @@ export const TUNNEL_SPAN = 3;
 /** What the game chooses when left to itself. */
 export function autoMaterial(style, gap) {
   if (gap <= 1) return 'timber';
-  if (style === 'office') return 'steel';
-  if (style === 'brick') return 'iron';
+  if (likeOf(style) === 'office') return 'steel';
+  if (likeOf(style) === 'brick') return 'iron';
   return gap <= 3 ? 'timber' : 'steel';
 }
 

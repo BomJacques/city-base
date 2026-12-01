@@ -8,6 +8,8 @@
 //
 // Patterns: all (every bay glazed), ends (blank end bays), spine (a blank bay up the middle), sidewall (a blank end wall),
 // pairs (two bays, then a blank one), alternate (every other bay), attic (blank top floor), field (a blank field framed by windows).
+import { GROWN, FAMILIES } from './grown.js';
+export { FAMILIES, FAMILY_IDS, stageOf } from './grown.js';
 export const PANELS = ['panel-recess', 'panel-breeze', 'panel-slats'];
 
 export const STYLES = {
@@ -78,7 +80,16 @@ export const STYLES = {
     extras: { aircon: 0.02, vent: 0.03 },
   },
 };
+/** The three a block can be asked for by name, from before there were buildings that grow. */
 export const STYLE_IDS = Object.keys(STYLES);
+// (and the kinds that growing buildings turn into)
+Object.assign(STYLES.brick, { trades: true, own: true });
+STYLES.office.office = true;
+Object.assign(STYLES, GROWN);
+/** What a block can be: a style of its own, or one of the families that grow. */
+export const blockStyle = (id) => (Object.hasOwn(STYLES, id) ? STYLES[id] : Object.hasOwn(FAMILIES, id) ? FAMILIES[id] : null);
+/** Which of the first three styles' rules a style follows. */
+export const likeOf = (style) => STYLES[style]?.like ?? style;
 
 /** What can sit below or around one window. */
 export const EXTRAS = ['none', 'aircon-box', 'aircon-slim', 'vent', 'window-box', 'hood-canvas', 'hood-tin', 'screen-louvre', 'balc-lace', 'balc-timber', 'balc-steel', 'balc-solid', 'balc-planter', 'balc-lattice'];
@@ -102,6 +113,7 @@ export const TOP_NAMES = {
   plain: 'Plain parapet', pediment: 'Stepped pediment', gable: 'Gable', balusters: 'Balusters', curve: 'Curved parapet', signboard: 'Blank signboard',
   coping: 'Flat coping', eave: 'Wide eave', breeze: 'Breeze-block parapet', rail: 'Roof terrace',
   crown: 'Stepped crown', glass: 'Glass top floor', plant: 'Louvred cap', mast: 'Radio mast', point: 'Pointed top',
+  tile: 'Tiled roof', iron: 'Iron roof', sunroom: 'Glass room on top',
 };
 
 export const AWNINGS = ['posted', 'hung', 'none'];
@@ -203,6 +215,7 @@ export const PIECE_NAMES = {
   'gnd-flat-door': 'Flats entry', 'gnd-carport': 'Carport', 'gnd-flat-window': 'Ground floor window', 'gnd-garage': 'Garage door',
   'gnd-shop-arch': 'Arched shopfront', 'gnd-shop-recess': 'Recessed doorway', 'gnd-shop-strips': 'Strip curtain door', 'gnd-shop-deco': 'Curved glass shopfront', 'gnd-shop-doors': 'Timber double doors', 'gnd-shop-grille': 'Closed grille',
   'gnd-flat-fence': 'Brick front fence', 'gnd-flat-under': 'Undercroft', 'gnd-office-stone': 'Stone entrance',
+  'gnd-house-door': 'Front door', 'gnd-house-under': 'Under the house', 'gnd-house-stair': 'Front stairs', 'win-house-door': 'Door at the top of the stairs',
   'gnd-corner-door': 'Corner door', 'gnd-lobby': 'Lobby glass', 'gnd-office-door': 'Office doors', 'gnd-podium': 'Tall glazing', 'gnd-colonnade': 'Colonnade',
   'bridge-brick': 'Covered walkway', 'bridge-flats': 'Open walkway', 'bridge-office': 'Glass bridge',
   'over-brick': 'Sleepout', 'over-flats': 'Closed-in balcony', 'over-office': 'Glass box',

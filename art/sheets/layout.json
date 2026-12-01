@@ -595,6 +595,25 @@
       2
      ],
      "tile": "x"
+    },
+    {
+     "name": "wall-board",
+     "x": 24,
+     "y": 1560,
+     "w": 512,
+     "h": 512,
+     "blocks": [
+      1,
+      1
+     ],
+     "cells": [
+      0,
+      12,
+      5,
+      5
+     ],
+     "tile": "xy",
+     "tint": true
     }
    ],
    "file": "1 Buildings/Walls and edges"
@@ -1208,6 +1227,24 @@
       3,
       2
      ]
+    },
+    {
+     "name": "win-house-door",
+     "x": 2584,
+     "y": 3352,
+     "w": 512,
+     "h": 512,
+     "blocks": [
+      1,
+      1
+     ],
+     "cells": [
+      20,
+      26,
+      5,
+      5
+     ],
+     "glass": true
     }
    ],
    "file": "1 Buildings/Windows"
@@ -2085,6 +2122,58 @@
       3,
       2
      ]
+    },
+    {
+     "name": "gnd-house-door",
+     "x": 408,
+     "y": 3096,
+     "w": 512,
+     "h": 512,
+     "blocks": [
+      1,
+      1
+     ],
+     "cells": [
+      3,
+      24,
+      5,
+      5
+     ],
+     "glass": true
+    },
+    {
+     "name": "gnd-house-under",
+     "x": 1048,
+     "y": 3096,
+     "w": 512,
+     "h": 512,
+     "blocks": [
+      1,
+      1
+     ],
+     "cells": [
+      8,
+      24,
+      5,
+      5
+     ]
+    },
+    {
+     "name": "gnd-house-stair",
+     "x": 1688,
+     "y": 3096,
+     "w": 512,
+     "h": 512,
+     "blocks": [
+      1,
+      1
+     ],
+     "cells": [
+      13,
+      24,
+      5,
+      5
+     ]
     }
    ],
    "file": "1 Buildings/Ground floors and awnings"
@@ -2783,6 +2872,116 @@
       2
      ],
      "tile": "x",
+     "tint": true
+    },
+    {
+     "name": "pitch-tile-end",
+     "x": 3224,
+     "y": 3224,
+     "w": 553,
+     "h": 256,
+     "blocks": [
+      1.08,
+      0.5
+     ],
+     "cells": [
+      25,
+      25,
+      5,
+      3
+     ],
+     "tint": true
+    },
+    {
+     "name": "pitch-tile-mid",
+     "x": 24,
+     "y": 3352,
+     "w": 512,
+     "h": 256,
+     "blocks": [
+      1,
+      0.5
+     ],
+     "cells": [
+      0,
+      26,
+      5,
+      3
+     ],
+     "tile": "x",
+     "tint": true
+    },
+    {
+     "name": "pitch-tile-one",
+     "x": 664,
+     "y": 3352,
+     "w": 594,
+     "h": 256,
+     "blocks": [
+      1.16,
+      0.5
+     ],
+     "cells": [
+      5,
+      26,
+      6,
+      3
+     ],
+     "tint": true
+    },
+    {
+     "name": "pitch-iron-end",
+     "x": 1432,
+     "y": 3352,
+     "w": 553,
+     "h": 236,
+     "blocks": [
+      1.08,
+      0.46
+     ],
+     "cells": [
+      11,
+      26,
+      5,
+      3
+     ],
+     "tint": true
+    },
+    {
+     "name": "pitch-iron-mid",
+     "x": 2072,
+     "y": 3352,
+     "w": 512,
+     "h": 236,
+     "blocks": [
+      1,
+      0.46
+     ],
+     "cells": [
+      16,
+      26,
+      5,
+      3
+     ],
+     "tile": "x",
+     "tint": true
+    },
+    {
+     "name": "pitch-iron-one",
+     "x": 2712,
+     "y": 3608,
+     "w": 594,
+     "h": 236,
+     "blocks": [
+      1.16,
+      0.46
+     ],
+     "cells": [
+      21,
+      28,
+      6,
+      3
+     ],
      "tint": true
     }
    ],
@@ -4648,6 +4847,57 @@
       7,
       2
      ]
+    },
+    {
+     "name": "sign-hospital",
+     "x": 920,
+     "y": 2456,
+     "w": 922,
+     "h": 266,
+     "blocks": [
+      1.8,
+      0.52
+     ],
+     "cells": [
+      7,
+      19,
+      8,
+      3
+     ]
+    },
+    {
+     "name": "sign-surgery",
+     "x": 3608,
+     "y": 1688,
+     "w": 389,
+     "h": 102,
+     "blocks": [
+      0.76,
+      0.2
+     ],
+     "cells": [
+      28,
+      13,
+      4,
+      2
+     ]
+    },
+    {
+     "name": "sign-medical",
+     "x": 1944,
+     "y": 2456,
+     "w": 819,
+     "h": 123,
+     "blocks": [
+      1.6,
+      0.24
+     ],
+     "cells": [
+      15,
+      19,
+      7,
+      2
+     ]
     }
    ],
    "file": "2 Shops/Shop windows and signs"
@@ -5181,6 +5431,42 @@
      "cells": [
       15,
       19,
+      5,
+      2
+     ],
+     "tile": "x"
+    },
+    {
+     "name": "fence-picket",
+     "x": 664,
+     "y": 2584,
+     "w": 512,
+     "h": 133,
+     "blocks": [
+      1,
+      0.26
+     ],
+     "cells": [
+      5,
+      20,
+      5,
+      2
+     ],
+     "tile": "x"
+    },
+    {
+     "name": "fence-brick",
+     "x": 1304,
+     "y": 2584,
+     "w": 512,
+     "h": 113,
+     "blocks": [
+      1,
+      0.22
+     ],
+     "cells": [
+      10,
+      20,
       5,
       2
      ],

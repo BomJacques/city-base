@@ -6,8 +6,8 @@
 // A placed piece: { piece, x, y, w, h (blocks; x, y is the bottom left), tint (colour or null), z (higher is in front),
 //                   stage (place in the building order: 1 wall, 2 windows and doors, 3 details, roof and awning), cell (key),
 //                   flip (mirrored left to right), shade (walls only: lightness at each corner, from the top left round) }
-import { cellAt, key, joined, setDetail, setPref, WIDTH, HEIGHT } from './city.js';
-import { STYLES, EXTRAS, PANELS, BALCONIES, TOP_NAMES, AWNINGS, AWNING_NAMES, LINKS, LINK_NAMES, PIECE_NAMES, TRADES, SIGNS, ADVERTS, DISPLAYS, FRONTS, GLASS, FITS, WEAR_NAMES } from './styles.js';
+import { cellAt, key, joined, grown, setDetail, setPref, WIDTH, HEIGHT } from './city.js';
+import { STYLES, EXTRAS, PANELS, BALCONIES, TOP_NAMES, AWNINGS, AWNING_NAMES, LINKS, LINK_NAMES, PIECE_NAMES, TRADES, SIGNS, ADVERTS, DISPLAYS, FRONTS, GLASS, FITS, WEAR_NAMES, likeOf } from './styles.js';
 import { wearOf, servicesOf } from './walls.js';
 import { planInfill } from './infill.js';
 import { isLot, lotColours, trimOf } from './lots.js';
@@ -77,7 +77,7 @@ export function restAt(pattern, i, n, y, top) {
  *  building); every section of shops is its own. */
 function lookOf(style, wing, cells, pref = {}, family = wing) {
   const s = STYLES[style]; const some = (what) => unit(what, style, wing); const from = (list, what) => pick(list, what, style, wing);
-  const columns = [...new Set(cells.map((c) => c.x))];
+  const like = likeOf(style); const columns = [...new Set(cells.map((c) => c.x))];
   const bays = columns.slice().sort((a, b) => a - b);
   const top = Math.max(...cells.map((c) => c.y));
   const design = s.designs[pref.facade] ? pref.facade : Math.floor(some('design') * s.designs.length);
@@ -87,11 +87,11 @@ function lookOf(style, wing, cells, pref = {}, family = wing) {
   const centre = columns[1] ?? columns[0];
   const low = cells.filter((c) => c.y === 0);
   // (a front one bay wide shows a shop instead of its door once a shop has been chosen for it)
-  const door = low.length < 2 && s.shops.includes(pref.ground) ? null : style === 'flats' && low.some((c) => c.x === centre) ? centre : (low[1] ?? low[0])?.x;
-  const colour = Number.isInteger(pref.colour) && s.walls[pref.colour] ? pref.colour : cells[0].colour;
+  const door = low.length < 2 && s.shops.includes(pref.ground) ? null : (like === 'flats') && low.some((c) => c.x === centre) ? centre : (low[1] ?? low[0])?.x;
+  const colour = Number.isInteger(pref.colour) && s.walls[pref.colour] ? pref.colour : cells[0].colour % s.walls.length;
   // a shop chosen for it with the Street tool: blocks that are not shops open one too
   const trade = Number.isInteger(pref.trade) && TRADES[pref.trade] ? pref.trade : undefined;
-  const opened = trade !== undefined && style !== 'brick';
+  const opened = trade !== undefined && !s.trades;
   const accent = Number.isInteger(pref.accent) && s.accents[pref.accent] ? pref.accent : Math.floor(some('accent') * s.accents.length);
   const column = d.column === 'stair' ? (columns.length >= 3 && top >= 2 ? centre : null) : d.column === 'core' ? (columns.length >= 4 ? centre : null) : d.column === 'balcony' ? (columns.length >= 2 ? centre : null) : null;
   // where a single stack of balconies goes: a glazed bay with nothing else running up it
@@ -103,22 +103,22 @@ function lookOf(style, wing, cells, pref = {}, family = wing) {
     main: s.mains.includes(pref.windows) ? pref.windows : kin.window,
     upper: s.mains.includes(pref.windows) ? pref.windows : kin.upper ?? kin.window,
     // (a tall tower carried its plant room on the roof)
-    parapet: s.tops.includes(pref.top) ? pref.top : style === 'office' && top >= 6 && kin.top === 'plain' ? 'plant' : kin.top,
+    parapet: s.tops.includes(pref.top) ? pref.top : like === 'office' && top >= 6 && kin.top === 'plain' ? 'plant' : kin.top,
     balcony: BALCONIES.some((b) => b.id === pref.balcony) ? pref.balcony : d.balcony ?? shade(style, some('hoods')),
-    shop: opened ? (FRONTS.includes(pref.ground) ? pref.ground : 'gnd-shop') : s.shops.includes(pref.ground) ? pref.ground : from(style !== 'brick' ? s.shops : some('shut') < 0.09 ? SHUT : s.shops.filter((f) => !SHUT.includes(f)), 'shop'),
+    shop: opened ? (FRONTS.includes(pref.ground) ? pref.ground : 'gnd-shop') : s.shops.includes(pref.ground) ? pref.ground : from(!s.trades ? s.shops : some('shut') < 0.09 ? SHUT : s.shops.filter((f) => !SHUT.includes(f)), 'shop'),
     trade, chosen: trade !== undefined,
     // shut: for now, by your hand (1; 0 holds it open) or by the hour
     name: cleanName(pref.name) || undefined, shut: pref.shut === 1, hand: pref.shut === 0 || pref.shut === 1 ? pref.shut : undefined,
     // awnings hung on rods were the rule; posts stayed under old iron-lace verandahs
     awning: AWNINGS.includes(pref.awning) ? pref.awning : d.balcony === 'verandah' ? 'posted' : 'hung',
-    fins: style === 'office' && some('fins') < 0.35,
+    fins: like === 'office' && some('fins') < 0.35,
     pipeLeft: some('pipeside') < 0.5,
   };
 }
 
 /** What a design with no balconies of its own may still have over its windows: [chance as a running total, arrangement]. */
 const SHADES = { brick: [[0.14, 'tin'], [0.19, 'lattice']], flats: [[0.15, 'tin'], [0.24, 'louvres']], office: [] };
-const shade = (style, u) => SHADES[style].find(([to]) => u < to)?.[1] ?? 'none';
+const shade = (style, u) => SHADES[style]?.find(([to]) => u < to)?.[1] ?? 'none';
 
 /** Towers change their wall tone every eleven floors. Fixed by height, so it never shifts. */
 const zone = (y) => Math.floor(y / 11) % 2 === 1;
@@ -127,12 +127,19 @@ const zone = (y) => Math.floor(y / 11) % 2 === 1;
  *  besideRoof: a lower roof is right next to this floor, so there is a way out onto it. */
 function ownWindow(c, w, special, besideRoof) {
   if (special) return [special, false];
-  if (besideRoof) return [c.style === 'brick' ? 'win-french' : 'win-roofdoor', false];
+  const s = STYLES[c.style]; const like = likeOf(c.style);
+  // a house: a door and windows at the ground, or, high-set, a stair up to the door
+  if (s.pitched) {
+    const raised = w.d.highset && w.top >= 1;
+    if (c.y === 0) return raised ? [c.x === w.door ? 'gnd-house-stair' : 'gnd-house-under', false] : c.x === w.door ? [s.door, false] : [w.d.garage && c.x === w.bays.at(-1) && w.bays.length > 2 ? 'gnd-garage' : w.main, false];
+    return [raised && c.y === 1 && c.x === w.door ? 'win-house-door' : w.main, false];
+  }
+  if (besideRoof) return [like === 'brick' ? 'win-french' : 'win-roofdoor', false];
   const i = w.bays.indexOf(c.x);
   const rest = restAt(w.d.pattern, i, w.bays.length, c.y, w.top);
-  if (c.y === 0) return c.x === w.door ? [DOOR[c.style], false] : rest === 'spine' && c.style === 'flats' ? ['blank', true] : [w.shop, false];
-  if (c.style === 'flats' && c.x === w.column) return [w.d.column === 'stair' ? 'win-stair' : 'win-balcony', false];
-  if (c.style === 'office') {
+  if (c.y === 0) return c.x === w.door ? [s.door ?? DOOR[like], false] : rest === 'spine' && like === 'flats' ? ['blank', true] : [w.shop, false];
+  if (like === 'flats' && c.x === w.column) return [w.d.column === 'stair' ? 'win-stair' : 'win-balcony', false];
+  if (like === 'office') {
     // a tower: its own base above the lobby, plant floors high up, a lift shaft in a wide one
     if (w.top >= 4 && c.y === 1) return [w.d.base, PANELS.includes(w.d.base)];
     if ((w.top >= 7 && c.y === w.top) || (c.y % 11 === 10 && c.y < w.top - 4)) return ['win-plant', false];
@@ -163,16 +170,18 @@ const THINGS = {
 
 /** The pieces on top of a roof, for the section's choice. middle: this is the bay in the middle of its stretch of roof. */
 function topPiece(style, choice, middle) {
-  if (style === 'brick') return choice === 'balusters' ? 'top-brick-balusters' : choice === 'signboard' ? 'top-brick-sign' : middle && choice === 'pediment' ? 'top-brick-crest' : middle && choice === 'gable' ? 'top-brick-gable' : middle && choice === 'curve' ? 'top-brick-curve' : 'top-brick';
-  if (style === 'flats') return choice === 'eave' ? 'top-flats-eave' : choice === 'breeze' ? 'top-flats-breeze' : 'top-flats';
+  if (choice === 'sunroom') return middle ? 'top-office-glass' : 'top-flats';
+  const like = likeOf(style);
+  if (like === 'brick') return choice === 'balusters' ? 'top-brick-balusters' : choice === 'signboard' ? 'top-brick-sign' : middle && choice === 'pediment' ? 'top-brick-crest' : middle && choice === 'gable' ? 'top-brick-gable' : middle && choice === 'curve' ? 'top-brick-curve' : 'top-brick';
+  if (like === 'flats') return choice === 'eave' ? 'top-flats-eave' : choice === 'breeze' ? 'top-flats-breeze' : 'top-flats';
   return choice === 'glass' ? 'top-office-glass' : middle && choice === 'crown' ? 'top-office-crest' : middle && choice === 'plant' ? 'top-office-plant' : middle && choice === 'mast' ? 'top-mast' : middle && choice === 'point' ? 'top-office-point' : 'top-office';
 }
 
 /** The whole of one layer: { items: placed pieces from back to front, spots: Map of cell key to what is on that block,
  *  sections: Map of section key to { style, look, x0, x1, y0, y1 }, links }.
  *  closed: the trades shut at this hour (see daylight.js), whose shops pull their shutters unless you hold them open. */
-export function dress(city, layer = 0, closed = null) {
-  const items = []; const spots = new Map(); const fits = [];
+export function dress(asked, layer = 0, closed = null) {
+  const city = grown(asked); const items = []; const spots = new Map(); const fits = [];
   const at = (x, y) => cellAt(city, x, y, layer);
   const cells = [...city.cells.values()].filter((c) => c.layer === layer).sort((a, b) => a.order - b.order);
 
@@ -183,20 +192,20 @@ export function dress(city, layer = 0, closed = null) {
   const cornerOf = (x) => [1, -1].find((d) => !at(x + d, 0) && !at(x + d * 2, 0) && !at(x + d * 3, 0));
   // which section each block of flats or tower takes after
   const families = new Map();
-  for (const c of cells) { if (c.style === 'brick' || families.has(c)) continue; for (const o of joined(city, c)) families.set(o, c.wing); }
+  for (const c of cells) { if (STYLES[c.style].own || families.has(c)) continue; for (const o of joined(city, c)) families.set(o, c.wing); }
   for (const [id, list] of grouped) {
     const look = lookOf(list[0].style, list[0].wing, list, city.prefs.get(id), families.get(list[0]));
     look.wear = wearOf(list[0].style, list[0].wing, city.next - list[0].order, city.prefs.get(id)?.wear);
     // posts stayed on street corners too
-    if (list[0].style === 'brick' && !AWNINGS.includes(city.prefs.get(id)?.awning) && list.some((c) => c.y === 0 && cornerOf(c.x))) look.awning = 'posted';
+    if (STYLES[list[0].style].trades && !AWNINGS.includes(city.prefs.get(id)?.awning) && list.some((c) => c.y === 0 && cornerOf(c.x))) look.awning = 'posted';
     sections.set(id, { style: list[0].style, look, x0: look.bays[0], x1: look.bays.at(-1) + 1, y0: Math.min(...list.map((c) => c.y)), y1: look.top + 1, cells: list });
     for (const [c, run] of runs(list, (q) => !at(q.x, q.y + 1))) roofs.set(c, run);
   }
-  const trading = (c) => c.y === 0 && (c.style === 'brick' || sections.get(sectionKey(c)).look.chosen);
+  const trading = (c) => c.y === 0 && (!!STYLES[c.style].trades || sections.get(sectionKey(c)).look.chosen);
   const awnings = runs(cells, trading);
   // each row of shops has a trade and a year, unlike those next door that were there before it
   const given = [];
-  for (const s of [...sections.values()].filter((s) => s.style === 'brick').sort((a, b) => a.cells[0].wing - b.cells[0].wing)) {
+  for (const s of [...sections.values()].filter((s) => STYLES[s.style].trades).sort((a, b) => a.cells[0].wing - b.cells[0].wing)) {
     const beside = given.filter((o) => o.x0 <= s.x1 + 1 && o.x1 >= s.x0 - 1);
     for (const [what, count] of [['trade', SIGNS.length], ['year', 3]]) {
       if (what === 'trade' && s.look.chosen) continue;
@@ -225,7 +234,7 @@ export function dress(city, layer = 0, closed = null) {
   const writable = (it, by) => { it.sign = by; const said = city.prefs.get(by); if (typeof said === 'string' && said) it.words = cleanName(said); };
   /** A section's wall colour, as the years have left it. */
   const faded = (base, w) => { const [light_, dirt] = FADE[w.wear]; return blend(tone(base, w.tone * light_), '#8f877a', dirt); };
-  const wallColour = (c) => { const w = sections.get(sectionKey(c)).look; return faded(STYLES[c.style].walls[w.colour], w); };
+  const wallColour = (c) => { const w = sections.get(sectionKey(c)).look; return faded((w.d.walls ?? STYLES[c.style].walls)[w.colour], w); };
 
   // different buildings side by side leave a slim alley between them; their edges draw in to make it
   const alleys = findAlleys(city, layer);
@@ -260,7 +269,7 @@ export function dress(city, layer = 0, closed = null) {
   for (const c of cells) {
     const { x, y, style } = c; const k = key(layer, x, y); const s = STYLES[style];
     const id = sectionKey(c); const w = sections.get(id).look;
-    const base = s.walls[w.colour]; const accent = s.accents[w.accent];
+    const like = likeOf(style); const base = (w.d.walls ?? s.walls)[w.colour]; const accent = s.accents[w.accent];
     const wallTint = faded(base, w); const trim = tone(wallTint, 1.14); const worn = w.wear;
     const add = (piece, px, py, z, stage, tint = null) => place(k, piece, px, py, z, stage, tint);
     const left = at(x - 1, y); const right = at(x + 1, y); const above = at(x, y + 1); const below = at(x, y - 1);
@@ -269,16 +278,16 @@ export function dress(city, layer = 0, closed = null) {
     const sameLeft = left?.style === style ? left : null; const sameRight = right?.style === style ? right : null;
     /** Where this section meets another of the same style on its left. */
     const join = !!sameLeft && sameLeft.wing !== c.wing;
-    const kind = special.get(c); const facade = kind ? `${kind}-${style}` : null;
-    const podium = style === 'office' && w.top >= 4 && y < 2;
+    const kind = special.get(c); const facade = kind ? `${kind}-${likeOf(style)}` : null;
+    const podium = like === 'office' && w.top >= 4 && y < 2;
 
     // ---- window, blank panel, or whatever is on the ground floor ----
     const besideRoof = y > 0 && [-1, 1].some((d) => !at(x + d, y) && at(x + d, y - 1) && !alleys.has(x + (d > 0 ? 1 : 0)));
-    const shopping = y === 0 && w.chosen && style !== 'brick' && c.x !== w.door;
+    const shopping = y === 0 && w.chosen && !s.trades && c.x !== w.door;
     const [auto, resting] = shopping ? [w.shop, false] : ownWindow(c, w, facade, besideRoof);
     const choices = windowChoices(style, y, facade);
     // a shop on a street corner has its door across the corner
-    const faces = style === 'brick' && y === 0 ? cornerOf(x) : undefined; const corner = faces !== undefined && at(x - faces, 0)?.style === style ? faces : undefined;
+    const faces = like === 'brick' && y === 0 ? cornerOf(x) : undefined; const corner = faces !== undefined && at(x - faces, 0)?.style === style ? faces : undefined;
     const front = choices.includes(c.set.window) ? c.set.window : corner !== undefined && w.shop !== 'gnd-shop-roller' ? 'gnd-corner-door' : auto;
     // a shop that is shut for the day pulls something across each of its windows
     const window = y === 0 && w.shut && (front === 'gnd-corner-door' || STYLES.brick.shops.includes(front)) ? shutter(c.wing) : front;
@@ -287,9 +296,9 @@ export function dress(city, layer = 0, closed = null) {
     // ---- the wall ----
     const stairs = window === 'win-stair';
     const painted = resting && w.d.spine === 'accent' && restAt(w.d.pattern, w.bays.indexOf(x), w.bays.length, y, w.top) === 'spine';
-    const wall = podium ? 'wall-podium' : style === 'office' ? 'wall-office' : stairs || painted ? (style === 'brick' ? 'wall-render' : 'wall-flats')
-      : w.d.finish === 'brick' ? (unit('bond', x, y) < 0.5 ? 'wall-brick' : 'wall-brick-b') : style === 'brick' ? 'wall-render' : 'wall-flats';
-    const colour = stairs ? tone(base, 1.18) : painted ? blend(wallTint, accent, 0.28) : podium ? tone(base, w.tone * 0.8) : style === 'office' && zone(y) ? tone(base, w.tone * 0.91) : wallTint;
+    const wall = podium ? 'wall-podium' : like === 'office' ? 'wall-office' : stairs || painted ? (like === 'brick' ? 'wall-render' : 'wall-flats')
+      : w.d.finish === 'board' ? 'wall-board' : w.d.finish === 'brick' ? (unit('bond', x, y) < 0.5 ? 'wall-brick' : 'wall-brick-b') : like === 'brick' ? 'wall-render' : 'wall-flats';
+    const colour = stairs ? tone(base, 1.18) : painted ? blend(wallTint, accent, 0.28) : podium ? tone(base, w.tone * 0.8) : like === 'office' && zone(y) ? tone(base, w.tone * 0.91) : wallTint;
     const face = add(wall, x, y, 10, 1, colour);
     face.shade = [light(x, y + 1), light(x + 1, y + 1), light(x + 1, y), light(x, y)];
     if (y > 0 && !below) add('under-floor', x, y - 0.06, 14, 1);
@@ -303,11 +312,11 @@ export function dress(city, layer = 0, closed = null) {
 
     // ---- now and then something to be seen in a window, or one boarded up ----
     const glass = y > 0 && GLASS[window];
-    if (glass && worn === 3 && style !== 'office' && unit('boarded', x, y) < 0.16) {
+    if (glass && worn === 3 && like !== 'office' && unit('boarded', x, y) < 0.16) {
       const it = add('boards', x + glass[0] - 0.02, y + glass[1] + glass[3] * 0.12, 21, 2); it.w = glass[2] + 0.04; it.h = glass[3] * 0.76;
     } else if (glass && unit('life', x, y) < 0.3) {
       const [gx, gy, gw, gh] = glass;
-      const what = pick(style === 'office' ? ['in-blind', 'in-blind', 'in-plant', 'in-person'] : ['in-blind', 'in-curtain', 'in-curtain', 'in-cat', 'in-plant', 'in-lamp', 'in-person'], 'inside', x, y);
+      const what = pick(like === 'office' ? ['in-blind', 'in-blind', 'in-plant', 'in-person'] : ['in-blind', 'in-curtain', 'in-curtain', 'in-cat', 'in-plant', 'in-lamp', 'in-person'], 'inside', x, y);
       // blinds and curtains hang across the glass; the rest sit on the sill, off to one side
       if (what === 'in-blind') { const high = gh * (0.3 + unit('drawn', x, y) * 0.4); const it = add(what, x + gx, y + gy + gh - high, 21, 2); it.w = gw; it.h = high; }
       else if (what === 'in-curtain') { const it = add(what, x + gx, y + gy, 21, 2, accent); it.w = gw; it.h = gh; }
@@ -319,7 +328,7 @@ export function dress(city, layer = 0, closed = null) {
 
     // ---- weather and wear ----
     if (!kind) {
-      const old = style !== 'office'; const often = [0, 1, 1.5, 1.8][worn]; const some_ = (what) => unit(what, x, y);
+      const old = like !== 'office'; const often = [0, 1, 1.5, 1.8][worn]; const some_ = (what) => unit(what, x, y);
       if ((old || worn >= 2) && !above && some_('streaks') < 0.4 * often) add('streaks', x, y + 0.45, 22, 1);
       if (old && y === 0 && unit('grime', x) < 0.55 * often) add('grime', x, 0, 23, 1);
       if (old && y > 0 && some_('patch') < (rest ? 0.18 : 0.07) * often) add('patch', x + 0.05 + some_('patchx') * 0.4, y + 0.03 + some_('patchy') * 0.55, 12, 1);
@@ -335,10 +344,10 @@ export function dress(city, layer = 0, closed = null) {
 
     // ---- courses and hoods that run along a section ----
     if (w.d.bands && !kind) {
-      if (style === 'brick') {
+      if (like === 'brick') {
         if (y === 1 && below) add('band', x, y - 0.02, 24, 3, trim);
         if (y === w.top && y >= 2) add('band', x, y - 0.03, 24, 3, trim);
-      } else if (style === 'flats') { if (y > 0 && !stairs && window !== 'win-balcony') add('hood', x, y + 0.84, 24, 3, trim); }
+      } else if (like === 'flats') { if (y > 0 && !stairs && window !== 'win-balcony') add('hood', x, y + 0.84, 24, 3, trim); }
       else if (y >= 5 && y % 4 === 1) add('hood', x, y - 0.05, 24, 3, trim);
     }
 
@@ -346,7 +355,7 @@ export function dress(city, layer = 0, closed = null) {
     if (openLeft) add('edge-light', x, y, 30, 1);
     if (openRight) add('edge-shade', x + 1 - PIECES['edge-shade'].w, y, 30, 1);
     if (!openLeft && !sameLeft) add('party', x - 0.05, y, 31, 1);
-    if (style === 'brick') {
+    if (like === 'brick') {
       // brick piers between shops and at the free ends of anything two floors or more
       if (join) add('pier-brick', x - 0.07, y, 32, 1, trim);
       if (openLeft && w.top >= 1) add('pier-brick', x, y, 32, 1, trim);
@@ -354,7 +363,7 @@ export function dress(city, layer = 0, closed = null) {
       if (join && !above) add('pier-cap', x - 0.1, y + 0.98, 52, 3, trim);
       if (openLeft && w.top >= 1 && !above) add('pier-cap', x - 0.03, y + 0.98, 52, 3, trim);
       if (openRight && w.top >= 1 && !above) add('pier-cap', x + 1 - 0.17, y + 0.98, 52, 3, trim);
-    } else if (style === 'flats') { if (join) add('joint-flats', x - 0.035, y, 32, 1); }
+    } else if (like === 'flats') { if (join && !s.pitched) add('joint-flats', x - 0.035, y, 32, 1); }
     else if (!podium && sameLeft && (join || (w.fins && !kind))) add('fin-office', x - 0.055, y, 32, 1, trim);
     if (podium && y === 1 && above) add('canopy', x, y + 0.9, 46, 3);
     // a building put on top of one of another style stands on a heavy slab
@@ -390,7 +399,7 @@ export function dress(city, layer = 0, closed = null) {
 
     // ---- downpipes: down one open side of a section, and at the joints between flats ----
     const onSide = w.pipeLeft ? !sameLeft : !sameRight;
-    const between = !onSide && join && style === 'flats';
+    const between = !onSide && join && like === 'flats' && !s.pitched;
     // (a pipe gives way where a skyway lands against the wall)
     const landed = skyBays.has(`${x + (w.pipeLeft ? -1 : 1)},${y}`);
     const pipe = typeof c.set.pipe === 'boolean' ? c.set.pipe : !kind && !landed && (onSide || between);
@@ -406,17 +415,25 @@ export function dress(city, layer = 0, closed = null) {
     // ---- the top ----
     if (!above) {
       const [i, n] = roofs.get(c); const middle = i === Math.floor((n - 1) / 2);
-      if (kind) add(style === 'office' ? 'top-office' : 'top-flats', x, y + 1, 50, 3, wallTint);
-      else {
+      if (kind) add(like === 'office' ? 'top-office' : 'top-flats', x, y + 1, 50, 3, wallTint);
+      else if (s.pitched) {
+        // a pitched roof over the run of bays: sloped at each end, in the section's roof colour
+        const made = `pitch-${w.parapet === 'iron' ? 'iron' : 'tile'}-${n === 1 ? 'one' : i === 0 || i === n - 1 ? 'end' : 'mid'}`;
+        const it = add(made, n === 1 ? x - 0.08 : i === 0 ? x - 0.08 : x, y + 0.98, 50, 3, accent);
+        if (i === n - 1 && n > 1) it.flip = true;
+      } else {
         let top = topPiece(style, w.parapet, middle);
         // many parapets carry the year the shops went up
         if (middle && /top-brick-(crest|gable|curve)/.test(top) && unit('dated', c.wing) < 0.5) top = `top-brick-date-${'abc'[w.year]}`;
         add(top, x, y + 1, 50, 3, wallTint);
-        if (style === 'flats' && x === w.column && w.d.column === 'stair') add('core-top', x + 0.1, y + 1.1, 49, 3, tone(base, 1.18));
+        if (like === 'flats' && x === w.column && w.d.column === 'stair') add('core-top', x + 0.1, y + 1.1, 49, 3, tone(base, 1.18));
       }
       // a roof you can step out on: a terrace by choice, or where a taller part stands beside it
-      if (style !== 'brick' && !kind && ((style === 'flats' && w.parapet === 'rail') || at(x - 1, y + 1) || at(x + 1, y + 1))) add('roof-rail', x, y + 1.08, 48, 3);
+      if (like !== 'brick' && !s.pitched && !kind && ((like === 'flats' && w.parapet === 'rail') || at(x - 1, y + 1) || at(x + 1, y + 1))) add('roof-rail', x, y + 1.08, 48, 3);
     }
+
+    // ---- a low fence along the front of a house, open at its door ----
+    if (s.pitched && y === 0 && w.d.fence && window !== 'gnd-garage' && window !== s.door && window !== 'gnd-house-stair') add(w.d.fence, x, -0.01, 61, 3);
 
     // ---- awnings over shops: each section has its own colour and kind ----
     if (trading(c) && w.awning !== 'none') {
@@ -445,7 +462,7 @@ export function dress(city, layer = 0, closed = null) {
       const clearOf = (side) => (side < 0 ? openLeft && !(pipe && leftHand) : openRight && !(pipe && !leftHand));
       const onAlley = (side) => alleys.has(side < 0 ? x : x + 1);
       const side = [-1, 1].find((d) => clearOf(d) && onAlley(d)) ?? [-1, 1].find(clearOf) ?? [-1, 1].find(onAlley) ?? 0;
-      for (const f of servicesOf({ x, y, style, window, side, alley: side !== 0 && onAlley(side) })) {
+      for (const f of servicesOf({ x, y, style: like, window, side, alley: side !== 0 && onAlley(side) })) {
         const id_ = `l:${layer}:fit-${f.type}:${x}:${y}`; const kept = city.prefs.get(id_);
         const choice = FITS[f.type].includes(kept) ? kept : f.auto;
         const box_ = { x: f.x, w: f.w }; squeeze(box_, x);
@@ -470,10 +487,27 @@ export function dress(city, layer = 0, closed = null) {
       it.w = wide; if (look.name) it.words = look.name;
     }
     // a signwall design carries a painted advert across the bays it leaves blank
-    if (style === 'brick' && look.d.pattern === 'field' && look.top >= 2 && x1 - x0 >= 3) {
+    if (likeOf(style) === 'brick' && look.d.pattern === 'field' && look.top >= 2 && x1 - x0 >= 3) {
       const wide = Math.min(1.8, x1 - x0 - 2); const high = own.find((c) => c.y === 1 && c.x === x0 + 1);
       if (high && wide >= 0.9) { const it = place(key(layer, high.x, high.y), ADVERTS[Math.floor(unit('advert', wing) * ADVERTS.length)], (x0 + x1 - wide) / 2, 1.08, 26, 3); it.w = wide; it.h = wide * 0.44; writable(it, `w:ad:${layer}:${wing}`); }
     }
+  }
+
+  // ---- the boards of surgeries, medical centres and hospitals ----
+  const boards = new Set(); const middleOf = (s) => (s.x0 + s.x1) / 2;
+  for (const first of sections.values()) {
+    if (!STYLES[first.style].sign || boards.has(first.cells[0])) continue;
+    const whole = new Set(joined(city, first.cells[0])); for (const c of whole) boards.add(c);
+    const middle = [...whole].reduce((n, c) => n + c.x + 0.5, 0) / whole.size;
+    // (a hospital's stands on its highest part)
+    const parts = [...sections.values()].filter((s) => s.style === first.style && s.cells.some((c) => whole.has(c)));
+    const section = parts.sort((a, b) => b.y1 - a.y1 || Math.abs(middleOf(a) - middle) - Math.abs(middleOf(b) - middle))[0];
+    const { style, look, x0, x1, cells: own } = section; const sign = STYLES[style].sign;
+    const low = own.filter((c) => c.y === 0); const near = low.find((c) => c.x === look.door) ?? low[0] ?? own[0];
+    const p = PIECES[sign]; const wide = Math.min(p.w, x1 - x0 - 0.1); const high = (p.h * wide) / p.w;
+    // a plate by the door; a board over the entry; a hospital's stands on its roof
+    const [px, py, z] = style === 'surgery' ? [near.x + 0.5 - wide / 2, 0.76, 64] : style === 'medical' ? [(x0 + x1 - wide) / 2, 0.86, 64] : [(x0 + x1 - wide) / 2, look.top + 1.16, 54];
+    const it = place(key(layer, near.x, near.y), sign, px, py, z, 3); it.w = wide; it.h = high;
   }
 
   // ---- what stands in the alleys ----

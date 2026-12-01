@@ -1,5 +1,5 @@
 // Longland St: the page, the tools, saving, and the loop that draws.
-import { hasBuilt, insideCity, coversColumn, coversLot, createCity, setDrawn, styleFor, cellAt, key, inside, addBlock, removeBlock, clearAll, setPref, toData, fromData, WIDTH, HEIGHT, LAYERS, SUPPORT_CHOICES, DRAWN_KINDS, SKETCH_KINDS } from './core/city.js';
+import { grown, hasBuilt, insideCity, coversColumn, coversLot, createCity, setDrawn, styleFor, cellAt, key, inside, addBlock, removeBlock, clearAll, setPref, toData, fromData, WIDTH, HEIGHT, LAYERS, SUPPORT_CHOICES, DRAWN_KINDS, SKETCH_KINDS } from './core/city.js';
 import { GROUPS, PAINTS, NAME_LONGEST, isAction, shopAt, nameShop, isKind, isShop, groupOf, tradeOf, painted, stand, box as thingBox, snap, placeAt, lotSpot, lotBlocked, signAt, writeSign, spacing, thingAt, ownAt, addThing, turnThing, moveThing, removeThing, openShop } from './core/street.js';
 import { isLot, isPark, lotColours, lotWide, trimOf, LOTS } from './core/lots.js';
 import { createPictures } from './art/pictures.js';
@@ -12,7 +12,7 @@ import { TIDY, box } from './core/shapes.js';
 import { DRAWN_STYLES, canvasOf, plan, paintBuilding, frameOf } from './art/drawn.js';
 import { SKETCH_STYLES } from './art/sketched.js';
 import { createDrawnLayer } from './drawlayer.js';
-import { STYLES, STYLE_IDS, LINK_NAMES, TRADES } from './core/styles.js';
+import { STYLES, FAMILIES, FAMILY_IDS, LINK_NAMES, TRADES } from './core/styles.js';
 import { dress, detailAt, cycleDetail, cycleSection, cycleLink } from './core/dress.js';
 import { linkAt } from './core/links.js';
 import { planSupports } from './core/scaffold.js';
@@ -42,9 +42,15 @@ import { setAside, sideStreets, inGap } from './core/sidestreet.js';
 const STORE = 'longlandst.v1';
 /** Saved buildings are kept apart from the street, so that starting again leaves them. */
 const STORE_SAVED = 'longlandst.saved';
-/** What Build can put down: a style, a way of choosing one, or a saved building. */
-const STYLE_CHOICES = [...STYLE_IDS, 'height', 'surprise', 'saved'];
-const CHOICE_NAMES = { height: 'By height', surprise: 'Surprise', saved: 'Saved' };
+/** What Build can put down: a building that grows, a way of choosing one, or a saved building. (Parks is a short way to
+ *  the Street tool's park things.) */
+const STYLE_CHOICES = [...FAMILY_IDS, 'height', 'surprise', 'saved'];
+const CHOICE_NAMES = { height: 'By height', surprise: 'Surprise', saved: 'Saved', parks: 'Parks', ...Object.fromEntries(FAMILY_IDS.map((id) => [id, FAMILIES[id].name])) };
+const MENU = [...FAMILY_IDS, 'parks', 'height', 'surprise', 'saved'];
+/** What the three old buttons have become. */
+const WAS = { brick: 'business', flats: 'home', office: 'business' };
+/** What each growing building turns into, said when it is chosen. */
+const GROWS = { home: 'Homes: a house, units at 3 floors, flats from 4, a tower from 8', business: 'Business: shops, a commercial building at 3 floors, offices from 6', health: 'Health: a surgery, a medical centre at 3 floors, a hospital from 5' };
 const TOOLS = ['build', 'street', 'change', 'erase', 'move'];
 /** The play modes: three ways of building on the same street. */
 const MODES = [['blocks', 'Blocks'], ['pen', 'Pen'], ['quick', 'Quick']];
@@ -137,7 +143,7 @@ app.innerHTML = `
 <footer class="dock">
   <div class="seg tools" role="group" aria-label="Tool">${[['build', 'Build'], ['street', 'Street'], ['change', 'Change'], ['erase', 'Erase'], ['move', 'Move']].map(([v, n]) => `<button data-tool="${v}" data-testid="tool-${v}">${ICONS[v]}<span>${n}</span></button>`).join('')}</div>
   <div class="palette">
-  <div class="styles" role="group" aria-label="Building style">${STYLE_CHOICES.map((id) => `<button data-style="${id}" data-testid="style-${id}"><canvas width="96" height="96"></canvas><span>${CHOICE_NAMES[id] ?? STYLES[id].name}</span></button>`).join('')}</div>
+  <div class="styles" role="group" aria-label="Building style">${MENU.map((id) => `<button data-style="${id}" data-testid="style-${id}"><canvas width="96" height="96"></canvas><span>${CHOICE_NAMES[id]}</span></button>`).join('')}</div>
   <div class="saved" role="group" aria-label="Saved buildings" data-testid="saved"></div>
   <div class="seg kinds" role="group" aria-label="What to change">${KINDS.map(([v, n]) => `<button data-kind="${v}" data-testid="kind-${v}">${n}</button>`).join('')}</div>
   <div class="seg drawn sketch" role="group" aria-label="Pen building style">${SKETCH_STYLES.map((s, i) => `<button data-sketch="${i}" data-testid="sketch-${i}">${s.name}</button>`).join('')}</div>
@@ -157,7 +163,7 @@ const el = (id) => $(`[data-testid="${id}"]`);
 const canvas = el('view'); const stage = $('.stage');
 
 // ---- what is kept ----
-const ui = { tool: 'build', style: 'brick', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', blur: 'off', blurFar: 'off', hour: MORNING, group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
+const ui = { tool: 'build', style: 'home', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', blur: 'off', blurFar: 'off', hour: MORNING, group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
 let resting = false; // eye gaze: nothing but Wake can be chosen
 const pages = {}; // eye gaze: which page of each row of the palette is showing
 const gazing = () => ui.gaze !== 'off';
@@ -176,7 +182,7 @@ function load() {
     if (!got) throw new Error('not a city');
     root = city = got; savedView = data.view;
     if (TOOLS.includes(data.ui?.tool)) ui.tool = data.ui.tool;
-    if (STYLE_CHOICES.includes(data.ui?.style)) ui.style = data.ui.style;
+    const style = WAS[data.ui?.style] ?? data.ui?.style; if (STYLE_CHOICES.includes(style)) ui.style = style;
     if (Number.isInteger(data.ui?.fav) && data.ui.fav >= 0 && data.ui.fav < MOST_SAVED) ui.fav = data.ui.fav;
     if (KINDS.some(([k]) => k === data.ui?.change)) ui.change = data.ui.change;
     ui.fingerMoves = !!data.ui?.fingerMoves; ui.penSeen = !!data.ui?.penSeen; ui.speed = !!data.ui?.speed;
@@ -225,7 +231,7 @@ function wrapUp(keys) {
 const fresh = new Map(); let leaving = [];
 const MOST_POPS = 260; // a change bigger than this (a whole street at once) simply appears
 const bare = () => ({ items: [], shown: [], spots: new Map(), sections: new Map(), links: [], fits: [], held: [], stumps: new Set(), supports: [] });
-const depths = DEPTHS.map(bare); let growUntil = 0;
+const depths = DEPTHS.map(bare); let growUntil = 0; let grownCells = new Map(); // the blocks as the kinds they are now
 const sideDraw = createSides(); let sides = []; // the side streets of the street being built on
 // ---- what moves ----
 let motion = createMotion(1); const movers = createMovers();
@@ -241,12 +247,14 @@ function recompute(animate = true, which = DEPTHS) {
   const now = clock(); const came = []; const went = [];
   // (what stands where a side street runs is set aside)
   const seen_ = setAside(city); const gaps = sideStreets(city);
+  // (growing blocks are dressed as whatever their building has become)
+  const asNow = grown(seen_); grownCells = grown(city).cells;
   for (const n of which) {
     const was = depths[n]; const made = dress(seen_, n, closed);
     if (gaps.length) { made.items = made.items.filter((i) => i.piece === 'power-wires' || !inGap(gaps, i.x + i.w / 2)); made.links = made.links.filter((l) => !inGap(gaps, l.x0 + 0.5) || stand(l.choice === 'none' ? 'street-bin' : l.choice)?.row === 'road'); }
     const shown = simplify(made.items, n);
     pops(n, was.shown, shown, came, went);
-    const supports = planSupports((x, y) => cellAt(seen_, x, y, n)?.style, { width: WIDTH, height: HEIGHT, take: (s) => made.scaffold.get(`${s.a},${s.y}`) });
+    const supports = planSupports((x, y) => cellAt(asNow, x, y, n)?.style, { width: WIDTH, height: HEIGHT, take: (s) => made.scaffold.get(`${s.a},${s.y}`) });
     for (const s of supports) for (const p of s.parts) {
       p.key = `${n}:${s.material}:${p.part}:${p.ax.toFixed(2)}:${p.ay.toFixed(2)}:${p.bx?.toFixed(2)}:${p.by?.toFixed(2)}`;
       if (!partBorn.has(p.key)) { partBorn.set(p.key, animate ? now : -100); if (animate) growUntil = Math.max(growUntil, now + supportDone(p.stage)); }
@@ -310,7 +318,17 @@ function notice(changes) {
   }
   if (spots.length && spots.length <= MOST_NOTICED) noticed(motion, spots);
 }
-function edit(changes) { if (!changes.length) return false; history.add(changes); changed(changes); return true; }
+function edit(changes) {
+  if (!changes.length) return false;
+  const was = grownCells; history.add(changes); changed(changes);
+  // (say so when a growing building turns into the next kind)
+  for (const c of changes) {
+    if (c.pref || c.street || c.drawn || c.before || !c.after || !FAMILIES[c.after.style]) continue;
+    const now = grownCells.get(c.key); const near = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([dx, dy]) => was.get(key(c.after.layer, c.after.x + dx, c.after.y + dy))).find((o) => o && city.cells.get(key(o.layer, o.x, o.y))?.style === c.after.style);
+    if (now && near && now.style !== near.style) { toast(`Now: ${STYLES[now.style].name}`, 2.2); break; }
+  }
+  return true;
+}
 
 /** Sets the clock. Shops whose hours have turned pull their shutters or open up. */
 function moveHour(h) {
@@ -817,7 +835,10 @@ for (const b of $$('[data-things]')) b.addEventListener('click', () => { city.se
 for (const b of $$('[data-connect]')) b.addEventListener('click', () => { city.settings.connect = b.dataset.connect === 'on'; changed(); });
 for (const b of $$('[data-tool]')) b.addEventListener('click', () => setTool(b.dataset.tool));
 for (const b of $$('[data-style]')) b.addEventListener('click', () => {
+  // (parks are put down with the Street tool)
+  if (b.dataset.style === 'parks') { ui.group = 'park'; setTool('street'); return; }
   ui.style = b.dataset.style; mark = null; buttons(); saveSoon(); request();
+  if (GROWS[ui.style]) toast(GROWS[ui.style], 3.6);
   if (ui.style === 'height') toast('Shops at the street, flats above them, offices higher up', 2.8);
   if (ui.style === 'surprise') toast('Each new building is a surprise', 2.4);
 });
@@ -888,7 +909,7 @@ window.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && (k === 'z' || k === 'y')) { e.preventDefault(); stepBack(k === 'y' || e.shiftKey); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (k === 'b') setTool('build'); if (k === 's') setTool('street'); if (k === 'c' && ui.mode === 'blocks') setTool('change'); if (k === 'e') setTool('erase'); if (k === 'v') setTool('move');
-  if (['1', '2', '3'].includes(k) && ui.mode === 'blocks') { ui.style = STYLE_IDS[+k - 1]; setTool('build'); }
+  if (['1', '2', '3'].includes(k) && ui.mode === 'blocks') { ui.style = FAMILY_IDS[+k - 1]; setTool('build'); }
   if (k === '[') setLayer(ui.layer + 1); if (k === ']') setLayer(ui.layer - 1);
   if (k === 'escape') { showDay(false); closeMenu(); if (resting) { resting = false; buttons(); } }
 });
@@ -971,13 +992,14 @@ function thumbnails() {
   guess.font = '700 64px Georgia, serif'; guess.textAlign = 'center'; guess.textBaseline = 'middle'; guess.lineWidth = 10; guess.strokeStyle = '#1b2231'; guess.fillStyle = '#fbe7a6'; guess.strokeText('?', 48, 52); guess.fillText('?', 48, 52);
   const keep = small('saved'); keep.fillStyle = '#2f5a55';
   keep.beginPath(); keep.moveTo(26, 14); keep.lineTo(70, 14); keep.lineTo(70, 82); keep.lineTo(48, 64); keep.lineTo(26, 82); keep.closePath(); keep.fill();
-  for (const b of $$('[data-style]').filter((q) => STYLES[q.dataset.style])) {
-    const s = STYLES[b.dataset.style]; const c = b.querySelector('canvas').getContext('2d'); const unit = 78; const x = 9;
-    const piece = (name, dy, tint) => c.drawImage(pieceCanvas(name, unit, tint), x, dy);
-    const wallY = 96 - unit;
-    const [wall, top] = { brick: ['wall-brick', 'top-brick'], flats: ['wall-flats', 'top-flats'], office: ['wall-office', 'top-office'] }[b.dataset.style];
-    piece(wall, wallY, s.walls[0]); piece(s.windows[0], wallY); piece(top, wallY - Math.round(PIECES[top].h * unit), s.walls[0]);
+  // a house, a shop and a health building, and a swing for the parks
+  for (const [id, wall, tint, window_, top, roof] of [['home', 'wall-board', STYLES.house.walls[0], 'win-pair', 'pitch-tile-one', STYLES.house.accents[0]], ['business', 'wall-brick', STYLES.brick.walls[0], 'win-sash', 'top-brick', STYLES.brick.walls[0]], ['health', 'wall-flats', STYLES.hospital.walls[0], 'win-pair', 'top-flats', STYLES.hospital.walls[0]]]) {
+    const c = small(id); const unit = 72; const x = 12; const wallY = 94 - unit;
+    c.drawImage(pieceCanvas(wall, unit, tint), x, wallY); c.drawImage(pieceCanvas(window_, unit), x, wallY);
+    const q = PIECES[top]; c.drawImage(pieceCanvas(top, unit, roof), x + ((1 - q.w) * unit) / 2, wallY - Math.round(q.h * unit) + (id === 'home' ? 3 : 0));
+    if (id === 'health') { c.fillStyle = '#2f5f9a'; c.fillRect(34, 2, 28, 24); c.fillStyle = '#ffffff'; c.font = '800 20px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('H', 48, 15); }
   }
+  const swing = small('parks'); const q = PIECES['park-swings']; const unit = 90 / q.w; swing.drawImage(pieceCanvas('park-swings', unit), 3, 82 - q.h * unit);
 }
 
 // ---- the loop ----
@@ -1017,7 +1039,7 @@ function frame() {
     layers: depths.map((d) => ({ items: d.shown, supports: d.supports })),
     siteMaterial: city.settings.support === 'auto' ? 'steel' : city.settings.support, works, pictures, lotXY,
     above: (k) => { const c = city.cells.get(k); return c && key(c.layer, c.x, c.y + 1); },
-    cellXY: (k) => city.cells.get(k),
+    cellXY: (k) => (city.cells.has(k) ? grownCells.get(k) ?? city.cells.get(k) : undefined),
     mark: flash?.mark ?? (mark ? markFor(mark.sx, mark.sy) : null),
     drawn: (r, n) => { if (art.draw(r, city, n, layerCamera(cam, n), view, ratio, now, settled, night)) sharpening = true; },
     sign: signs.draw, distance: distance.draw,

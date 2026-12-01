@@ -3,7 +3,7 @@
 // skyways between facing walls, and small balconies out into a gap. They live only in empty places, so building there
 // takes them away. Pure rules; each can be tapped to another kind or switched off, and the choice is remembered.
 import { cellAt, WIDTH } from './city.js';
-import { LINKS } from './styles.js';
+import { LINKS, STYLES, likeOf } from './styles.js';
 import { unit } from './random.js';
 
 export const ARCADE_SPAN = 3; // widest lane that gets an arcade or a passage
@@ -38,7 +38,7 @@ export function findLinks(city, layer = 0) {
       const clear = (floor) => { for (let x = x0; x < x1; x++) if (at(x, floor)) return false; return true; };
       if (y === 0 && wide <= ARCADE_SPAN) {
         let covered = true; for (let x = x0; x < x1; x++) covered = covered && !!at(x, 1);
-        if (covered) link('tunnel', x0, x1, 0, left, left.style === 'brick' ? 'tunnel-arch' : 'tunnel-square');
+        if (covered) link('tunnel', x0, x1, 0, left, likeOf(left.style) === 'brick' ? 'tunnel-arch' : 'tunnel-square');
         // a lane stays an open alley; an arcade across it is a choice
         else link('arcade', x0, x1, 0, left, 'none');
       } else if (y >= 2 && wide <= SKY_SPAN && clear(y - 1) && clear(y + 1)) {
@@ -54,7 +54,8 @@ export function findLinks(city, layer = 0) {
       if (f.y < from || (f.y - from) % SKY_EVERY !== 0) continue;
       const styles = [f.left.style, f.right.style];
       // walkways mostly joined offices; between other buildings one is a choice
-      const office = styles.includes('office');
+      if (styles.some((q) => STYLES[q]?.pitched)) continue;
+      const office = styles.map(likeOf).includes('office');
       link('sky', x0, x1, f.y, f.left, office ? 'sky-glass' : 'none');
       if (office) for (let x = x0; x < x1; x++) bridged.add(`${x},${f.y}`);
     }
@@ -67,7 +68,7 @@ export function findLinks(city, layer = 0) {
       // only into a real gap: nothing in that bay, and no roof just under it to get in the way
       if (nx < 0 || nx >= WIDTH || at(nx, c.y) || at(nx, c.y - 1) || bridged.has(`${nx},${c.y}`) || unit('side', c.x, side) >= 0.3) continue;
       if (c.y % 3 !== (unit('sidefloor', c.x, side) < 0.5 ? 1 : 2)) continue;
-      link('side', nx, nx + 1, c.y, c, SIDE[c.style] ?? 'none', side);
+      if (!STYLES[c.style]?.pitched) link('side', nx, nx + 1, c.y, c, SIDE[likeOf(c.style)] ?? 'none', side);
     }
   }
   return out;

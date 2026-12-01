@@ -1,7 +1,7 @@
 // Favourite buildings: taking a copy of one, and stamping it down again somewhere else. A saved building keeps its
 // shape, each block's windows and fittings, and each section's design, colours, wear and shop. No browser here.
 import { coversColumn, cellAt, key, inside, placeBlock, setPref, setDrawn, WIDTH, HEIGHT } from './city.js';
-import { STYLES } from './styles.js';
+import { blockStyle } from './styles.js';
 import { box } from './shapes.js';
 
 export const MOST_SAVED = 8;
@@ -32,7 +32,7 @@ export function capture(city, dressed, x, y, layer = 0) {
       const pref = {};
       for (const [name, from] of Object.entries(LOOK)) if (section.look[from] !== undefined) pref[name] = section.look[from];
       if (section.look.hand !== undefined) pref.shut = section.look.hand;
-      index.set(spot.section, sections.length); sections.push({ style: c.style, pref });
+      index.set(spot.section, sections.length); sections.push({ style: c.style, pref, ...(section.style !== c.style ? { look: section.style } : {}) });
     }
     const set = { extra: spot.extra, pipe: spot.pipe };
     // (what depends on where it stands is left to be worked out again: a shut front, a door across a corner)
@@ -77,7 +77,7 @@ export function stamp(city, saved, x, y, layer = 0) {
     const order = city.next++; wings[c.section] ??= order;
     changes.push(...placeBlock(city, { layer, x: at.x + c.dx, y: at.y + c.dy, style: c.style, wing: wings[c.section], colour: c.colour, order, set: { ...c.set } }));
   }
-  for (const [i, s] of saved.sections.entries()) if (wings[i] !== undefined) changes.push(...setPref(city, `s:${layer}:${s.style}:${wings[i]}`, { ...s.pref }));
+  for (const [i, s] of saved.sections.entries()) if (wings[i] !== undefined) changes.push(...setPref(city, `s:${layer}:${s.look ?? s.style}:${wings[i]}`, { ...s.pref }));
   return { changes, label: '' };
 }
 
@@ -88,7 +88,7 @@ export function readSaved(list) {
   return (Array.isArray(list) ? list : []).filter((s) => {
     if (!s || !whole(s.w, WIDTH + 1) || !whole(s.h, HEIGHT + 1) || !s.w || !whole(s.y0, HEIGHT)) return false;
     if (s.drawn) return Array.isArray(s.drawn.parts) && s.drawn.parts.length > 0 && s.drawn.parts.length <= 200 && s.drawn.parts.every(line) && Number.isInteger(s.drawn.style) && Number.isInteger(s.drawn.colour);
-    return Array.isArray(s.sections) && Array.isArray(s.cells) && s.cells.length > 0 && s.cells.length <= WIDTH * HEIGHT && s.sections.every((q) => q && STYLES[q.style] && q.pref && typeof q.pref === 'object')
-      && s.cells.every((c) => c && STYLES[c.style] && whole(c.dx, s.w) && whole(c.dy, s.h) && whole(c.section, s.sections.length) && whole(c.colour, STYLES[c.style].walls.length) && c.set && typeof c.set === 'object');
+    return Array.isArray(s.sections) && Array.isArray(s.cells) && s.cells.length > 0 && s.cells.length <= WIDTH * HEIGHT && s.sections.every((q) => q && blockStyle(q.style) && q.pref && typeof q.pref === 'object')
+      && s.cells.every((c) => c && blockStyle(c.style) && whole(c.dx, s.w) && whole(c.dy, s.h) && whole(c.section, s.sections.length) && whole(c.colour, blockStyle(c.style).walls.length) && c.set && typeof c.set === 'object');
   }).slice(0, MOST_SAVED);
 }

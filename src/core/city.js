@@ -3,7 +3,7 @@
 // Every edit is a list of changes { key, before, after }, so that it can be undone. A change marked pref is to one of the
 // remembered choices (a section's facade, or something between buildings) rather than to a block.
 import { unit } from './random.js';
-import { STYLES, STYLE_IDS } from './styles.js';
+import { STYLES, FAMILY_IDS, FAMILIES, blockStyle, stageOf } from './styles.js';
 import { isLot, lotTakes, LOT_FLOORS } from './lots.js';
 
 export const WIDTH = 96;
@@ -30,7 +30,7 @@ export const coversLot = (city, x, y, layer = 0) => { if (y >= LOT_FLOORS) retur
 const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
 /** How many bays a section of one style grows to before the next one starts: each section has its own. */
-export const wingWidth = (style, wing) => { const [low, high] = STYLES[style].wingWidth; return low + Math.floor(unit('wingwidth', style, wing) * (high - low + 1)); };
+export const wingWidth = (style, wing) => { const [low, high] = blockStyle(style).wingWidth; return low + Math.floor(unit('wingwidth', style, wing) * (high - low + 1)); };
 
 /**
  * Which section a new block belongs to, and its colour. Buildings are made of sections a few bays wide, each with its own
@@ -48,7 +48,7 @@ function section(city, cell) {
     for (const c of city.cells.values()) if (c.layer === layer && c.style === style && c.wing === n.wing) columns.add(c.x);
     if (columns.size <= wingWidth(style, n.wing)) return { wing: n.wing, colour: n.colour };
   }
-  return { wing: order, colour: beside[0]?.colour ?? Math.floor(unit('colour', style, x, y) * STYLES[style].walls.length) };
+  return { wing: order, colour: beside[0]?.colour ?? Math.floor(unit('colour', style, x, y) * blockStyle(style).walls.length) };
 }
 
 /** The cells of the same style joined to this one, side to side or floor to floor. */
@@ -62,6 +62,21 @@ export function joined(city, start) {
     }
   }
   return list;
+}
+
+/**
+ * The city as it is to be dressed: every block of a growing family takes the kind its building has grown into, by the
+ * highest floor of all that touches it (see grown.js). Blocks of other styles are as they are.
+ */
+export function grown(city) {
+  let cells = null; const seen = new Set();
+  for (const [k, c] of city.cells) {
+    if (!Object.hasOwn(FAMILIES, c.style) || seen.has(c)) continue;
+    const building = joined(city, c); const style = stageOf(c.style, 1 + Math.max(...building.map((o) => o.y)));
+    cells ??= new Map(city.cells);
+    for (const o of building) { seen.add(o); cells.set(key(o.layer, o.x, o.y), { ...o, style }); }
+  }
+  return cells ? { ...city, cells } : city;
 }
 
 /** Every building on a layer: matching blocks that touch are one. The oldest block names it. */
@@ -90,7 +105,7 @@ function change(city, changes, k, after) {
 
 /** Adds a block. Returns the changes, or an empty list if the place is taken or off the grid. */
 export function addBlock(city, x, y, style, layer = 0) {
-  if (!inside(x, y) || !STYLES[style] || cellAt(city, x, y, layer) || coversColumn(city, x) || coversLot(city, x, y, layer)) return [];
+  if (!inside(x, y) || !blockStyle(style) || cellAt(city, x, y, layer) || coversColumn(city, x) || coversLot(city, x, y, layer)) return [];
   const changes = []; const cell = { layer, x, y, style, order: city.next++ };
   change(city, changes, key(layer, x, y), { ...cell, ...section(city, cell), set: {} });
   return changes;
@@ -109,7 +124,7 @@ export function styleFor(city, choice, x, y, layer = 0) {
   if (choice !== 'surprise') return choice;
   const near = cellAt(city, x, y - 1, layer) ?? cellAt(city, x - 1, y, layer) ?? cellAt(city, x + 1, y, layer) ?? cellAt(city, x, y + 1, layer);
   if (near && unit('surprise', x, y, city.next) < 0.85) return near.style;
-  return STYLE_IDS[Math.floor(unit('surprisewhat', x, y, city.next) * STYLE_IDS.length)];
+  return FAMILY_IDS[Math.floor(unit('surprisewhat', x, y, city.next) * FAMILY_IDS.length)];
 }
 
 export function removeBlock(city, x, y, layer = 0) {
@@ -200,9 +215,9 @@ export function fromData(data, down = false) {
     else if (k.startsWith('s:') && v && typeof v === 'object') city.prefs.set(k, Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'string' || Number.isInteger(x))));
   }
   for (const c of data.cells) {
-    if (!c || !STYLES[c.style] || !inside(c.x, c.y) || !Number.isInteger(c.layer) || c.layer < 0 || c.layer >= LAYERS) continue;
+    if (!c || !blockStyle(c.style) || !inside(c.x, c.y) || !Number.isInteger(c.layer) || c.layer < 0 || c.layer >= LAYERS) continue;
     const order = Number.isInteger(c.order) && c.order > 0 ? c.order : city.next;
-    const colour = Number.isInteger(c.colour) && c.colour >= 0 && c.colour < STYLES[c.style].walls.length ? c.colour : 0;
+    const colour = Number.isInteger(c.colour) && c.colour >= 0 && c.colour < blockStyle(c.style).walls.length ? c.colour : 0;
     const set = {};
     if (typeof c.set?.window === 'string') set.window = c.set.window;
     if (typeof c.set?.extra === 'string') set.extra = c.set.extra;

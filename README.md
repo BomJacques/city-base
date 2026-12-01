@@ -22,6 +22,18 @@ The switch at the top chooses the play mode. All three share one street, one und
 
 In Quick: choose Timber, Brick, Render or Glass and one of four colours. In any mode, tap a drawn building for another look; **Erase** takes away whatever you touch. Drawn buildings stand in front of blocks and on block roofs.
 
+## Buildings that grow
+
+**Build** now offers **Homes**, **Business** and **Health** (blocks go down as before). The whole building, every block that touches, becomes the kind its highest floor calls for, and shrinks back if you take the top off.
+
+| | 1 to 2 floors | 3 | 4 to 5 | 6 to 7 | 8 and up |
+| --- | --- | --- | --- | --- | --- |
+| Homes | House (weatherboard, high-set, brick; pitched roof, door, fence) | Units | Walk-up flats | Walk-up flats | Residential tower |
+| Business | Shops (one bay makes a corner shop) | Commercial building | Commercial building | Office tower | Office tower |
+| Health | Doctor's surgery | Medical centre | Hospital | Hospital | Hospital |
+
+Leave a bay's gap to keep a house beside a tower. **Parks** is a short way to the park things in the Street tool. **By height**, **Surprise** and **Saved** stay; streets built with the old Brick shops, Walk-up flats and Office tower stay as they were. Research is in `RESEARCH-houses.md` and `RESEARCH-flats.md`.
+
 ## Layers
 
 Five depths, chosen on the strip at the top left (**1** is the front). Everything (building in any mode, changing, erasing, tapping) works on the chosen layer; the layers in front of it turn see-through. Further layers are smaller, stand a step higher like hills, slide more slowly as you move, turn paler and show less. Undo and saving cover all layers. Keys: `[` further back, `]` nearer.
