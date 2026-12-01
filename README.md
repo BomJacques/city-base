@@ -41,11 +41,23 @@ Five depths, chosen on the strip at the top left (**1** is the front). Everythin
 **Street** puts things along the street yourself, in all three modes.
 
 - **Shops** (16): tap anywhere up a building to open that shop at its foot, with its sign, window display, awning and something on the footpath. Tap again for another shop front; choose another shop to swap it. Drag along a row to open several. A Pen or Quick building is given a two-bay shop front.
-- **Your name** (at the end of Shops): tap a shop and type its sign, up to 28 characters. Leave it empty to give the sign back to the game. Choosing another trade takes the name down.
+- **Write a sign** (at the end of Shops): tap a shop and type its sign, up to 28 characters. Leave it empty to give the sign back to the game. Choosing another trade takes the name down.
 - **Open or shut:** tap a shop, or drag along a row, to pull the shutters or grilles across; tap again to open. A shut shop has nothing out on the footpath.
 - **Footpath** (18), **Trees and poles** (13), **Road** (8): tap to put one down, drag along the street to lay several. Drag a thing to move it. Tap it again (with the same thing chosen, or with Change) to turn it round or paint a vehicle another colour; lettered things have one look.
 - Your things take the place of the game's own in the same spot. **Erase** takes either away; where a building stands behind one of the game's poles or trees, tap its foot.
 - Vehicles and crossings go on the front street only. Further layers take shops, footpath things, trees and poles.
+
+## Houses, parks and small buildings
+
+Three more rows in the Street tool. One tap puts down the whole thing, front yard and all.
+
+- **Houses** (7): Timber 50s, Fibro 50s, High-set 40s, Triple 60s, Modern 60s, Brick 70s, Upstairs 70s. Made-up composites of Australian post-war houses (what they draw on is in `RESEARCH-houses.md`).
+- **Parks** (7): swings, slippery dip, rocket climber, shelter shed, picnic table, war memorial, garden bed.
+- **Small buildings** (3): corner shop, church hall, servo.
+- Tap a house or building again (or use **Change**) for another wall colour; after the last colour, houses turn the other way round. Park pieces just turn round.
+- Tapped close beside one, the next moves along to stand next to it. Tapped on one, it takes its place. Drag to move (with a house, park or small building chosen); **Erase** takes it away.
+- They go on all five rows and down side streets. Footpath things, trees and poles go in front of them. Blocks and houses never share ground: nothing is built through a house below its second floor, and no house goes through a building. Pen and Quick buildings may be drawn in front.
+- At night windows light up house by house; the corner shop and servo keep shop hours. New ones go up under covers, a truck arrives, and the people living there join the population.
 
 ## Side streets
 
@@ -124,11 +136,14 @@ A shop shut by the hour can be held open: tap it with **Open or shut** (or with 
 
 ## Sheets for painting
 
-`art/sheets/`, made by `node sheets.mjs <folder with esbuild and playwright>` (the app itself does not need Playwright), holds one layered file (PSD, for Procreate) for each type: buildings (walls and edges, windows, wall details, ground floors and awnings, roofs, balconies and links, wear), shops and signs, street things and trees, vehicles, people and wheelchairs, birds, construction, sky and light, distant scenery, and a small **Paint test** to try first. `art/Longland-sheets.zip` is the lot, with `How to paint.txt` and an overview picture.
+The sky has no clouds for now: they are to be painted. The **Sky and light** sheets have four places for them (a long bank, a puff, a small one and a streak). They will show once the game can load painted sheets.
+
+`art/sheets/`, made by `node sheets.mjs <folder with esbuild and playwright>` (the app itself does not need Playwright), holds one layered file (PSD, for Procreate) for each type: buildings (walls and edges, windows, wall details, ground floors and awnings, roofs, balconies and links, wear, **houses**, **small buildings**), shops and signs, street things, trees and **parks**, vehicles, people and wheelchairs, birds, construction, sky and light, distant scenery, and a small **Paint test** to try first. `art/Longland-sheets.zip` is the lot, with `How to paint.txt` and an overview picture.
 
 - 4096 pixels square; one block is 512 pixels. People and birds are drawn four times larger, wall details twice.
 - Layers from the bottom: Backdrop, Stand-ins, **Paint here**, Guide. Hide the others before saving a PNG.
 - `art/sheets/layout.json` says where every piece is. Once there it does not move; new pieces take empty places or new sheets. `--fresh` lays them out again, only for before anything is painted.
+- A house or small building is two pieces of one size, painted one over the other: its walls (pale greys; the game colours them) and the one ending `-trim` (roof, windows, doors, fence and garden, in their own colours).
 - **The game cannot load painted sheets yet.** The key colours printed on the sheets are a proposal, to be settled with the paint test.
 
 ## Eye gaze
@@ -249,6 +264,7 @@ node pieces.mjs <folder whose node_modules holds esbuild and playwright>   # art
 | `src/core/shapes.js`, `src/core/drawn.js` | What a drawn stroke means; drawn buildings in the city |
 | `src/art/sketched.js`, `src/art/drawn.js` | Painting Pen buildings, and Quick buildings |
 | `src/drawlayer.js` | Showing drawn buildings, and the line under the pen |
+| `src/core/lots.js`, `src/art/houses.js`, `src/art/pictures.js` | Houses, parks and small buildings: what they are, their stand-in art, and painting each one as it is needed |
 | `src/core/motion.js`, `src/art/moving.js`, `src/render/moving.js` | What moves: its rules, its pieces (on a second picture of their own) and how they are posed and placed |
 | `src/app.js`, `src/input.js` | Screens, saving, touch, Pencil and mouse |
 | `tests/cases/rules.json` | Building rules as inputs and expected results, for checking another version of the program (such as a Godot one) |

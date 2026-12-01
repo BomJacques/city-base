@@ -4,6 +4,7 @@
 // remembered choices (a section's facade, or something between buildings) rather than to a block.
 import { unit } from './random.js';
 import { STYLES, STYLE_IDS } from './styles.js';
+import { isLot, lotTakes, LOT_FLOORS } from './lots.js';
 
 export const WIDTH = 96;
 export const HEIGHT = 40;
@@ -22,6 +23,9 @@ export const cellAt = (city, x, y, layer = 0) => city.cells.get(key(layer, x, y)
  *  built there, on any row. */
 export const SIDE_WIDE = 3;
 export const coversColumn = (city, x) => { for (const t of city.street.values()) if (t.kind === 'side-street' && x + 1 > t.x - SIDE_WIDE / 2 && x < t.x + SIDE_WIDE / 2) return true; return false; };
+
+/** Whether a house, park or small building stands where a block would go. */
+export const coversLot = (city, x, y, layer = 0) => { if (y >= LOT_FLOORS) return false; for (const t of city.street.values()) if (t.layer === layer && isLot(t.kind) && lotTakes(t, x, x + 1)) return true; return false; };
 
 const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
@@ -86,7 +90,7 @@ function change(city, changes, k, after) {
 
 /** Adds a block. Returns the changes, or an empty list if the place is taken or off the grid. */
 export function addBlock(city, x, y, style, layer = 0) {
-  if (!inside(x, y) || !STYLES[style] || cellAt(city, x, y, layer) || coversColumn(city, x)) return [];
+  if (!inside(x, y) || !STYLES[style] || cellAt(city, x, y, layer) || coversColumn(city, x) || coversLot(city, x, y, layer)) return [];
   const changes = []; const cell = { layer, x, y, style, order: city.next++ };
   change(city, changes, key(layer, x, y), { ...cell, ...section(city, cell), set: {} });
   return changes;
@@ -94,7 +98,7 @@ export function addBlock(city, x, y, style, layer = 0) {
 
 /** Puts a block down exactly as given (a saved building being stamped), if its place is free. */
 export function placeBlock(city, cell) {
-  if (!inside(cell.x, cell.y) || cellAt(city, cell.x, cell.y, cell.layer) || coversColumn(city, cell.x)) return [];
+  if (!inside(cell.x, cell.y) || cellAt(city, cell.x, cell.y, cell.layer) || coversColumn(city, cell.x) || coversLot(city, cell.x, cell.y, cell.layer)) return [];
   const changes = []; change(city, changes, key(cell.layer, cell.x, cell.y), cell); return changes;
 }
 

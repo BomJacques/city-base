@@ -6,6 +6,7 @@ import { drawStreet } from './street.js';
 import { drawWalls } from './walls.js';
 import { drawMoving } from './moving.js';
 import { drawLights } from './lights.js';
+import { drawHouses } from './houses.js';
 import { signLines } from '../core/street.js';
 
 const FRAME = '#ece4cf'; const FRAME_SHADE = '#bfb49c'; const INK = '#1b2231';
@@ -809,6 +810,17 @@ const DRAW = {
     c.bezierCurveTo(0.35, 0.55, 0.75, 0.62, 0.9, 0.6); c.bezierCurveTo(1.0, 0.28, 1.5, 0.22, 1.7, 0.45); c.bezierCurveTo(1.9, 0.05, 2.6, 0.12, 2.65, 0.5); c.bezierCurveTo(3.0, 0.38, 3.3, 0.55, 3.35, 0.65); c.bezierCurveTo(3.6, 0.66, 3.8, 0.72, 3.92, 0.82); c.closePath(); c.fill();
     g.rect(0.45, 0.88, 2.9, 0.045, 'rgba(244, 233, 208, 0.6)'); c.fillStyle = 'rgba(176, 170, 184, 0.35)'; c.fillRect(0.5, 0.74, 3.1, 0.08);
   },
+  'cloud-puff'(g) {
+    const white = 'rgba(244, 233, 208, 0.9)';
+    for (const [x, y, r] of [[0.55, 1.0, 0.3], [1.05, 0.72, 0.46], [1.7, 0.6, 0.52], [2.25, 0.88, 0.36], [2.55, 1.08, 0.22]]) g.disc(x, y, r, white);
+    g.rect(0.3, 1.0, 2.42, 0.3, white); g.rect(0.45, 1.18, 2.1, 0.08, 'rgba(176, 170, 184, 0.35)');
+  },
+  'cloud-small'(g) {
+    const white = 'rgba(244, 233, 208, 0.9)';
+    for (const [x, y, r] of [[0.45, 0.38, 0.15], [0.8, 0.27, 0.23], [1.2, 0.34, 0.18]]) g.disc(x, y, r, white);
+    g.rect(0.2, 0.38, 1.38, 0.13, white); g.rect(0.35, 0.46, 1.05, 0.04, 'rgba(176, 170, 184, 0.35)');
+  },
+  'cloud-streak'(g) { for (const [x, y, w, a] of [[0.1, 0.16, 3.4, 0.75], [1.1, 0.28, 3.8, 0.9], [0.55, 0.42, 2.3, 0.55]]) g.poly([[x, y + 0.035], [x + w * 0.2, y], [x + w * 0.85, y + 0.015], [x + w, y + 0.055], [x + w * 0.55, y + 0.085], [x + w * 0.12, y + 0.07]], `rgba(244, 233, 208, ${a})`); },
   dust(g) { const grd = g.c.createRadialGradient(0.25, 0.25, 0.02, 0.25, 0.25, 0.25); grd.addColorStop(0, 'rgba(236, 222, 196, 0.9)'); grd.addColorStop(0.6, 'rgba(220, 206, 186, 0.5)'); grd.addColorStop(1, 'rgba(220, 206, 186, 0)'); g.c.fillStyle = grd; g.c.fillRect(0, 0, 0.5, 0.5); },
   white(g) { g.rect(0, 0, 0.1, 0.1, '#ffffff'); },
 };
@@ -889,6 +901,8 @@ DRAW['car-wagon'] = (g) => car(g, 1.95, 0.76, [[0.1, 0.4], [0.17, 0.08], [1.3, 0
 
 // shop fronts and windows, footpath things, posts, more trees and vehicles
 drawStreet(DRAW, { words, board, shadow, light, FRAME, FRAME_SHADE, INK, SERIF, LETTERING });
+// houses with their front yards, park things and small buildings
+drawHouses(DRAW, { words, shadow, FRAME, INK, SERIF });
 // hoods and screens, services, roof things and wear
 drawWalls(DRAW, { shadow, light, INK });
 // people, birds, wheels, lamps and the building site (last, since it turns some of the vehicles round)

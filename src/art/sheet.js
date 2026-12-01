@@ -1,6 +1,7 @@
 // Paints one sheet for painting over (see core/sheets.js for where everything goes): a backdrop to see pale pieces
 // against, the stand-ins as the game shows them, an empty layer to paint on, and a guide on top.
 import { PIECES } from '../core/pieces.js';
+import { lotColours } from '../core/lots.js';
 import { paintPiece } from './standin.js';
 import { paintScene } from './distance.js';
 import { encodePsd } from '../core/psd.js';
@@ -14,6 +15,7 @@ export const KEYS = [['#ff0000', 'Wall or body'], ['#00ff00', 'Trim'], ['#0000ff
 /** Colours to show the pieces the game colours in, so that they can be recognised. */
 function sample(name) {
   const is = (re) => re.test(name);
+  if (lotColours(name)) return lotColours(name)[0];
   if (is(/^p-(head|fore|shin-bare|leg-front-bare)/)) return '#e2ab84';
   if (is(/^p-hair/)) return '#7a5535';
   if (is(/^p-(torso|upper)/)) return '#5f8fb4';

@@ -10,7 +10,7 @@ function paintAlone(name, p, res) {
   const one = document.createElement('canvas'); one.width = w; one.height = h;
   const o = one.getContext('2d', { willReadFrequently: !p.tile }); o.scale(w / p.w, h / p.h); paintPiece(o, p.lit ?? name, !!p.lit);
   let box = { x0: 0, y0: 0, x1: w, y1: h };
-  if (!p.tile && name !== 'cloud' && name !== 'dust') {
+  if (!p.tile && name !== 'dust') {
     const px = o.getImageData(0, 0, w, h).data; let x0 = w; let y0 = h; let x1 = 0; let y1 = 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3]) { if (x < x0) x0 = x; if (x >= x1) x1 = x + 1; if (y < y0) y0 = y; if (y >= y1) y1 = y + 1; }
     if (x1 > x0) box = { x0: Math.max(0, x0 - 1), y0: Math.max(0, y0 - 1), x1: Math.min(w, x1 + 1), y1: Math.min(h, y1 + 1) };
@@ -50,7 +50,7 @@ function sheetOf(size, moving) {
   let res = 384; let list;
   for (;;) {
     const night = moving ? [] : LIT.map((name) => [`lit-${name}`, { w: PIECES[name].w, h: PIECES[name].h, scale: 0.2, lit: name, margin: 4 }]);
-    list = [...Object.entries(PIECES).filter(([, p]) => !!p.move === moving), ...night].map(([name, p]) => paintAlone(name, p, res));
+    list = [...Object.entries(PIECES).filter(([, p]) => !!p.move === moving && !p.own), ...night].map(([name, p]) => paintAlone(name, p, res));
     if (ORDERS.some((order) => arrange(list, size, order)) || res <= 64) break;
     for (const q of list) { q.one.width = 0; q.one.height = 0; }
     res -= 32;

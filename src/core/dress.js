@@ -10,6 +10,7 @@ import { cellAt, key, joined, setDetail, setPref, WIDTH, HEIGHT } from './city.j
 import { STYLES, EXTRAS, PANELS, BALCONIES, TOP_NAMES, AWNINGS, AWNING_NAMES, LINKS, LINK_NAMES, PIECE_NAMES, TRADES, SIGNS, ADVERTS, DISPLAYS, FRONTS, GLASS, FITS, WEAR_NAMES } from './styles.js';
 import { wearOf, servicesOf } from './walls.js';
 import { planInfill } from './infill.js';
+import { isLot, lotColours, trimOf } from './lots.js';
 import { thingsOn, isShop, isKind, isAction, tradeOf, stand, painted, givesWay, cleanName, shutter, STREET_TYPES, SHOP_WIDE, PAINTS } from './street.js';
 import { PIECES } from './pieces.js';
 import { spans } from './scaffold.js';
@@ -531,6 +532,13 @@ export function dress(city, layer = 0, closed = null) {
   for (const t of placed) {
     const at_ = stand(t.kind); const k = `t:${t.id}`;
     const add = (piece, px, py, z, w, h, tint = null, flip = false) => { const it = place(k, piece, px, py, z, 3, tint, flip); if (w) it.w = w; if (h) it.h = h; it.front = true; it.kept = true; return it; };
+    if (isLot(t.kind)) {
+      // a lot stands behind whatever is along the street: its walls in their colour, and the rest over them
+      const colours = lotColours(t.kind); const x = t.x - at_.w / 2;
+      place(k, t.kind, x, 0, at_.z, 3, colours ? colours[t.look % colours.length] : null, t.flip).kept = true;
+      if (colours) place(k, trimOf(t.kind), x, 0, at_.z + 0.5, 3, null, t.flip).kept = true;
+      continue;
+    }
     if (!isShop(t.kind)) {
       const it = add(t.kind, t.x - at_.w / 2, at_.y, at_.z, 0, 0, painted(t.kind) ? PAINTS[t.look % PAINTS.length] : null, t.flip);
       if (t.kind === 'post-street') { it.sign = `t:${t.id}`; if (t.name) it.words = cleanName(t.name); }

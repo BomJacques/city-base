@@ -26,6 +26,8 @@ export function drawScene(r, scene, now) {
   /** A piece with its bottom left at (x, y). part: how much of its height to show, from the bottom (repeating pieces only).
    *  Only the part of a piece that has anything in it is drawn. */
   function sprite(name, x, y, w = PIECES[name].w, h = PIECES[name].h, tint, alpha = 1, part = 1, flip = false) {
+    // (a whole house and its like is a picture of its own)
+    if (PIECES[name].own) { scene.pictures.draw(r, name, X(x), Y(y + h), w * z, h * z, z * r.ratio, tint, alpha, flip); return; }
     const p = places[name];
     const x0 = X(x + w * (flip ? 1 - p.r : p.l)); const x1 = X(x + w * (flip ? 1 - p.l : p.r));
     const y0 = Y(y + h * (part < 1 ? part : 1 - p.t)); const y1 = Y(y + h * (part < 1 ? 0 : 1 - p.b));
@@ -45,11 +47,29 @@ export function drawScene(r, scene, now) {
     const { w, h } = PIECES[name];
     for (let y = y0; y < y1 - 0.001; y += h) sprite(name, x - w / 2, y, w, h, undefined, alpha, Math.min(1, (y1 - y) / h));
   }
+  /** A new house or small building under wraps: poles along its front, covers rising to its eaves. */
+  function wrappedLot(at, s, member, thick) {
+    const x0 = at.x + 0.08; const x1 = at.x + at.w - 0.08; const high = at.h * 0.92;
+    const u = unit('wraplot', at.x); const tint = u < 0.6 ? undefined : u < 0.82 ? { r: 120, g: 165, b: 255 } : { r: 255, g: 150, b: 90 };
+    if (s.cover > 0.01) { panel('cloth', x0, at.y, x1, at.y + s.cover * high * 0.9, 0.84, tint); strip('plank', x0, at.y + s.cover * high * 0.9, x1, at.y + s.cover * high * 0.9, 0.5, 0.035); }
+    if (s.up <= 0.01) return;
+    const poles = Math.max(2, Math.round((x1 - x0) / 1.1) + 1);
+    for (let i = 0; i < poles; i++) { const x = x0 + ((x1 - x0) * i) / (poles - 1); strip(member, x, at.y, x, at.y + high * s.up, 0.95, thick); }
+    const end = x0 + (x1 - x0) * s.up;
+    strip('plank', x0 - 0.04, at.y + 0.03, end, at.y + 0.03, 0.95);
+    if (s.up > 0.55) { strip('plank', x0 - 0.04, at.y + high * 0.52, x1 + 0.04, at.y + high * 0.52, 0.95); strip(member, x0, at.y + 0.04, x0 + (x1 - x0) / (poles - 1), at.y + high * 0.5, 0.8, thick * 0.55); }
+    if (s.up > 0.9) strip('rail', x0, at.y + high, x1, at.y + high, 0.8, 0.07);
+  }
   /** Scaffold and covers round whatever on this row is still being worked on. */
   function wrapped(n) {
     if (!scene.works?.size) return;
     const member = `${scene.siteMaterial}-member`; const thick = PIECES[member].h * 0.8;
     for (const [cell, q] of scene.works) {
+      if (q.lot !== undefined) {
+        const at = scene.lotXY(q.lot); if (!at || at.layer !== n || !seen(at.x, at.y, at.w, at.h)) continue;
+        const s = wrapState(q.born, q.last, now); if (s) wrappedLot(at, s, member, thick);
+        continue;
+      }
       const at = scene.cellXY(cell); if (!at || at.layer !== n || !seen(at.x - 0.2, at.y, 1.4, 1.4)) continue;
       const s = wrapState(q.born, q.last, now); if (!s) continue;
       const { x, y } = at;
@@ -102,12 +122,7 @@ export function drawScene(r, scene, now) {
     const x0 = mx - size / 2; const y0 = my - size / 2;
     r.glow(x0 + size * q.l, y0 + size * q.t, x0 + size * q.r, y0 + size * q.b, q.u0, q.v0, q.u1, q.v1, MOONLIGHT, day.stars * 0.92);
   }
-  // flat clouds, further off than the street
-  const cloudy = rgb(day.cloud);
-  for (let i = 0; i < 22; i++) {
-    const w = 3.2 + unit('cloudw', i) * 4; const x = i * 7.3 - 22 + unit('cloudx', i) * 5 + (cam.x - WIDTH / 2) * 0.55; const y = 7 + unit('cloudy', i) * 30;
-    if (seen(x, y, w, w / 4)) sprite('cloud', x, y, w, w / 4, cloudy, 0.4 + unit('clouda', i) * 0.3);
-  }
+  // (no clouds yet: they are to be painted, on the Sky and light sheet)
   r.fade(0, Y(1.7), view.w, 1.7 * z, rgb(day.glow), rgb(day.glow), 0, day.glowing);
 
   // ---- the distance ----
@@ -162,7 +177,7 @@ export function drawScene(r, scene, now) {
     // (a side street climbs this row's step of hillside, straight above its mouth)
     if (n > 0 && sides) { from_(cam); sides.draw.step(sides.list, n); }
     from_(layerCamera(cam, n));
-    night?.begin({ r, X, Y, z, cell: scene.cellXY });
+    night?.begin({ r, X, Y, z, cell: scene.cellXY, pictures: scene.pictures });
     // ---- supports that stay ----
     for (const s of layer.supports) {
       if (s.x1 < left || s.x0 > right || s.y < bottom - 1) continue;

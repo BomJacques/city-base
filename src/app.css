@@ -72,8 +72,8 @@ button:disabled { opacity: .35; cursor: default; }
 #app.gaze .styles canvas { width: 62px; height: 62px; }
 #app.gaze .kinds { flex-wrap: nowrap; }
 #app.gaze .kinds button { flex: 1; font-size: 16px; border-top: 0; }
-#app.gaze .groups { flex: 0 0 392px; }
-#app.gaze .groups button { flex: 1 1 0; font-size: 15px; white-space: normal; }
+#app.gaze .groups { flex: 0 0 484px; }
+#app.gaze .groups button { flex: 1 1 0; padding: 2px; font-size: 14px; white-space: normal; }
 #app.gaze .picks { flex: 1; flex-wrap: nowrap; gap: 10px; overflow: hidden; padding: 0; }
 #app.gaze .picks button { flex: 1 1 0; max-width: 150px; font-size: 14px; border-width: 2px; border-radius: 12px; justify-content: center; }
 #app.gaze .picks canvas { width: 84px; height: 58px; max-width: 100%; }

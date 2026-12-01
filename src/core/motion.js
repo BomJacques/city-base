@@ -4,6 +4,7 @@
 import { WIDTH } from './city.js';
 import { unit } from './random.js';
 import { box } from './shapes.js';
+import { isLot, lotWide } from './lots.js';
 import { streetAt, MORNING } from './daylight.js';
 
 /** Trucks that come to a building site: where each stands (by the kerb), how fast it drives, from how far off, and
@@ -85,6 +86,11 @@ export function worldOf(dressed, city) {
   for (const b of city.drawn.values()) {
     if (b.layer) continue; const q = box(b.parts.flat());
     for (let x = Math.max(0, Math.floor(q.x0 + 0.3)); x < Math.min(WIDTH, q.x1 - 0.3); x++) { if (q.y0 < 1) ground.add(x); w.heights.set(x, Math.max(w.heights.get(x) ?? 0, Math.ceil(q.y1))); }
+  }
+  // (houses and parks are places to walk past too, a floor high at most)
+  for (const t of city.street?.values() ?? []) {
+    if (t.layer || !isLot(t.kind)) continue;
+    for (let x = Math.max(0, Math.floor(t.x - lotWide(t.kind) / 2 + 0.3)); x < Math.min(WIDTH, t.x + lotWide(t.kind) / 2 - 0.3); x++) { ground.add(x); w.heights.set(x, Math.max(w.heights.get(x) ?? 0, 1)); }
   }
   w.built = [...ground].sort((a, b) => a - b);
   return w;
@@ -418,8 +424,9 @@ export function noticed(m, spots) {
   for (const s of spots) {
     if (s.layer !== 0) continue;
     let site = m.sites.find((q) => s.x >= q.x0 - 4 && s.x <= q.x1 + 4);
-    if (!site) m.sites.push(site = { id: m.next++, x0: s.x, x1: s.x, born: m.t, count: 0, recent: [] });
-    site.x0 = Math.min(site.x0, s.x); site.x1 = Math.max(site.x1, s.x); site.count++; site.last = m.t;
+    if (!site) m.sites.push(site = { id: m.next++, x0: s.x, x1: s.x, born: m.t, count: 0, recent: [], low: true });
+    // (a house or a park counts for a few blocks' work, but wants no crane)
+    site.x0 = Math.min(site.x0, s.x); site.x1 = Math.max(site.x1, s.x); site.count += s.weight ?? 1; site.last = m.t; if (!s.low) site.low = false;
     site.recent = [{ x: s.x, y: s.y }, ...site.recent.filter((q) => q.x !== s.x)].slice(0, 3);
   }
 }
@@ -456,7 +463,7 @@ function works(m, dt, world) {
   // a site whose building has all been taken away again is over
   m.sites = m.sites.filter((s) => m.t - s.last < CRANE_STAY && topOf(world, s.x0, s.x1) > 0);
   for (const s of m.sites) {
-    if (s.count < CRANE_AFTER || m.cranes.some((c) => c.site === s.id) || m.cranes.filter((c) => !c.leaving).length >= MOST_CRANES) continue;
+    if (s.low || s.count < CRANE_AFTER || m.cranes.some((c) => c.site === s.id) || m.cranes.filter((c) => !c.leaving).length >= MOST_CRANES) continue;
     // it stands on whichever side has less built
     const right = topOf(world, s.x1 + 2, s.x1 + 3); const left = topOf(world, s.x0 - 3, s.x0 - 2);
     const dir = right <= left ? -1 : 1; const x = clamp(dir < 0 ? s.x1 + 2.6 : s.x0 - 1.6, 0.5, WIDTH - 0.5);

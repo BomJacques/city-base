@@ -4,6 +4,7 @@
 import { SIDE_WIDE, coversColumn } from './city.js';
 import { SCALE, RISE } from './layers.js';
 import { groupOf } from './street.js';
+import { isLot, lotTakes } from './lots.js';
 
 export const SIDE = { kind: 'side-street', wide: SIDE_WIDE, road: 2.1 };
 
@@ -17,7 +18,8 @@ export const inGap = (sides, x) => sides.some((t) => x > t.x - SIDE.wide / 2 && 
 export function setAside(city) {
   const sides = sideStreets(city); if (!sides.length) return city;
   const cells = new Map([...city.cells].filter(([, c]) => !coversColumn(city, c.x)));
-  const street = new Map([...city.street].filter(([, t]) => t.kind !== SIDE.kind && !(groupOf(t.kind) !== 'road' && inGap(sides, t.x))));
+  const inWay = (t) => (isLot(t.kind) ? sides.some((s) => lotTakes(t, ...span(s))) : groupOf(t.kind) !== 'road' && inGap(sides, t.x));
+  const street = new Map([...city.street].filter(([, t]) => t.kind !== SIDE.kind && !inWay(t)));
   return { ...city, cells, street };
 }
 

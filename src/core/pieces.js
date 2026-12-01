@@ -2,10 +2,13 @@
 // this list is what a painted sprite sheet, or another program, has to match.
 //   tint: drawn in greys and coloured by the game    tile: repeats along x, y or both, so its edges are carried into the margin
 //   scale: soft or smooth pieces are held smaller on the graphics chip
+import { LOTS } from './lots.js';
 const P = (w, h, more = {}) => ({ w, h, ...more });
 //   move: something that moves, kept on a sheet of its own   pivot: where it is pinned to turn, from its top left
 const M = (w, h, px, py, more = {}) => P(w, h, { move: true, pivot: [px, py], ...more });
 export const PIECES = {
+  // whole lots (core/lots.js): too big for the sheet of pieces, so each is painted by itself when it is first seen (own)
+  ...Object.fromEntries(Object.entries(LOTS).flatMap(([name, [group, , w, h]]) => (group === 'park' ? [[name, P(w, h, { own: true })]] : [[name, P(w, h, { own: true, tint: true })], [`${name}-trim`, P(w, h, { own: true })]]))),
   // ---- people, in jointed pieces ----
   'p-thigh': M(0.075, 0.17, 0.0375, 0.018, { tint: true }), 'p-shin': M(0.11, 0.17, 0.036, 0.014, { tint: true }), 'p-shin-bare': M(0.11, 0.17, 0.036, 0.014, { tint: true }),
   'p-upper': M(0.06, 0.135, 0.03, 0.02, { tint: true }), 'p-fore': M(0.05, 0.135, 0.025, 0.014, { tint: true }), 'p-torso': M(0.13, 0.23, 0.064, 0.205, { tint: true }), 'p-skirt': M(0.17, 0.16, 0.085, 0.018, { tint: true }),
@@ -134,7 +137,9 @@ export const PIECES = {
   'steel-foot': P(0.24, 0.08), 'timber-foot': P(0.3, 0.13), 'iron-foot': P(0.24, 0.1), 'timber-cap': P(0.28, 0.07),
   plank: P(1, 0.08, { tile: 'x' }), rail: P(1, 0.36, { tile: 'x' }), ladder: P(0.24, 0.5, { tile: 'y' }), cloth: P(1, 1, { scale: 0.6, tile: 'xy' }),
   // street and sky
-  footpath: P(1, 0.42, { tile: 'x' }), kerb: P(1, 0.14, { tile: 'x' }), road: P(2, 1.5, { scale: 0.5, tile: 'x' }), cloud: P(4, 1, { scale: 0.25 }),
+  footpath: P(1, 0.42, { tile: 'x' }), kerb: P(1, 0.14, { tile: 'x' }), road: P(2, 1.5, { scale: 0.5, tile: 'x' }), cloud: P(4, 1, { own: true }),
+  // clouds to be painted: places for them on the painting sheets, not yet shown in the sky
+  'cloud-puff': P(3, 1.4, { own: true }), 'cloud-small': P(1.8, 0.6, { own: true }), 'cloud-streak': P(5, 0.6, { own: true }),
   dust: P(0.5, 0.5, { scale: 0.5 }), white: P(0.1, 0.1, { tile: 'xy' }),
   // light after dark: a soft glow, a headlamp's beam and the moon
   glow: P(1, 1, { scale: 0.14 }), beam: P(2.2, 0.6, { scale: 0.1 }), moon: P(1, 1, { scale: 0.24 }),

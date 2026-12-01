@@ -103,6 +103,8 @@ export function createRenderer(canvas, makeAtlas, onRestore, makeMoving) {
     gl,
     get places() { return atlas.places; },
     get res() { return atlas.res; },
+    /** Device pixels to a unit of the screen. */
+    get ratio() { return screen.ratio; },
     /** Where each moving piece is on its sheet. */
     get movers() { return moving?.places; },
     /** Takes what is drawn next from the sheet of moving pieces, or (false) from the main one again. */
@@ -178,8 +180,12 @@ export function createRenderer(canvas, makeAtlas, onRestore, makeMoving) {
     upload(source) { flush(); const t = texture(source); gl.bindTexture(gl.TEXTURE_2D, current); return t; },
     drop(t) { gl.deleteTexture(t); },
     /** Draws such a picture over a rectangle. */
-    picture(t, x, y, w, h) {
-      flush(); gl.bindTexture(gl.TEXTURE_2D, t); this.quad(x, y, x + w, y, x + w, y + h, x, y + h, 0, 0, 1, 1); flush(); gl.bindTexture(gl.TEXTURE_2D, current);
+    picture(t, x, y, w, h, tint = WHITE, alpha = 1, flip = false) {
+      flush(); gl.bindTexture(gl.TEXTURE_2D, t); this.quad(x, y, x + w, y, x + w, y + h, x, y + h, flip ? 1 : 0, 0, flip ? 0 : 1, 1, tint, alpha); flush(); gl.bindTexture(gl.TEXTURE_2D, current);
+    },
+    /** Adds such a picture as light. */
+    pictureGlow(t, x, y, w, h, tint = WHITE, strength = 1, flip = false) {
+      flush(); gl.bindTexture(gl.TEXTURE_2D, t); this.glow(x, y, x + w, y + h, flip ? 1 : 0, 0, flip ? 0 : 1, 1, tint, strength); flush(); gl.bindTexture(gl.TEXTURE_2D, current);
     },
     end() { flush(); return drawn; },
   };

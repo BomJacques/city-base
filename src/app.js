@@ -1,6 +1,8 @@
 // Longland St: the page, the tools, saving, and the loop that draws.
-import { hasBuilt, insideCity, coversColumn, createCity, setDrawn, styleFor, cellAt, key, inside, addBlock, removeBlock, clearAll, setPref, toData, fromData, WIDTH, HEIGHT, LAYERS, SUPPORT_CHOICES, DRAWN_KINDS, SKETCH_KINDS } from './core/city.js';
-import { GROUPS, PAINTS, NAME_LONGEST, isAction, shopAt, nameShop, isKind, isShop, groupOf, tradeOf, painted, stand, box as thingBox, snap, placeAt, signAt, writeSign, spacing, thingAt, ownAt, addThing, turnThing, moveThing, removeThing, openShop } from './core/street.js';
+import { hasBuilt, insideCity, coversColumn, coversLot, createCity, setDrawn, styleFor, cellAt, key, inside, addBlock, removeBlock, clearAll, setPref, toData, fromData, WIDTH, HEIGHT, LAYERS, SUPPORT_CHOICES, DRAWN_KINDS, SKETCH_KINDS } from './core/city.js';
+import { GROUPS, PAINTS, NAME_LONGEST, isAction, shopAt, nameShop, isKind, isShop, groupOf, tradeOf, painted, stand, box as thingBox, snap, placeAt, lotSpot, lotBlocked, signAt, writeSign, spacing, thingAt, ownAt, addThing, turnThing, moveThing, removeThing, openShop } from './core/street.js';
+import { isLot, isPark, lotColours, lotWide, trimOf, LOTS } from './core/lots.js';
+import { createPictures } from './art/pictures.js';
 import { BLUR_CHOICES, BACK_BLUR, FAR_BLUR, layerCamera, simplify, used, furthest, RISE, SCALE } from './core/layers.js';
 import { drawnAt, turnDrawn, removeDrawn, retidy, under } from './core/drawn.js';
 import { fitAt, cycleFit } from './core/walls.js';
@@ -209,6 +211,10 @@ const saveSoon = () => { if (!saveTimer) saveTimer = setTimeout(save, 300); };
 let history = createHistory();
 const born = new Map(); const partBorn = new Map(); let gone = [];
 const works = new Map(); // blocks still wrapped while work goes on: { born, last }
+/** A new house or small building is wrapped like new blocks (a park piece is simply set down). */
+function wrapLot(id) { const t = city.street.get(id); if (ui.pace !== 'still' && t && !isPark(t.kind)) { const now = clock(); works.set(`t:${id}`, { born: now, last: now, lot: id }); } }
+/** Where a wrapped lot stands now. */
+function lotXY(id) { const t = city.street.get(id); return t && isLot(t.kind) ? { x: t.x - lotWide(t.kind) / 2, y: 0, w: lotWide(t.kind), h: LOTS[t.kind][3], layer: t.layer } : null; }
 /** New blocks are wrapped, and whatever is being worked on near them stays wrapped as long. */
 function wrapUp(keys) {
   if (ui.pace === 'still' || !keys.length || keys.length > WRAP.most) return;
@@ -278,6 +284,8 @@ function show(changes) {
     if (!after && before) { born.delete(k); const wall = depths[before.layer].items.find((i) => i.cell === k && i.z === 10); if (wall && gone.length < 80) gone.push({ x: before.x, y: before.y, layer: before.layer, wall: wall.piece, tint: wall.tint, born: clock() }); }
   }
   wrapUp([...first].filter(([k, before]) => !before && city.cells.has(k)).map(([k]) => k));
+  // (not many at once: a whole street arriving is not building)
+  const lots = changes.filter((c) => c.street && !c.before && c.after && isLot(c.after.kind)); if (lots.length <= 6) for (const c of lots) wrapLot(c.key);
 }
 /** The layers whose blocks a change touches: all of them for a setting or a remembered choice. */
 // (a side street runs through every row)
@@ -292,6 +300,7 @@ function notice(changes) {
   if (ui.pace === 'still') return;
   const spots = []; const done = new Set();
   for (const c of changes) {
+    if (c.street && !c.before && c.after && isLot(c.after.kind)) { spots.push({ x: Math.floor(c.after.x), y: 0, layer: c.after.layer, low: true, weight: isPark(c.after.kind) ? 2 : 3 }); continue; }
     if (c.pref || c.street || c.before || !c.after || done.has(c.key)) continue;
     done.add(c.key);
     if (c.drawn) {
@@ -441,7 +450,10 @@ function detailMark(d) {
 /** An outline round something on the street, or where it would go. */
 function thingMark(kind, x, colour = '#ffe9a8') { const q = thingBox(kind, x); return { x: q.x0, y: q.y0, w: q.x1 - q.x0, h: q.y1 - q.y0, colour, fill: colour === '#c0392b' ? 0.18 : 0.1 }; }
 /** Is this a height at which the chosen thing would be put down? */
-const level = (kind, y) => { const row = stand(kind).row; return row === 'road' || row === 'paint' || row === 'side' ? y > -2.3 && y < 1.2 : y > -1 && y < (row === 'tall' ? 4 : 2.2); };
+const level = (kind, y) => { const row = stand(kind).row; return row === 'road' || row === 'paint' || row === 'side' ? y > -2.3 && y < 1.2 : y > -1 && y < (row === 'tall' ? 4 : row === 'lot' ? 3 : 2.2); };
+/** The thing the Street tool has under a point: with a lot chosen, a lot comes before what stands in front of it. */
+const underStreet = (kind, w) => (isLot(kind) ? thingAt(city, w.x, w.y, ui.layer, (t) => isLot(t.kind)) : null) ?? thingAt(city, w.x, w.y, ui.layer);
+const TAKEN = 'Something is built there already: erase it first';
 function streetMark(w) {
   const kind = chosen();
   const sign = kind === 'shop-name' && signAt(here().items, w.x, w.y);
@@ -451,9 +463,12 @@ function streetMark(w) {
     if (cellAt(city, x, 0, ui.layer) && w.y > -0.6) return sectionFoot(x);
     return drawnAt(city, w.x, Math.max(0.05, Math.min(w.y, 0.5)), ui.layer) ? thingMark(kind, snap(w.x)) : null;
   }
-  const held = thingAt(city, w.x, w.y, ui.layer);
+  const held = underStreet(kind, w);
   if (held && held.kind === kind) return thingMark(held.kind, held.x);
-  return level(kind, w.y) && w.x >= 0 && w.x <= WIDTH ? thingMark(kind, snap(w.x)) : null;
+  if (!level(kind, w.y) || w.x < 0 || w.x > WIDTH) return null;
+  if (!isLot(kind)) return thingMark(kind, snap(w.x));
+  const at = lotSpot(city, kind, w.x, ui.layer);
+  return thingMark(kind, at, lotBlocked(city, kind, at, ui.layer) ? '#c0392b' : '#ffe9a8');
 }
 /** The ground floor of the section standing at x. */
 function sectionFoot(x) { const m = sectionMark(x, 0); return m && { ...m, y: 0, h: 1 }; }
@@ -469,14 +484,15 @@ function streetTap(w) {
   // billboards, painted walls and street signs are written on directly
   const sign = kind === 'shop-name' && signAt(here().items, w.x, w.y); if (sign) return askName(null, w, sign);
   if (isShop(kind)) { const got = openShop(city, here(), kind, w.x, w.y, ui.layer); return got.ask ? askName(got.ask, w) : turn(got, () => streetMark(w)); }
-  const held = thingAt(city, w.x, w.y, ui.layer);
+  const held = underStreet(kind, w);
   if (held && held.kind === kind) return turn(turnThing(city, held.id), () => thingMark(held.kind, held.x));
   if (!level(kind, w.y)) return toast('Tap down along the street', 2);
+  if (isLot(kind) && w.x >= 0 && w.x <= WIDTH && lotBlocked(city, kind, lotSpot(city, kind, w.x, ui.layer), ui.layer)) return toast(TAKEN, 2.4);
   if (w.x >= 0 && w.x <= WIDTH && edit(addThing(city, kind, w.x, ui.layer)) && kind === 'side-street') sideSaid(w.x);
 }
 /** A side street has just gone in: say what became of anything that was in its way. */
 function sideSaid(x) {
-  const at = placeAt('side-street', x); const hid = [...city.cells.values()].some((c) => c.x + 1 > at - 1.5 && c.x < at + 1.5);
+  const at = placeAt('side-street', x); const hid = [...city.cells.values()].some((c) => c.x + 1 > at - 1.5 && c.x < at + 1.5) || [...city.street.values()].some((t) => isLot(t.kind) && Math.abs(t.x - at) < 1.5 + lotWide(t.kind) / 2 - 0.1);
   toast(hid ? 'Buildings in its way are set aside. Move or erase the street to bring them back' : 'Press Go down this street to build on it', 3.2);
 }
 /** A drag with the Street tool: one that starts on a thing carries it along; any other lays the chosen thing. */
@@ -484,7 +500,9 @@ let laying = null;
 function streetStroke(sx, sy) {
   const w = world(sx, sy);
   if (!laying) {
-    const held = thingAt(city, w.x, w.y, ui.layer);
+    let held = underStreet(chosen(), w);
+    // (a house is big: it is only carried along while houses and the like are being placed, or by the Erase tool)
+    if (held && isLot(held.kind) && !isLot(chosen())) held = null;
     laying = held ? { id: held.id, off: held.x - w.x } : { last: null, shops: new Set() };
   }
   if (laying.id !== undefined) { edit(moveThing(city, laying.id, w.x + laying.off)); return; }
@@ -576,6 +594,7 @@ function tap(sx, sy) {
     return turn(cycleSection(city, here(), t, ui.change, ui.layer), () => sectionMark(t.x, t.y));
   }
   if (!there && coversColumn(city, x)) return toast('A side street runs here', 2);
+  if (!there && coversLot(city, x, y, ui.layer)) return toast(TAKEN, 2.4);
   if (!there) { edit(addBlock(city, x, y, styleFor(city, ui.style, x, y, ui.layer), ui.layer)); return; }
   const at = detailAt(city, here(), w.x, w.y, ui.layer);
   turn(cycleDetail(city, here(), at, ui.layer), () => detailMark(at));
@@ -773,9 +792,9 @@ el('undo').addEventListener('click', () => stepBack(false));
 el('redo').addEventListener('click', () => stepBack(true));
 const setTool = (t) => { closeName(); ui.tool = t; mark = null; dragFrom = null; buttons(); saveSoon(); request(); if (t === 'change') toast('Tap a building, or anything on or round it.', 2.6); if (t === 'street') streetHelp(); };
 const HELP = { 'side-street': 'Tap the road to start a side street, then press Go down this street.', 'shop-name': 'Tap any sign to write your own words: a shop, billboard, painted wall or street sign.', 'shop-shut': 'Tap a shop to shut it, or to open it again.' };
-const streetHelp = () => toast((away && chosen() === 'side-street' ? 'Side streets lead off the Main Street only, for now' : HELP[chosen()]) ?? (isShop(chosen()) ? 'Tap a building to open the shop. Tap again for another front.' : 'Tap or drag along the street. Drag a thing to move it.'), 3);
+const streetHelp = () => toast((away && chosen() === 'side-street' ? 'Side streets lead off the Main Street only, for now' : HELP[chosen()]) ?? (isShop(chosen()) ? 'Tap a building to open the shop. Tap again for another front.' : isLot(chosen()) ? (lotColours(chosen()) ? 'Tap along the street to put it down. Tap it again for another colour.' : 'Tap along the street to put it down. Tap it again to turn it round.') : 'Tap or drag along the street. Drag a thing to move it.'), 3);
 for (const b of $$('[data-group]')) b.addEventListener('click', () => { closeName(); ui.group = b.dataset.group; mark = null; buttons(); saveSoon(); streetHelp(); request(); });
-for (const b of $$('[data-pick]')) b.addEventListener('click', () => { closeName(); ui.picks[ui.group] = b.dataset.pick; buttons(); saveSoon(); if (isAction(chosen())) streetHelp(); });
+for (const b of $$('[data-pick]')) b.addEventListener('click', () => { closeName(); ui.picks[ui.group] = b.dataset.pick; buttons(); saveSoon(); if (isAction(chosen()) || isLot(chosen())) streetHelp(); });
 /** Chooses the layer to build on. The ones in front of it turn see-through. */
 const setLayer = (n) => { if (!DEPTHS.includes(n)) return; closeMenu(); closeName(); ui.layer = n; lastShape = null; mark = null; dragFrom = null; flash = null; buttons(); saveSoon(); request(); toast(DEPTH_NAMES[n]); };
 for (const b of $$('[data-layer]')) b.addEventListener('click', () => setLayer(+b.dataset.layer));
@@ -915,6 +934,7 @@ function streetThumbnails() {
       continue;
     }
     const p = PIECES[kind]; const unit = Math.min((W - 8) / p.w, (H - 6) / p.h, 150);
+    if (lotColours(kind)) { for (const [name, tint] of [[kind, lotColours(kind)[0]], [trimOf(kind), null]]) c.drawImage(pieceCanvas(name, unit, tint), (W - p.w * unit) / 2, H - 3 - p.h * unit); continue; }
     if (stand(kind).row === 'road' || stand(kind).row === 'paint') { c.fillStyle = '#4a4855'; c.fillRect(0, stand(kind).row === 'paint' ? 0 : H - 14, W, H); }
     c.drawImage(pieceCanvas(kind, unit, painted(kind) ? PAINTS[1] : null), (W - p.w * unit) / 2, H - 3 - p.h * unit);
   }
@@ -971,7 +991,7 @@ function frame() {
   if (fling) { const dt = Math.min(0.05, now - fling.t); fling.t = now; look({ ...cam, x: cam.x - (fling.vx * dt) / cam.zoom, y: cam.y + (fling.vy * dt) / cam.zoom }); const k = Math.exp(-dt * 4.5); fling.vx *= k; fling.vy *= k; if (Math.hypot(fling.vx, fling.vy) < 20) fling = null; }
   if (tween) { const t = Math.min(1, (now - tween.start) / 0.35); const k = 1 - (1 - t) ** 3; const mix = (a, b) => a + (b - a) * k; look({ x: mix(tween.from.x, tween.to.x), y: mix(tween.from.y, tween.to.y), zoom: tween.from.zoom * (tween.to.zoom / tween.from.zoom) ** k }); if (t >= 1) tween = null; }
   for (const [k, t] of born) if (now - t > SITE_TIME + 0.1) born.delete(k);
-  for (const [k, q] of works) if (!wrapState(q.born, q.last, now) || !city.cells.has(k)) works.delete(k);
+  for (const [k, q] of works) if (!wrapState(q.born, q.last, now) || !(q.lot !== undefined ? city.street.has(q.lot) : city.cells.has(k))) works.delete(k);
   gone = gone.filter((g) => now - g.born < 0.4);
   for (const [k, t] of fresh) if (now - t > POP_IN.wait + POP_IN.time) fresh.delete(k);
   leaving = leaving.filter((g) => now - g.born < POP_OUT);
@@ -990,12 +1010,12 @@ function frame() {
   if (playing) moveHour(ui.hour + passed / HOUR_TAKES);
   const pace = PACES[ui.pace]; stepMotion(motion, pace ? passed : 0, around, pace, ui.hour, cam.x); steppedAt = now;
   const reach = view.w / cam.zoom / 2 + 1; movers.set(motion, around, pace, cam.x - reach, cam.x + reach, day.lamps);
-  night.set(day, ui.hour, now);
+  night.set(day, ui.hour, now); pictures.begin();
   drawScene(renderer, {
     movers, day, night, time: now, sides: { list: sides, draw: sideDraw }, blur: { back: gazing() ? 0 : BACK_BLUR[ui.blur], far: gazing() ? 0 : FAR_BLUR[ui.blurFar] },
     cam, view, born, partBorn, gone, fresh, leaving, active: ui.layer, far: sides.length ? DEPTHS.length - 1 : furthest(city, ui.layer),
     layers: depths.map((d) => ({ items: d.shown, supports: d.supports })),
-    siteMaterial: city.settings.support === 'auto' ? 'steel' : city.settings.support, works,
+    siteMaterial: city.settings.support === 'auto' ? 'steel' : city.settings.support, works, pictures, lotXY,
     above: (k) => { const c = city.cells.get(k); return c && key(c.layer, c.x, c.y + 1); },
     cellXY: (k) => city.cells.get(k),
     mark: flash?.mark ?? (mark ? markFor(mark.sx, mark.sy) : null),
@@ -1004,6 +1024,7 @@ function frame() {
   }, now);
   art.finish();
   drawn = renderer.end(); frames++;
+  if (pictures.end(renderer)) request();
   placeDoors();
   markLevel();
   art.ink(city, cam, view, ratio);
@@ -1034,8 +1055,8 @@ const moves = (now) => born.size > 0 || gone.length > 0 || fresh.size > 0 || lea
 
 // ---- start ----
 load();
-const signs = createSigns(); const distance = createDistance();
-const renderer = createRenderer(canvas, buildAtlas, () => { art.reset(); signs.reset(); distance.reset(); request(); }, buildMoving);
+const signs = createSigns(); const distance = createDistance(); const pictures = createPictures();
+const renderer = createRenderer(canvas, buildAtlas, () => { art.reset(); signs.reset(); distance.reset(); pictures.reset(); request(); }, buildMoving);
 const art = renderer ? createDrawnLayer(renderer, el('over'), (b) => depths[b.layer ?? 0].stumps.has(b.id)) : null;
 const gaze = renderer ? createGaze({
   root: app, canvas, mode: () => ui.gaze, hold: () => HOLDS[ui.hold], resting: () => resting,
@@ -1082,5 +1103,6 @@ window.__longland = {
   drawn: () => art.describe(city), drawing: () => art.drawing, preview: () => art.previewing,
   look: (to) => { fling = null; tween = null; look({ ...cam, ...to }); },
   day: () => ({ hour: ui.hour, playing, lamps: day.lamps, closed: closed.size }), setHour: (h) => setHour(h),
+  lots: () => ({ pictures: pictures.count, pixels: pictures.pixels, wrapped: [...works.values()].filter((q) => q.lot !== undefined).length, trucks: motion.trucks.length, cranes: motion.cranes.length }),
   stats: () => ({ frames, drawn, drawMs, res: renderer?.res, error: renderer?.gl.getError() }),
 };

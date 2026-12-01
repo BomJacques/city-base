@@ -259,9 +259,17 @@ In this order:
 - Built that day (not yet published when noted): lamp light without dots; your own words on any sign; scaffold and covers while building; work trucks; smaller people; a population ticker; the page updating itself.
 - **Godot is parked.** You want to finish the artwork.
 
-### Next: houses, parks and small buildings (asked for, not started)
+### Houses, parks and small buildings (built 1 December 2026, not yet published when noted)
 
-Australian post-war houses of the 1940s to 1970s filling the lower areas, small parks, and other small building types, with the painting sheets updated. Research is in `RESEARCH-houses.md`. Settle before building: how a house is placed (a whole house at a time, or bay by bay), which types come first, and whether front yards come with them.
+- Seven post-war houses of the 1940s to 1970s, seven park pieces and three small buildings, in three new Street tool rows; on all five rows and down side streets. Painting sheets include them.
+- Assumed, as the two questions were not answered: **one tap places a whole house**, and **front yards come with each house**. Say if you would rather build houses bay by bay or lay yards yourself.
+- Not yet: Pen and Quick buildings do not make way for houses; nobody uses the swings.
+- Also asked that day: the sky clouds are taken out, to be painted instead (four places on the Sky and light sheet). They show once painted sheets can be loaded.
+
+### Night lights (asked 1 December 2026, not started)
+
+- More variety in the colours of light after dark.
+- A few small lights flashing slowly, each at its own rate, around the street and on buildings.
 
 ### Phase 7: Keeping and sharing
 

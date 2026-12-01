@@ -1,6 +1,6 @@
 Longland St: sheets for painting
 
-18 layered files, sorted by type. 374 pieces. Each file is 4096 x 4096 pixels; one block (one window bay
+24 layered files, sorted by type. 404 pieces. Each file is 4096 x 4096 pixels; one block (one window bay
 by one floor) is 512 pixels; people and birds are drawn four times larger and wall details twice, to give
 room to paint. Start with "0 Paint test".
 
@@ -19,6 +19,12 @@ WHAT THE GUIDE SHOWS
 - Red cross: where a moving piece is pinned to turn. Keep joints round about it.
 - "game colours it": the stand-in is shown in a sample colour.
 - "glass lights up": at night light comes from where the stand-in's glass is, so keep glass about there.
+
+HOUSES, SMALL BUILDINGS AND CLOUDS
+- A house or small building has two boxes of one size, painted one over the other in the game: its walls (named
+  for the house; the game colours them, so paint them pale) and the one ending "-trim" (roof, windows, doors,
+  stairs, fence and garden, in the colours you want). Park pieces have one box each.
+- The sky has no clouds until yours are painted: four boxes on "Sky and light".
 
 KEY COLOURS (a first proposal, to be settled with the paint test)
 Red wall or body, green trim, blue accent, cyan roof and metal, yellow glass, magenta lamps and lit

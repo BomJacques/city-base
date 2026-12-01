@@ -87,6 +87,12 @@ WHAT THE GUIDE SHOWS
 - "game colours it": the stand-in is shown in a sample colour.
 - "glass lights up": at night light comes from where the stand-in's glass is, so keep glass about there.
 
+HOUSES, SMALL BUILDINGS AND CLOUDS
+- A house or small building has two boxes of one size, painted one over the other in the game: its walls (named
+  for the house; the game colours them, so paint them pale) and the one ending "-trim" (roof, windows, doors,
+  stairs, fence and garden, in the colours you want). Park pieces have one box each.
+- The sky has no clouds until yours are painted: four boxes on "Sky and light".
+
 KEY COLOURS (a first proposal, to be settled with the paint test)
 Red wall or body, green trim, blue accent, cyan roof and metal, yellow glass, magenta lamps and lit
 windows, black fine lines and deepest shade, white highlights. A darker shade of a key colour becomes
