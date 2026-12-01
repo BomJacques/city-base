@@ -143,7 +143,7 @@ export const PIECES = {
   'cloud-puff': P(3, 1.4, { own: true }), 'cloud-small': P(1.8, 0.6, { own: true }), 'cloud-streak': P(5, 0.6, { own: true }),
   dust: P(0.5, 0.5, { scale: 0.5 }), white: P(0.1, 0.1, { tile: 'xy' }),
   // light after dark: a soft glow, a headlamp's beam and the moon
-  glow: P(1, 1, { scale: 0.14 }), beam: P(2.2, 0.6, { scale: 0.1 }), moon: P(1, 1, { scale: 0.24 }),
+  sun: P(1, 1, { own: true }), glow: P(1, 1, { scale: 0.14 }), beam: P(2.2, 0.6, { scale: 0.1 }), moon: P(1, 1, { scale: 0.24 }),
 };
 /** Pieces with glass: each also gets a picture of the light that comes out of it at night, named 'lit-' and its name. */
 export const LIT = [

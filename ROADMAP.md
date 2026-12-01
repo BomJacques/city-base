@@ -270,10 +270,12 @@ In this order:
 
 - Planes cross the sky; after dark only their blinking red and green lights show. Two places for them on the Sky and light sheet.
 
-### Night lights (asked 1 December 2026, not started)
+### Night lights, sun and moon (built 1 December 2026, not yet published when noted)
 
-- More variety in the colours of light after dark.
-- A few small lights flashing slowly, each at its own rate, around the street and on buildings.
+- More colours of light after dark, and more tones in the night sky.
+- Lights on some signs and billboards.
+- A few small lights flashing slowly, each at its own rate.
+- The sun and moon cross the sky with the hour.
 
 ### Phase 7: Keeping and sharing
 

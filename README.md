@@ -134,6 +134,12 @@ The clock under the view buttons opens a slider, **Play** and six times: Dawn, M
 
 A shop shut by the hour can be held open: tap it with **Open or shut** (or with its own trade). One you open this way stays open; one you shut stays shut.
 
+## Sun, moon and night lights
+
+The sun rises on the left about 5.30 am, crosses the sky and sets on the right about 6.45 pm, with warm colour along the horizon at both ends; the moon follows the same way through the night. Press **Play** on the clock to watch them.
+
+After dark: windows and shops in several colours; orange and blue-white street lamps; some shop signs, billboards and painted walls lit, by little lamps, borders of bulbs, neon or from inside; and a few small lights flashing slowly, each at its own rate. The night sky glows plum in the evening and turns teal in the small hours. On **Still** nothing flashes.
+
 ## Planes
 
 Now and then a plane crosses the sky, far off. After dark only its red and green lights are seen, blinking in turn, each plane at its own rate. On **Still** they hang where they are.

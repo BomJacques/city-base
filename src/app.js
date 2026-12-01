@@ -1010,9 +1010,9 @@ function frame() {
   if (playing) moveHour(ui.hour + passed / HOUR_TAKES);
   const pace = PACES[ui.pace]; stepMotion(motion, pace ? passed : 0, around, pace, ui.hour, cam.x); steppedAt = now;
   const reach = view.w / cam.zoom / 2 + 1; movers.set(motion, around, pace, cam.x - reach, cam.x + reach, day.lamps);
-  night.set(day, ui.hour, now); pictures.begin();
+  night.set(day, ui.hour, now, !!pace); pictures.begin();
   drawScene(renderer, {
-    movers, day, night, time: now, flown: motion.t, sides: { list: sides, draw: sideDraw }, blur: { back: gazing() ? 0 : BACK_BLUR[ui.blur], far: gazing() ? 0 : FAR_BLUR[ui.blurFar] },
+    movers, day, night, hour: ui.hour, time: now, flown: motion.t, sides: { list: sides, draw: sideDraw }, blur: { back: gazing() ? 0 : BACK_BLUR[ui.blur], far: gazing() ? 0 : FAR_BLUR[ui.blurFar] },
     cam, view, born, partBorn, gone, fresh, leaving, active: ui.layer, far: sides.length ? DEPTHS.length - 1 : furthest(city, ui.layer),
     layers: depths.map((d) => ({ items: d.shown, supports: d.supports })),
     siteMaterial: city.settings.support === 'auto' ? 'steel' : city.settings.support, works, pictures, lotXY,

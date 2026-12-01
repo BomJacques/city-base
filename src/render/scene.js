@@ -8,8 +8,13 @@ import { RISE, SCALE, HAZE, GHOST, layerCamera } from '../core/layers.js';
 import { SKY_AT, daylight, MORNING } from '../core/daylight.js';
 import { rgb } from './gl.js';
 import { planesAt } from '../core/planes.js';
+import { sunAt, moonAt, sunWarmth } from '../core/sky.js';
+import { horizon } from '../core/distance.js';
 
 const MOONLIGHT = { r: 226, g: 232, b: 255 };
+const MOON_LOW = { r: 255, g: 214, b: 170 }; const SUN_LOW = { r: 255, g: 142, b: 62 }; const SUN_HIGH = { r: 255, g: 244, b: 208 };
+const SUNSET = { r: 255, g: 122, b: 56 }; const AFTERGLOW = { r: 255, g: 84, b: 140 };
+const between = (a, b, k) => ({ r: a.r + (b.r - a.r) * k, g: a.g + (b.g - a.g) * k, b: a.b + (b.b - a.b) * k });
 const PORT = { r: 255, g: 62, b: 48 }; const STARBOARD = { r: 70, g: 255, b: 120 };
 const TREES = ['tree-jacaranda', 'tree-frangipani', 'tree-jacaranda', 'tree-palm'];
 const RANK = { upright: 0, brace: 1, beam: 2, ladder: 4, plank: 5, rail: 6, foot: 7, cap: 7, joint: 8, cloth: 9 };
@@ -113,23 +118,38 @@ export function drawScene(r, scene, now) {
     if (high < bottom || low > top) continue;
     r.fade(0, Y(high), view.w, (high - low) * z + 0.5, rgb(b), rgb(a));
   }
-  // stars and the moon, which hardly move
+  // stars, which hardly move
   if (day.stars > 0.01) {
     const p = places.glow;
     for (let i = 0; i < 110; i++) {
       const sx = ((((unit('starx', i) * 1.3 * view.w - cam.x * 1.6) % (view.w * 1.3)) + view.w * 1.3) % (view.w * 1.3)) - view.w * 0.15; const sy = unit('stary', i) * view.h * 0.62;
       const size = 1.4 + unit('stars', i) ** 3 * 4; r.glow(sx - size, sy - size, sx + size, sy + size, p.u0, p.v0, p.u1, p.v1, MOONLIGHT, day.stars * (0.35 + unit('starb', i) * 0.65));
     }
-    const q = places.moon; const size = Math.max(54, Math.min(view.w, view.h) * 0.13); const mx = view.w * 0.76 - (cam.x - WIDTH / 2) * 0.6; const my = view.h * 0.17;
-    const x0 = mx - size / 2; const y0 = my - size / 2;
-    r.glow(x0 + size * q.l, y0 + size * q.t, x0 + size * q.r, y0 + size * q.b, q.u0, q.v0, q.u1, q.v1, MOONLIGHT, day.stars * 0.92);
+  }
+  // the sun and the moon cross the sky from left to right, rising and setting behind the distance
+  const hour = scene.hour ?? MORNING; const skyline = horizon(cam, view, Y(0)); const peak = Math.min(view.h * 0.15, skyline - 130);
+  const place = (body) => [view.w * (0.07 + 0.86 * body.along) - (cam.x - WIDTH / 2) * 0.6, skyline - body.up * (skyline - peak)];
+  const bloom = (x, y, w, h, colour, strength) => { const p = places.glow; if (strength > 0.01) r.glow(x - w / 2, y - h / 2, x + w / 2, y + h / 2, p.u0, p.v0, p.u1, p.v1, colour, strength); };
+  const sun = sunAt(hour);
+  if (sun) {
+    const [x, y] = place(sun); const warm = sunWarmth(sun); const size = Math.max(38, Math.min(84, Math.min(view.w, view.h) * 0.075));
+    const colour = between(SUN_LOW, SUN_HIGH, Math.max(0, Math.min(1, sun.up * 1.8)));
+    // the colour of rising and setting, spread along the horizon under it
+    bloom(x, skyline, view.w * 1.15, view.h * 0.52, SUNSET, warm * 0.5); bloom(x, skyline - view.h * 0.12, view.w * 1.6, view.h * 0.75, AFTERGLOW, warm * 0.2);
+    bloom(x, y, size * 4.6, size * 4.6, colour, 0.3 + warm * 0.25);
+    scene.pictures.draw(r, 'sun', x - size / 2, y - size / 2, size, size, size * r.ratio, colour);
+  }
+  const moon = moonAt(hour); const moonlit = Math.max(day.stars, day.lamps * 0.75);
+  if (moon && moonlit > 0.02) {
+    const [x, y] = place(moon); const q = places.moon; const size = Math.max(54, Math.min(view.w, view.h) * 0.13); const x0 = x - size / 2; const y0 = y - size / 2;
+    r.glow(x0 + size * q.l, y0 + size * q.t, x0 + size * q.r, y0 + size * q.b, q.u0, q.v0, q.u1, q.v1, between(MOON_LOW, MOONLIGHT, Math.max(0, Math.min(1, moon.up * 2))), moonlit * 0.94);
   }
   // (no clouds yet: they are to be painted, on the Sky and light sheet)
   r.fade(0, Y(1.7), view.w, 1.7 * z, rgb(day.glow), rgb(day.glow), 0, day.glowing);
 
   // ---- the distance ----
   r.light(day.far);
-  scene.distance?.(r, cam, view, Y(0), rgb, day, scene.time);
+  scene.distance?.(r, cam, view, Y(0), rgb, day, scene.flown ?? 0);
   // planes, far off: seen by day, and after dark only by their blinking red and green lights
   for (const plane of planesAt(scene.flown ?? 0)) {
     const px = view.w * plane.x - (cam.x - WIDTH / 2) * 0.6; const py = view.h * plane.y;
@@ -237,7 +257,7 @@ export function drawScene(r, scene, now) {
           if (!front || it.piece.endsWith('bin')) movers.behind(it);
           if (front && it.piece === 'post-lights') { sprite(it.piece, it.x, it.y, it.w, it.h, undefined, 1, 1, it.flip); movers.lights(it); continue; }
         }
-        if (it.words) { scene.sign(r, it.piece, it.words, X(it.x), Y(it.y + it.h), it.w * z, it.h * z); continue; }
+        if (it.words) { scene.sign(r, it.piece, it.words, X(it.x), Y(it.y + it.h), it.w * z, it.h * z); night?.item(it); continue; }
         const born = scene.born.get(it.cell);
         const tint = it.tint ? rgb(it.tint) : undefined;
         const came = scene.fresh.size ? scene.fresh.get(it.id) : undefined;

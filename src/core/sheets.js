@@ -32,7 +32,7 @@ export const TYPES = [
   ['5 People', 'People and wheelchairs', /^(p-|wc-|pc-)/, 4],
   ['6 Birds', 'Birds', /^(ibis|magpie|pigeon|lorikeet)/, 4],
   ['7 Construction', 'Scaffolding cranes and hoists', /^(steel-|timber-|iron-|plank$|rail$|ladder$|cloth$|crane-|hoist-)/],
-  ['8 Sky and light', 'Sky and light', /^(cloud|plane|dust|glow|beam|moon)/],
+  ['8 Sky and light', 'Sky and light', /^(cloud|plane|dust|sun|glow|beam|moon)/],
 ];
 export const BACKGROUNDS = ['9 Backgrounds', 'Distant scenery'];
 /** A few pieces to try first, to see that painting comes through: copies of ones on the other sheets. */

@@ -7767,6 +7767,23 @@
       9,
       4
      ]
+    },
+    {
+     "name": "sun",
+     "x": 3352,
+     "y": 920,
+     "w": 512,
+     "h": 512,
+     "blocks": [
+      1,
+      1
+     ],
+     "cells": [
+      26,
+      7,
+      5,
+      5
+     ]
     }
    ],
    "file": "8 Sky and light/Sky and light"

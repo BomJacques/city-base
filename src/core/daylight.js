@@ -22,12 +22,18 @@ const PLAIN = {
   light: [1, 1, 1], far: [1, 1, 1], sky: ['#f0d8ae', '#ecd9b4', '#cdd4c3', '#a4c2c8', '#82abc1', '#6894b3', '#456c93'],
   air: '#9dbccd', glow: '#f4dfba', glowing: 0.45, cloud: '#ffffff', lamps: 0, stars: 0,
 };
+// (the city's own glow, plum along the horizon, rising through violet and ink blue)
 const NIGHT = {
-  light: [0.5, 0.55, 0.8], far: [0.3, 0.35, 0.58], sky: ['#34406a', '#303b66', '#28335c', '#212b52', '#1a2346', '#121a38', '#0b1129'],
-  air: '#26335a', glow: '#8a6a8c', glowing: 0.28, cloud: '#47527e', lamps: 1, stars: 1,
+  light: [0.5, 0.55, 0.8], far: [0.3, 0.35, 0.58], sky: ['#6a4b70', '#4d4274', '#31396a', '#212f5a', '#17254b', '#10193b', '#090f27'],
+  air: '#2c3560', glow: '#e08a70', glowing: 0.34, cloud: '#47527e', lamps: 1, stars: 1,
+};
+// (in the small hours the glow dies down and the night turns teal)
+const SMALL_HOURS = {
+  light: [0.46, 0.57, 0.77], far: [0.25, 0.37, 0.54], sky: ['#2f5a68', '#274c6a', '#203c62', '#192e54', '#122345', '#0c1936', '#070f24'],
+  air: '#22425c', glow: '#5fa89c', glowing: 0.24, cloud: '#3f5a74', lamps: 1, stars: 1,
 };
 const KEYS = [
-  [0, NIGHT], [4.5, NIGHT],
+  [0, NIGHT], [2.5, SMALL_HOURS], [3.5, SMALL_HOURS], [4.75, NIGHT],
   [5.5, { light: [0.62, 0.6, 0.8], far: [0.5, 0.48, 0.68], sky: ['#c98f8a', '#b98a9a', '#8f7fa6', '#6b719f', '#515f90', '#37477a', '#222f5e'], air: '#6d6f98', glow: '#f2a98a', glowing: 0.4, cloud: '#b595b0', lamps: 0.85, stars: 0.35 }],
   [6.5, { light: [0.96, 0.84, 0.8], far: [0.94, 0.8, 0.8], sky: ['#ffd0a0', '#f8cdab', '#dfc3bd', '#b6bac8', '#8ea8c4', '#6c8db3', '#47689a'], air: '#b3b3c8', glow: '#ffc89a', glowing: 0.55, cloud: '#ffd9cf', lamps: 0.2, stars: 0 }],
   [7.75, PLAIN], [11, PLAIN],
