@@ -266,6 +266,10 @@ In this order:
 - Not yet: Pen and Quick buildings do not make way for houses; nobody uses the swings.
 - Also asked that day: the sky clouds are taken out, to be painted instead (four places on the Sky and light sheet). They show once painted sheets can be loaded.
 
+### Planes (built 1 December 2026, not yet published when noted)
+
+- Planes cross the sky; after dark only their blinking red and green lights show. Two places for them on the Sky and light sheet.
+
 ### Night lights (asked 1 December 2026, not started)
 
 - More variety in the colours of light after dark.

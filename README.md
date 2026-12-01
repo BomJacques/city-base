@@ -134,6 +134,10 @@ The clock under the view buttons opens a slider, **Play** and six times: Dawn, M
 
 A shop shut by the hour can be held open: tap it with **Open or shut** (or with its own trade). One you open this way stays open; one you shut stays shut.
 
+## Planes
+
+Now and then a plane crosses the sky, far off. After dark only its red and green lights are seen, blinking in turn, each plane at its own rate. On **Still** they hang where they are.
+
 ## Sheets for painting
 
 The sky has no clouds for now: they are to be painted. The **Sky and light** sheets have four places for them (a long bank, a puff, a small one and a streak). They will show once the game can load painted sheets.

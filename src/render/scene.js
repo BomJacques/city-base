@@ -7,8 +7,10 @@ import { unit } from '../core/random.js';
 import { RISE, SCALE, HAZE, GHOST, layerCamera } from '../core/layers.js';
 import { SKY_AT, daylight, MORNING } from '../core/daylight.js';
 import { rgb } from './gl.js';
+import { planesAt } from '../core/planes.js';
 
 const MOONLIGHT = { r: 226, g: 232, b: 255 };
+const PORT = { r: 255, g: 62, b: 48 }; const STARBOARD = { r: 70, g: 255, b: 120 };
 const TREES = ['tree-jacaranda', 'tree-frangipani', 'tree-jacaranda', 'tree-palm'];
 const RANK = { upright: 0, brace: 1, beam: 2, ladder: 4, plank: 5, rail: 6, foot: 7, cap: 7, joint: 8, cloth: 9 };
 
@@ -128,6 +130,20 @@ export function drawScene(r, scene, now) {
   // ---- the distance ----
   r.light(day.far);
   scene.distance?.(r, cam, view, Y(0), rgb, day, scene.time);
+  // planes, far off: seen by day, and after dark only by their blinking red and green lights
+  for (const plane of planesAt(scene.flown ?? 0)) {
+    const px = view.w * plane.x - (cam.x - WIDTH / 2) * 0.6; const py = view.h * plane.y;
+    const piece = PIECES[plane.kind]; const w = Math.max(42, Math.min(76, view.w * 0.055)) * plane.size * (piece.w / 2.6); const h = (w * piece.h) / piece.w;
+    const seenBy = Math.max(0, 1 - day.lamps * 1.6); const lit = Math.min(1, day.lamps * 1.5);
+    if (seenBy > 0.01) scene.pictures.draw(r, plane.kind, px - w / 2, py - h / 2, w, h, (w / piece.w) * r.ratio, undefined, seenBy, plane.dir < 0);
+    if (lit <= 0.01) continue;
+    const p = places.glow;
+    for (const [on, colour, side] of [[plane.red, PORT, -1], [plane.green, STARBOARD, 1]]) {
+      if (!on) continue;
+      const x = px + side * w * 0.13;
+      for (const [size, strength] of [[16, 0.45], [6, 1]]) r.glow(x - size / 2, py - size / 2, x + size / 2, py + size / 2, p.u0, p.v0, p.u1, p.v1, colour, lit * strength);
+    }
+  }
   if (softening) r.soften(blur.far);
   r.light(day.light);
   const night = scene.night?.on ? scene.night : null;
