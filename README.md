@@ -22,6 +22,10 @@ The switch at the top chooses the play mode. All three share one street, one und
 
 In Quick: choose Timber, Brick, Render or Glass and one of four colours. In any mode, tap a drawn building for another look; **Erase** takes away whatever you touch. Drawn buildings stand in front of blocks and on block roofs.
 
+## Full screen
+
+The button with two arrows, at the top, hides every panel, and the browser's own frame where the browser allows it, leaving the street. It is for looking: drag to move, pinch to zoom, nothing is built. Tap for **Exit full screen** (it fades after a few seconds); Escape leaves too. With eye gaze use **Fill the screen** in the menu, which keeps the large controls.
+
 ## Reset
 
 **Reset**, beside Undo, clears the street you are on (blocks, drawn buildings and street things). It asks first: tap **Clear all?** to go ahead. **Undo** brings everything back. With eye gaze, use **Start again** in the menu.

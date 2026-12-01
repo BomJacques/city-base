@@ -76,7 +76,7 @@ const ICONS = {
   undo: icon('<path d="M9 7 4 12l5 5"/><path d="M4 12h10a5 5 0 0 1 0 10h-2"/>'), redo: icon('<path d="m15 7 5 5-5 5"/><path d="M20 12H10a5 5 0 0 0 0 10h2"/>'),
   menu: icon('<path d="M4 7h16M4 12h16M4 17h16"/>'), plus: icon('<path d="M12 5v14M5 12h14"/>'), minus: icon('<path d="M5 12h14"/>'),
   street: icon('<path d="M3 20h18M7 20V9M17 20v-6"/><circle cx="7" cy="6" r="3"/><path d="M14 14h6l-1-4h-4Z"/>'),
-  fit: icon('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'), build: icon('<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M12 8v8M8 12h8"/>'),
+  fit: icon('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'), fill: icon('<path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5"/>'), build: icon('<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M12 8v8M8 12h8"/>'),
   change: icon('<path d="M4 9a8 8 0 0 1 13.5-3.5L20 8M20 3v5h-5M20 15a8 8 0 0 1-13.5 3.5L4 16M4 21v-5h5"/>'),
   erase: icon('<path d="m7 20-4-4a2 2 0 0 1 0-3l9-9a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-8 8Z"/><path d="m8.5 8.5 7 7M7 20h13"/>'),
   move: icon('<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>'),
@@ -90,6 +90,7 @@ app.innerHTML = `
   <button class="reset" data-testid="reset" aria-label="Reset: clear the street">Reset</button>
   <button class="ib" data-testid="undo" aria-label="Undo">${ICONS.undo}</button>
   <button class="ib" data-testid="redo" aria-label="Redo">${ICONS.redo}</button>
+  <button class="ib" data-testid="fill" aria-label="Full screen">${ICONS.fill}</button>
   <button class="ib" data-testid="menu" aria-label="Menu" aria-expanded="false">${ICONS.menu}</button>
 </header>
 <nav class="rail" data-testid="gaze-rail" aria-label="Eye gaze controls">
@@ -112,6 +113,7 @@ app.innerHTML = `
     <button class="ib" data-testid="zoom-fit" aria-label="Show everything built">${ICONS.fit}</button>
   </div>
   <p class="hint" data-testid="hint"></p>
+  <button class="leave" data-testid="leave" hidden>Exit full screen</button>
   <div class="enters" data-testid="enters"></div>
   <p class="people" data-testid="people" aria-live="off"><span>Population</span> <b data-testid="people-count">0</b></p>
   <button class="back" data-testid="back-main" hidden>&#9664; Back to Main Street</button>
@@ -704,10 +706,10 @@ function placeDoors() {
 const clicked = (sx, sy) => { if (!resting && !gaze?.echo(sx, sy)) tap(sx, sy); };
 attachInput(canvas, {
   still: gazing,
-  pans: (e) => ui.tool === 'move' || e.button === 1 || e.button === 2 || space || (e.pointerType === 'touch' && ui.fingerMoves),
+  pans: (e) => full || ui.tool === 'move' || e.button === 1 || e.button === 2 || space || (e.pointerType === 'touch' && ui.fingerMoves),
   pen: () => { if (ui.penSeen) return; ui.penSeen = true; ui.fingerMoves = true; buttons(); saveSoon(); toast('Pencil builds, fingers move. Change this in the menu.', 3.2); },
   stop: () => { fling = null; tween = null; closeMenu(); closeName(); },
-  tap: clicked,
+  tap: (sx, sy) => (full ? offerExit() : clicked(sx, sy)),
   // with the Change tool a drag only looks around
   strokeStart: (sx, sy) => {
     if (ui.tool === 'change' || stamping()) { dragFrom = { sx, sy }; return; }
@@ -733,7 +735,7 @@ attachInput(canvas, {
   pan: (dx, dy) => look({ ...cam, x: cam.x - dx / cam.zoom, y: cam.y + dy / cam.zoom }),
   fling: (vx, vy) => { if (Math.hypot(vx, vy) > 120) { fling = { vx, vy, t: clock() }; request(); } },
   zoom: (sx, sy, f) => look(zoomAt(cam, view, sx, sy, f)),
-  hover: (sx, sy) => { if (art.drawing) return; mark = sx === null || (ui.tool === 'change' && dragFrom) ? null : { sx, sy }; if (sx === null) dragFrom = null; request(); },
+  hover: (sx, sy) => { if (full) { mark = null; if (sx !== null) offerExit(); return; } if (art.drawing) return; mark = sx === null || (ui.tool === 'change' && dragFrom) ? null : { sx, sy }; if (sx === null) dragFrom = null; request(); },
 });
 
 // ---- buttons, menu and messages ----
@@ -871,6 +873,28 @@ el('reset').addEventListener('click', () => {
 });
 // (tapping anything else calls it off)
 document.addEventListener('pointerdown', (e) => { if (armed && !el('reset').contains(e.target)) disarm(); }, true);
+// ---- full screen: nothing but the street, to look at ----
+let full = false; let fading = 0;
+const browserFull = () => document.fullscreenElement ?? document.webkitFullscreenElement;
+/** Shows the way out for a few seconds. */
+function offerExit() { const b = el('leave'); b.classList.remove('faded'); clearTimeout(fading); fading = setTimeout(() => b.classList.add('faded'), 4000); }
+function fillScreen(on) {
+  if (on === full) return; full = on; app.classList.toggle('full', on); el('leave').hidden = !on; mark = null; flash = null;
+  if (on) {
+    closeMenu(); closeName(); showDay(false); offerExit(); toast('Drag to look around. Tap for the way out.', 3.2);
+    // (the browser's own frame goes too, where the browser allows it: not every phone does)
+    const page_ = document.documentElement; const ask = page_.requestFullscreen ?? page_.webkitRequestFullscreen;
+    try { ask?.call(page_)?.catch?.(() => {}); } catch { /* the panels are hidden all the same */ }
+  } else {
+    clearTimeout(fading);
+    if (browserFull()) { try { (document.exitFullscreen ?? document.webkitExitFullscreen).call(document)?.catch?.(() => {}); } catch { /* the browser has already left */ } }
+  }
+  request();
+}
+el('fill').addEventListener('click', () => fillScreen(true));
+el('leave').addEventListener('click', () => fillScreen(false));
+// (leaving the browser's full screen by its own button, a swipe or Escape leaves this one too)
+for (const name of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(name, () => { if (full && !browserFull()) fillScreen(false); });
 // ---- eye gaze ----
 function setGaze(mode) {
   if (!GAZE_MODES.some(([m]) => m === mode)) return;
@@ -917,6 +941,9 @@ window.addEventListener('keydown', (e) => {
   if (e.target === el('name-input')) { if (e.key === 'Escape') closeName(); return; }
   if (e.code === 'Space') { space = true; e.preventDefault(); return; }
   const k = e.key.toLowerCase();
+  // (in full screen nothing is built: only the way out)
+  if (full) { if (k === 'escape' || k === 'f') fillScreen(false); return; }
+  if (k === 'f' && !e.metaKey && !e.ctrlKey && !gazing()) return fillScreen(true);
   if ((e.metaKey || e.ctrlKey) && (k === 'z' || k === 'y')) { e.preventDefault(); stepBack(k === 'y' || e.shiftKey); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (k === 'b') setTool('build'); if (k === 's') setTool('street'); if (k === 'c' && ui.mode === 'blocks') setTool('change'); if (k === 'e') setTool('erase'); if (k === 'v') setTool('move');
