@@ -1,6 +1,6 @@
 # Longland St: plan
 
-Status on 1 December 2026: **Phases 1, 1b, 3a, 4, 5 and 5b are built**, plus an eye gaze option, and all are online. Your check of the automatic rules is still wanted before the Change button loses those jobs.
+Status on 1 December 2026: **Phases 1, 1b, 3a, 3b, 4, 5 and 5b are built**, plus an eye gaze option. Your check of the automatic rules is still wanted before the Change button loses those jobs. Next in order: Phase 6, movement.
 
 A cozy side-view city builder set in a Brisbane-style city of the 1990s, drawn like a 1940s picture. You build upward from an empty street; the game fits the windows, pipes and scaffolding itself; your own art replaces mine.
 
@@ -56,7 +56,7 @@ Each phase ends with something to try. The next starts when you say so.
 | 4 | 4. Automatic rules, shops and street | Built; your check of the rules, then Change goes |
 | 5 | 5. Walls, roofs and fine control | Built |
 | 6 | 5b. Buildings instead of scaffolding | Built |
-| 7 | 3b. Zoom and distance (the rest of Phase 3) | |
+| 7 | 3b. Zoom and distance (the rest of Phase 3) | Built |
 | 8 | 6. Movement | |
 | 9 | 2. Sprite sheet, your art and the look | When the detail is in |
 | 10 | 7. Keeping and sharing | |
@@ -153,6 +153,8 @@ All three play modes build on every layer. The third layer leaves off small deta
 - Switch noir framing on or off.
 
 **Sprite sheet:** the distance sheet and framing pieces.
+
+**3b built 1 December 2026.** Your choices: each view opens the tool that suits it, the scenery changes as you travel, and no noir framing for now. Dots and halftone stay with Phase 2; storm clouds with Phase 8.
 
 ### Phase 4: Automatic rules, shops and street
 

@@ -15,7 +15,9 @@ import { dress, detailAt, cycleDetail, cycleSection, cycleLink } from './core/dr
 import { linkAt } from './core/links.js';
 import { planSupports } from './core/scaffold.js';
 import { createHistory } from './core/history.js';
-import { clampCamera, startCamera, fitCamera, toWorld, toScreen, zoomAt } from './core/camera.js';
+import { clampCamera, startCamera, fitCamera, toWorld, toScreen, zoomAt, LEVELS, levelZoom, levelCamera, levelAt } from './core/camera.js';
+import { sceneAt } from './core/distance.js';
+import { createDistance } from './art/distance.js';
 import { SITE_TIME, supportDone, POP_IN, POP_OUT } from './core/sequence.js';
 import { exampleStreet, bigCity } from './core/examples.js';
 import { PIECES } from './core/pieces.js';
@@ -79,6 +81,7 @@ app.innerHTML = `
   <canvas data-testid="view" aria-label="The street"></canvas>
   <canvas class="over" data-testid="over" width="0" height="0" aria-hidden="true"></canvas>
   <div class="layers" role="group" aria-label="Layer to build on"><span>Back</span>${DEPTHS.slice().reverse().map((n) => `<button data-layer="${n}" data-testid="layer-${n}" aria-label="${DEPTH_NAMES[n]}">${n + 1}</button>`).join('')}<span>Front</span></div>
+  <div class="seg levels" role="group" aria-label="How close">${LEVELS.map((l) => `<button data-level="${l.id}" data-testid="level-${l.id}">${l.name}</button>`).join('')}</div>
   <div class="zoom">
     <button class="ib" data-testid="zoom-in" aria-label="Zoom in">${ICONS.plus}</button>
     <button class="ib" data-testid="zoom-out" aria-label="Zoom out">${ICONS.minus}</button>
@@ -244,6 +247,29 @@ const stamping = () => ui.tool === 'build' && ui.mode === 'blocks' && ui.style =
 /** A point of the street under the screen, for drawing: never below the ground. */
 const dot = (sx, sy) => { const w = world(sx, sy); return [w.x, Math.max(0, w.y)]; };
 function glide(to) { fling = null; tween = { from: cam, to, start: clock() }; request(); }
+let pressed = null; // the view last asked for by its button, while the camera stays as it left it
+/** The view the buttons show as chosen. */
+const viewLevel = () => (!cam ? null : pressed && Math.abs(pressed.to.zoom - cam.zoom) < 1e-6 && Math.abs(pressed.to.y - cam.y) < 1e-6 ? pressed.id : tween ? pressed?.id ?? levelAt(cam, view) : levelAt(cam, view));
+let marked = null;
+function markLevel() { const now = viewLevel(); if (now === marked) return; marked = now; for (const b of $$('[data-level]')) b.setAttribute('aria-pressed', b.dataset.level === now); }
+/** How high the roofs reach in the part of the street a view of this zoom would show, as seen from the front. */
+function skyline(zoom) {
+  const half = view.w / zoom / 2;
+  return Math.max(0, ...places().filter((p) => p.x + 1 > cam.x - half && p.x < cam.x + half).map((p) => p.y + 1));
+}
+/** Each view opens the tool that suits it; any other can still be chosen. */
+const SUITS = { street: 'street', floors: 'build', roofs: 'change', city: 'move' };
+const SAYS = { street: 'Street: shop fronts and the footpath', floors: 'Floors: build', roofs: 'Roofs: tap a roof to change it', city: 'City: drag to look along it' };
+function setLevel(id) {
+  const to = levelCamera(id, cam, view, skyline(levelZoom(id, view)));
+  pressed = { id, to };
+  // (Change is for blocks, so Pen and Quick keep drawing; eye gaze has no Move)
+  let tool = SUITS[id]; if (tool === 'change' && ui.mode !== 'blocks') tool = 'build'; if (tool === 'move' && gazing()) tool = ui.tool;
+  if (tool !== ui.tool) setTool(tool);
+  if (tool === 'change') { ui.change = 'top'; buttons(); }
+  toast(tool === 'build' && ui.mode !== 'blocks' ? `${LEVELS.find((l) => l.id === id).name}: draw` : SAYS[id], 2);
+  glide(to);
+}
 
 // ---- tools ----
 let mark = null; let flash = null; let lastStroke = null; let dragFrom = null;
@@ -645,6 +671,7 @@ el('zoom-out').addEventListener('click', () => zoomStep(1 / 1.5));
 const raised = (layer, p) => ({ x: p.x, y: Math.ceil(p.y * SCALE[layer] + RISE[layer]) });
 const places = () => [...[...city.cells.values()].map((c) => raised(c.layer, c)), ...[...city.street.values()].map((t) => raised(t.layer, { x: Math.floor(t.x), y: 0 })), ...[...city.drawn.values()].flatMap((b) => { const q = box(b.parts.flat()); return [raised(b.layer ?? 0, { x: Math.floor(q.x0), y: 0 }), raised(b.layer ?? 0, { x: Math.ceil(q.x1) - 1, y: Math.ceil(q.y1) - 1 })]; })];
 el('zoom-fit').addEventListener('click', () => glide(fitCamera(places(), view)));
+for (const b of $$('[data-level]')) b.addEventListener('click', () => { closeMenu(); setLevel(b.dataset.level); });
 
 let space = false;
 window.addEventListener('keydown', (e) => {
@@ -768,10 +795,11 @@ function frame() {
     cellXY: (k) => city.cells.get(k),
     mark: flash?.mark ?? (mark ? markFor(mark.sx, mark.sy) : null),
     drawn: (r, n) => { if (art.draw(r, city, n, layerCamera(cam, n), view, ratio, now, settled)) sharpening = true; },
-    sign: signs.draw,
+    sign: signs.draw, distance: distance.draw,
   }, now);
   art.finish();
   drawn = renderer.end(); frames++;
+  markLevel();
   art.ink(city, cam, view, ratio);
   drawMs = drawMs * 0.9 + (performance.now() - start) * 0.1;
   if (ui.speed) {
@@ -790,8 +818,8 @@ const moves = (now) => born.size > 0 || gone.length > 0 || fresh.size > 0 || lea
 
 // ---- start ----
 load();
-const signs = createSigns();
-const renderer = createRenderer(canvas, buildAtlas, () => { art.reset(); signs.reset(); request(); });
+const signs = createSigns(); const distance = createDistance();
+const renderer = createRenderer(canvas, buildAtlas, () => { art.reset(); signs.reset(); distance.reset(); request(); });
 const art = renderer ? createDrawnLayer(renderer, el('over'), (b) => depths[b.layer ?? 0].stumps.has(b.id)) : null;
 const gaze = renderer ? createGaze({
   root: app, canvas, mode: () => ui.gaze, hold: () => HOLDS[ui.hold], resting: () => resting,
@@ -828,6 +856,7 @@ window.__longland = {
   street: () => [...city.street.values()].map((t) => ({ ...t })),
   own: () => here().links.filter((l) => l.choice !== 'none').map(({ type, x0, choice }) => ({ type, x0, choice })),
   gaze: () => ({ mode: ui.gaze, hold: ui.hold, resting, progress: gaze.progress(), seeing: gaze.seeing() }),
+  level: () => viewLevel(), scene: () => sceneAt(cam.x).id,
   held: () => here().held.map(({ id, treatment }) => ({ id, treatment })),
   saved: () => saved.length, fits: () => here().fits.map((f) => ({ ...f })),
   signs: () => depths.flatMap((d) => d.items.filter((i) => i.words).map((i) => i.words)),

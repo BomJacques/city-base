@@ -71,6 +71,9 @@ export function drawScene(r, scene, now) {
   }
   r.fade(0, Y(1.7), view.w, 1.7 * z, rgb('#f4dfba'), rgb('#f4dfba'), 0, 0.45);
 
+  // ---- the distance ----
+  scene.distance?.(r, cam, view, Y(0), rgb);
+
   // ---- street ----
   const from = Math.floor(left) - 1; const to = Math.ceil(right) + 1;
   for (let x = from; x < to; x++) { sprite('footpath', x, -0.42); sprite('kerb', x, -0.56); }

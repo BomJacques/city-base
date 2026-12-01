@@ -5,7 +5,7 @@ import { WIDTH, HEIGHT } from './city.js';
 export const GROUND_DEPTH = 1.5; // how far below the street can be seen
 const MARGIN = 3;
 
-export const zoomLimits = (view) => ({ min: Math.max(6, view.w / (WIDTH + MARGIN * 2)), max: Math.max(120, Math.min(view.w / 3.2, view.h / 3.2)) });
+export const zoomLimits = (view) => ({ min: Math.max(3.5, view.w / (WIDTH + MARGIN * 2)), max: Math.max(120, Math.min(view.w / 3.2, view.h / 3.2)) });
 
 /** Keeps the view over the district: the street never rises more than needed above the bottom of the screen. */
 export function clampCamera(cam, view) {
@@ -20,6 +20,33 @@ export function clampCamera(cam, view) {
 
 export const toScreen = (cam, view, x, y) => ({ x: view.w / 2 + (x - cam.x) * cam.zoom, y: view.h / 2 - (y - cam.y) * cam.zoom });
 export const toWorld = (cam, view, sx, sy) => ({ x: cam.x + (sx - view.w / 2) / cam.zoom, y: cam.y - (sy - view.h / 2) / cam.zoom });
+
+/** The four views. across and high: about how many bays and floors each shows; City takes in the whole district. */
+export const LEVELS = [
+  { id: 'street', name: 'Street', across: 4.5, high: 5 },
+  { id: 'floors', name: 'Floors', across: 10, high: 10 },
+  { id: 'roofs', name: 'Roofs', across: 10, high: 10 },
+  { id: 'city', name: 'City' },
+];
+export function levelZoom(id, view) {
+  const { min, max } = zoomLimits(view); const q = LEVELS.find((l) => l.id === id);
+  return q.across ? Math.max(min, Math.min(max, view.w / q.across, view.h / q.high)) : min;
+}
+/** The camera for a view, from where the camera is now. skyline: how high the roofs in sight reach (for Roofs, which
+ *  is framed on them; the others have the street near the bottom). */
+export function levelCamera(id, cam, view, skyline = 0) {
+  const zoom = levelZoom(id, view); const tall = view.h / zoom;
+  const ground = -GROUND_DEPTH + tall / 2;
+  const y = id === 'roofs' ? Math.max(ground, skyline - tall * 0.12) : ground;
+  return clampCamera({ x: id === 'city' ? WIDTH / 2 : cam.x, y, zoom }, view);
+}
+/** Which of the views a camera is nearest to. */
+export function levelAt(cam, view) {
+  const between = (a, b) => Math.sqrt(levelZoom(a, view) * levelZoom(b, view));
+  if (cam.zoom <= between('floors', 'city')) return 'city';
+  if (cam.zoom > between('street', 'floors') * 1.001) return 'street';
+  return cam.y - view.h / cam.zoom / 2 < 0.2 ? 'floors' : 'roofs';
+}
 
 /** Zooms so that the point under (sx, sy) stays there. */
 export function zoomAt(cam, view, sx, sy, factor) {

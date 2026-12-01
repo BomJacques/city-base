@@ -47,6 +47,21 @@ Five depths, chosen on the strip at the top left (**1** is the front). Everythin
 - Your things take the place of the game's own in the same spot. **Erase** takes either away; where a building stands behind one of the game's poles or trees, tap its foot.
 - Vehicles and crossings go on the front street only. Further layers take shops, footpath things, trees and poles.
 
+## Four views and the distance
+
+The buttons at the top right jump between views; pinching and + and − still zoom freely, and never change the tool.
+
+| View | Shows (iPad upright) | Opens |
+| --- | --- | --- |
+| **Street** | About 4 bays, close up | The Street tool |
+| **Floors** | About 10 bays, street at the bottom | Build |
+| **Roofs** | About 10 bays, framed on the skyline | Change, with Top (Pen and Quick keep drawing) |
+| **City** | The whole district | Move |
+
+Any other tool can still be chosen in each view. Eye gaze keeps its own Closer and Further.
+
+Far behind the street the scenery changes as you travel, from one end to the other: the Glass House Mountains, hills with television masts, the river and bridge, islands on the bay, a refinery and office towers, with a low blue range and suburbs of timber houses along the way. It slides much more slowly than the street. The pictures are stand-ins that suggest real places without copying them (`src/art/distance.js`).
+
 ## Eye gaze
 
 For a Tobii Dynavox I-Series or any other device that turns the eyes into a pointer. A web page cannot read an eye tracker itself.
@@ -173,6 +188,5 @@ The support planner is adapted from Machine Base and reworked for blocks. Nothin
 
 - The newest additions have not been confirmed on a real iPad.
 - Drawn and block buildings do not react to each other beyond standing on one another.
-- Four fixed zoom levels and the distant scenery come later (Phase 3b).
 - Stand-in art is painted by code at 384 pixels a block, so the closest zoom is slightly soft. Painted sheets (512) come in Phase 2.
 - Colour changing and halftone come in Phase 2.
