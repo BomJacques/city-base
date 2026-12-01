@@ -11,8 +11,8 @@ export const MOST_THINGS = 3000;
 
 /** The palette: each group is a row of the street. [piece, name] */
 export const GROUPS = [
-  // (the last two work on a shop that is already there)
-  { id: 'shop', name: 'Shops', items: [...TRADES.map((t) => [`shop-${t.id}`, t.name]), ['shop-name', 'Your name'], ['shop-shut', 'Open or shut']] },
+  // (the last two work on what is already there: any sign that can be written on, and a shop)
+  { id: 'shop', name: 'Shops', items: [...TRADES.map((t) => [`shop-${t.id}`, t.name]), ['shop-name', 'Write a sign'], ['shop-shut', 'Open or shut']] },
   { id: 'path', name: 'Footpath', items: [
     ['street-aframe', 'A-frame'], ['foot-posters', 'Headlines'], ['foot-icecream', 'Ice cream'], ['foot-crates', 'Fruit crates'], ['foot-flowers', 'Flowers'], ['foot-rack', 'Clothes rack'],
     ['foot-table', 'Café table'], ['foot-boxes', 'Cartons'], ['street-bench', 'Bench'], ['street-bin', 'Wheelie bin'], ['foot-bin', 'Council bin'], ['street-postbox', 'Post box'],
@@ -194,6 +194,35 @@ export function openShop(city, dressed, kind, wx, wy, layer = 0) {
   for (const c of section.cells) if (c.y === 0 && c.set.window !== undefined) changes.push(...setDetail(city, c.x, c.y, 'window', null, layer));
   changes.push(...setPref(city, at.id, pref));
   return { changes, label };
+}
+
+/** Words for a billboard or a painted wall, as two lines: split at a slash if there is one, otherwise between words
+ *  so that the two come out about as long as each other. One word alone is the second, larger line. */
+export function signLines(text) {
+  const clean = cleanName(text); const slash = clean.indexOf('/');
+  if (slash >= 0) return [clean.slice(0, slash).trim(), clean.slice(slash + 1).trim()];
+  const words = clean.split(' '); if (words.length < 2) return ['', clean];
+  let at = 1; let best = Infinity;
+  for (let i = 1; i < words.length; i++) { const d = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length); if (d < best) { best = d; at = i; } }
+  return [words.slice(0, at).join(' '), words.slice(at).join(' ')];
+}
+/** The sign under a point that can be written on (a shop's own goes with its shop): the one furthest forward, as a
+ *  placed piece, or null. */
+export function signAt(items, wx, wy) {
+  let found = null;
+  for (const i of items) if (i.sign && wx >= i.x && wx <= i.x + i.w && wy >= i.y && wy <= i.y + i.h && (!found || i.z >= found.z)) found = i;
+  return found;
+}
+/** Writes on such a sign, by what it is remembered by. Empty words give it back the game's own. Returns the changes. */
+export function writeSign(city, by, text) {
+  const words = cleanName(text);
+  if (by.startsWith('t:')) {
+    const t = city.street.get(Number(by.slice(2))); if (!t || (t.name ?? '') === words) return [];
+    const after = { ...t, name: words }; if (!words) delete after.name;
+    return [setStreet(city, t.id, after)];
+  }
+  if (!by.startsWith('w:') || (city.prefs.get(by) ?? '') === words) return [];
+  return setPref(city, by, words || null);
 }
 
 /** Writes a shop's sign. An empty name gives it back the game's own. */

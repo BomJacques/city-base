@@ -1,6 +1,6 @@
 // Longland St: the page, the tools, saving, and the loop that draws.
 import { hasBuilt, insideCity, coversColumn, createCity, setDrawn, styleFor, cellAt, key, inside, addBlock, removeBlock, clearAll, setPref, toData, fromData, WIDTH, HEIGHT, LAYERS, SUPPORT_CHOICES, DRAWN_KINDS, SKETCH_KINDS } from './core/city.js';
-import { GROUPS, PAINTS, NAME_LONGEST, isAction, shopAt, nameShop, isKind, isShop, groupOf, tradeOf, painted, stand, box as thingBox, snap, placeAt, spacing, thingAt, ownAt, addThing, turnThing, moveThing, removeThing, openShop } from './core/street.js';
+import { GROUPS, PAINTS, NAME_LONGEST, isAction, shopAt, nameShop, isKind, isShop, groupOf, tradeOf, painted, stand, box as thingBox, snap, placeAt, signAt, writeSign, spacing, thingAt, ownAt, addThing, turnThing, moveThing, removeThing, openShop } from './core/street.js';
 import { BLUR_CHOICES, BACK_BLUR, FAR_BLUR, layerCamera, simplify, used, furthest, RISE, SCALE } from './core/layers.js';
 import { drawnAt, turnDrawn, removeDrawn, retidy, under } from './core/drawn.js';
 import { fitAt, cycleFit } from './core/walls.js';
@@ -18,7 +18,7 @@ import { createHistory } from './core/history.js';
 import { clampCamera, startCamera, fitCamera, toWorld, toScreen, zoomAt, LEVELS, levelZoom, levelCamera, levelAt } from './core/camera.js';
 import { sceneAt } from './core/distance.js';
 import { createDistance } from './art/distance.js';
-import { SITE_TIME, supportDone, POP_IN, POP_OUT } from './core/sequence.js';
+import { WRAP, wrapState, SITE_TIME, supportDone, POP_IN, POP_OUT } from './core/sequence.js';
 import { exampleStreet, bigCity } from './core/examples.js';
 import { PIECES } from './core/pieces.js';
 import { paintPiece } from './art/standin.js';
@@ -34,6 +34,7 @@ import { createMovers } from './render/moving.js';
 import { daylight, closedAt, wrapHour, clockText, CHOICES, MORNING, HOUR_TAKES } from './core/daylight.js';
 import { createNight } from './render/night.js';
 import { createSides } from './render/sidestreet.js';
+import { population } from './core/population.js';
 import { setAside, sideStreets, inGap } from './core/sidestreet.js';
 
 const STORE = 'longlandst.v1';
@@ -103,6 +104,7 @@ app.innerHTML = `
   </div>
   <p class="hint" data-testid="hint"></p>
   <div class="enters" data-testid="enters"></div>
+  <p class="people" data-testid="people" aria-live="off"><span>Population</span> <b data-testid="people-count">0</b></p>
   <button class="back" data-testid="back-main" hidden>&#9664; Back to Main Street</button>
   <div class="toast" data-testid="toast" role="status" hidden></div>
   <output class="speed" data-testid="speed" hidden></output>
@@ -206,6 +208,14 @@ const saveSoon = () => { if (!saveTimer) saveTimer = setTimeout(save, 300); };
 // ---- the scene ----
 let history = createHistory();
 const born = new Map(); const partBorn = new Map(); let gone = [];
+const works = new Map(); // blocks still wrapped while work goes on: { born, last }
+/** New blocks are wrapped, and whatever is being worked on near them stays wrapped as long. */
+function wrapUp(keys) {
+  if (ui.pace === 'still' || !keys.length || keys.length > WRAP.most) return;
+  const now = clock(); const spots = keys.map((k) => city.cells.get(k)).filter(Boolean);
+  for (const [k, q] of works) { const c = city.cells.get(k); if (c && spots.some((o) => o.layer === c.layer && Math.abs(o.x - c.x) <= WRAP.near)) q.last = now; }
+  for (const k of keys) works.set(k, { born: now, last: now });
+}
 const fresh = new Map(); let leaving = [];
 const MOST_POPS = 260; // a change bigger than this (a whole street at once) simply appears
 const bare = () => ({ items: [], shown: [], spots: new Map(), sections: new Map(), links: [], fits: [], held: [], stumps: new Set(), supports: [] });
@@ -263,16 +273,18 @@ function show(changes) {
   for (const [k, before] of first) {
     const after = city.cells.get(k);
     if (after && !before) born.set(k, clock());
+    if (!after) works.delete(k);
     // what the block looked like is still in the old dressing, since this is worked out before it is redone
     if (!after && before) { born.delete(k); const wall = depths[before.layer].items.find((i) => i.cell === k && i.z === 10); if (wall && gone.length < 80) gone.push({ x: before.x, y: before.y, layer: before.layer, wall: wall.piece, tint: wall.tint, born: clock() }); }
   }
+  wrapUp([...first].filter(([k, before]) => !before && city.cells.has(k)).map(([k]) => k));
 }
 /** The layers whose blocks a change touches: all of them for a setting or a remembered choice. */
 // (a side street runs through every row)
 const touched = (changes) => (!changes || changes.some((c) => c.pref || (c.street && (c.before ?? c.after)?.kind === 'side-street')) ? DEPTHS : [...new Set(changes.map((c) => (c.after ?? c.before).layer ?? 0))]);
 function changed(changes) {
   if (changes?.some((c) => c.street && c.before?.kind === 'side-street' && !c.after && hasBuilt(city.insides.get(c.key)?.city))) toast('What you built down there is kept: lay a street here again to find it', 3.4);
-  if (changes) show(changes); recompute(true, touched(changes)); if (changes) notice(changes); art?.sync(city, clock()); buttons(); saveSoon(); request();
+  if (changes) show(changes); recompute(true, touched(changes)); if (changes) notice(changes); art?.sync(city, clock()); buttons(); countPeople(); saveSoon(); request();
 }
 const MOST_NOTICED = 150; // (a whole city arriving at once is not building)
 /** Tells whatever moves where something has just been built: blocks, and drawn buildings a bay at a time. */
@@ -432,6 +444,8 @@ function thingMark(kind, x, colour = '#ffe9a8') { const q = thingBox(kind, x); r
 const level = (kind, y) => { const row = stand(kind).row; return row === 'road' || row === 'paint' || row === 'side' ? y > -2.3 && y < 1.2 : y > -1 && y < (row === 'tall' ? 4 : 2.2); };
 function streetMark(w) {
   const kind = chosen();
+  const sign = kind === 'shop-name' && signAt(here().items, w.x, w.y);
+  if (sign) return { x: sign.x, y: sign.y, w: sign.w, h: sign.h, colour: '#ffe9a8', fill: 0.14 };
   if (isShop(kind)) {
     const x = Math.floor(w.x);
     if (cellAt(city, x, 0, ui.layer) && w.y > -0.6) return sectionFoot(x);
@@ -452,6 +466,8 @@ function allowed(kind) {
 /** A tap with the Street tool: puts the chosen thing down, or taps the same thing round to its next look. */
 function streetTap(w) {
   const kind = chosen(); if (!allowed(kind)) return;
+  // billboards, painted walls and street signs are written on directly
+  const sign = kind === 'shop-name' && signAt(here().items, w.x, w.y); if (sign) return askName(null, w, sign);
   if (isShop(kind)) { const got = openShop(city, here(), kind, w.x, w.y, ui.layer); return got.ask ? askName(got.ask, w) : turn(got, () => streetMark(w)); }
   const held = thingAt(city, w.x, w.y, ui.layer);
   if (held && held.kind === kind) return turn(turnThing(city, held.id), () => thingMark(held.kind, held.x));
@@ -503,15 +519,17 @@ function clearStreet(w, own) {
 
 // ---- a name for a shop's sign ----
 let naming = null; // where the sign being named is: { w, layer }
-function askName(at, w) {
-  naming = { w, layer: ui.layer }; el('namebox').hidden = false; el('toast').hidden = true;
-  const input = el('name-input'); input.value = at.thing?.name ?? at.section?.look.name ?? ''; input.focus(); input.select();
+function askName(at, w, sign = null) {
+  naming = { w, layer: ui.layer, by: sign?.sign }; el('namebox').hidden = false; el('toast').hidden = true;
+  const input = el('name-input'); input.value = sign ? sign.words ?? '' : at.thing?.name ?? at.section?.look.name ?? '';
+  input.placeholder = sign && sign.piece !== 'post-street' ? 'Words (use / for a second line)' : sign ? 'Street name (use / for two)' : 'Name on the sign';
+  input.focus(); input.select();
 }
 function closeName() { if (!naming) return; naming = null; el('namebox').hidden = true; el('name-input').blur(); }
 el('namebox').addEventListener('submit', (e) => {
   e.preventDefault(); if (!naming) return;
-  const { w, layer } = naming; const text = el('name-input').value; closeName();
-  edit(nameShop(city, shopAt(city, depths[layer], w.x, w.y, layer), text));
+  const { w, layer, by } = naming; const text = el('name-input').value; closeName();
+  edit(by ? writeSign(city, by, text) : nameShop(city, shopAt(city, depths[layer], w.x, w.y, layer), text));
 });
 el('name-cancel').addEventListener('click', closeName);
 
@@ -581,13 +599,32 @@ function strokeTo(sx, sy) {
 }
 function stepBack(redo) { closeName(); const step = redo ? history.redo(city) : history.undo(city); if (!step) return; changed(redo ? step : step.map((c) => ({ ...c, before: c.after, after: c.before })).reverse()); }
 
+// ---- the population ticker ----
+let counted = 0; let counting = 0; let countedAt = 0;
+/** Sets the ticker climbing (or falling) to the number of people the buildings hold, side streets and all. */
+function countPeople(at = false) {
+  const target = population(root);
+  if (at) counted = target;
+  const show_ = () => { el('people-count').textContent = Math.round(counted).toLocaleString('en-AU'); };
+  show_(); if (counting || counted === target) return;
+  countedAt = clock();
+  const tick = () => {
+    const now = clock(); const dt = Math.min(0.1, now - countedAt); countedAt = now; const to = population(root);
+    // quickly when far off, then one person at a time
+    const step = Math.max(14 * dt, Math.abs(to - counted) * Math.min(1, dt * 2.6));
+    counted = Math.abs(to - counted) <= step ? to : counted + Math.sign(to - counted) * step; show_();
+    counting = counted === to ? 0 : requestAnimationFrame(tick);
+  };
+  counting = requestAnimationFrame(tick);
+}
+
 // ---- down a side street and back ----
 const kept = new Map(); // by side street: its undo steps and where we were looking
 /** Changes which street is being built on: everything drawn, moving or half done is put away and worked out afresh. */
 function goTo(next, steps, to, layer) {
   if (art.drawing) art.cancel(); closeMenu(); closeName(); history.end();
   city = next; history = steps; ui.layer = layer;
-  born.clear(); partBorn.clear(); gone = []; fresh.clear(); leaving = []; growUntil = 0; mark = null; flash = null; laying = null; lastShape = null; lastStroke = null; dragFrom = null; fling = null; tween = null;
+  born.clear(); works.clear(); partBorn.clear(); gone = []; fresh.clear(); leaving = []; growUntil = 0; mark = null; flash = null; laying = null; lastShape = null; lastStroke = null; dragFrom = null; fling = null; tween = null;
   for (const n of DEPTHS) depths[n] = bare();
   motion = createMotion(1); around = null; steppedAt = 0; sides = [];
   art.reset(); recompute(false); art.sync(city, clock(), false);
@@ -654,7 +691,7 @@ attachInput(canvas, {
     }
     history.end(); lastStroke = null; laying = null; buttons();
   },
-  strokeCancel: () => { if (art.drawing) { art.cancel(); buttons(); request(); return; } const had = history.cancel(city); lastStroke = null; laying = null; for (const c of had) born.delete(c.key); recompute(true, touched(had)); art.sync(city, clock()); buttons(); saveSoon(); request(); },
+  strokeCancel: () => { if (art.drawing) { art.cancel(); buttons(); request(); return; } const had = history.cancel(city); lastStroke = null; laying = null; for (const c of had) { born.delete(c.key); works.delete(c.key); } recompute(true, touched(had)); art.sync(city, clock()); buttons(); saveSoon(); request(); },
   pan: (dx, dy) => look({ ...cam, x: cam.x - dx / cam.zoom, y: cam.y + dy / cam.zoom }),
   fling: (vx, vy) => { if (Math.hypot(vx, vy) > 120) { fling = { vx, vy, t: clock() }; request(); } },
   zoom: (sx, sy, f) => look(zoomAt(cam, view, sx, sy, f)),
@@ -735,7 +772,7 @@ el('menu').addEventListener('click', () => { if (!el('menu-panel').hidden) retur
 el('undo').addEventListener('click', () => stepBack(false));
 el('redo').addEventListener('click', () => stepBack(true));
 const setTool = (t) => { closeName(); ui.tool = t; mark = null; dragFrom = null; buttons(); saveSoon(); request(); if (t === 'change') toast('Tap a building, or anything on or round it.', 2.6); if (t === 'street') streetHelp(); };
-const HELP = { 'side-street': 'Tap the road to start a side street, then press Go down this street.', 'shop-name': 'Tap a shop to write its sign.', 'shop-shut': 'Tap a shop to shut it, or to open it again.' };
+const HELP = { 'side-street': 'Tap the road to start a side street, then press Go down this street.', 'shop-name': 'Tap any sign to write your own words: a shop, billboard, painted wall or street sign.', 'shop-shut': 'Tap a shop to shut it, or to open it again.' };
 const streetHelp = () => toast((away && chosen() === 'side-street' ? 'Side streets lead off the Main Street only, for now' : HELP[chosen()]) ?? (isShop(chosen()) ? 'Tap a building to open the shop. Tap again for another front.' : 'Tap or drag along the street. Drag a thing to move it.'), 3);
 for (const b of $$('[data-group]')) b.addEventListener('click', () => { closeName(); ui.group = b.dataset.group; mark = null; buttons(); saveSoon(); streetHelp(); request(); });
 for (const b of $$('[data-pick]')) b.addEventListener('click', () => { closeName(); ui.picks[ui.group] = b.dataset.pick; buttons(); saveSoon(); if (isAction(chosen())) streetHelp(); });
@@ -934,6 +971,7 @@ function frame() {
   if (fling) { const dt = Math.min(0.05, now - fling.t); fling.t = now; look({ ...cam, x: cam.x - (fling.vx * dt) / cam.zoom, y: cam.y + (fling.vy * dt) / cam.zoom }); const k = Math.exp(-dt * 4.5); fling.vx *= k; fling.vy *= k; if (Math.hypot(fling.vx, fling.vy) < 20) fling = null; }
   if (tween) { const t = Math.min(1, (now - tween.start) / 0.35); const k = 1 - (1 - t) ** 3; const mix = (a, b) => a + (b - a) * k; look({ x: mix(tween.from.x, tween.to.x), y: mix(tween.from.y, tween.to.y), zoom: tween.from.zoom * (tween.to.zoom / tween.from.zoom) ** k }); if (t >= 1) tween = null; }
   for (const [k, t] of born) if (now - t > SITE_TIME + 0.1) born.delete(k);
+  for (const [k, q] of works) if (!wrapState(q.born, q.last, now) || !city.cells.has(k)) works.delete(k);
   gone = gone.filter((g) => now - g.born < 0.4);
   for (const [k, t] of fresh) if (now - t > POP_IN.wait + POP_IN.time) fresh.delete(k);
   leaving = leaving.filter((g) => now - g.born < POP_OUT);
@@ -957,7 +995,8 @@ function frame() {
     movers, day, night, time: now, sides: { list: sides, draw: sideDraw }, blur: { back: gazing() ? 0 : BACK_BLUR[ui.blur], far: gazing() ? 0 : FAR_BLUR[ui.blurFar] },
     cam, view, born, partBorn, gone, fresh, leaving, active: ui.layer, far: sides.length ? DEPTHS.length - 1 : furthest(city, ui.layer),
     layers: depths.map((d) => ({ items: d.shown, supports: d.supports })),
-    siteMaterial: city.settings.support === 'auto' ? 'steel' : city.settings.support,
+    siteMaterial: city.settings.support === 'auto' ? 'steel' : city.settings.support, works,
+    above: (k) => { const c = city.cells.get(k); return c && key(c.layer, c.x, c.y + 1); },
     cellXY: (k) => city.cells.get(k),
     mark: flash?.mark ?? (mark ? markFor(mark.sx, mark.sy) : null),
     drawn: (r, n) => { if (art.draw(r, city, n, layerCamera(cam, n), view, ratio, now, settled, night)) sharpening = true; },
@@ -989,6 +1028,8 @@ function idle() {
   wait();
 }
 /** Is anything on the street still on the move? */
+// (covers on a building being worked on need no frames of their own: the street is moving anyway, and it holds while a
+// line is being drawn)
 const moves = (now) => born.size > 0 || gone.length > 0 || fresh.size > 0 || leaving.length > 0 || now < growUntil || !!fling || !!tween || !!flash || sharpening;
 
 // ---- start ----
@@ -1005,7 +1046,7 @@ if (!renderer) {
   stage.innerHTML = '<p class="cannot">This browser cannot draw the street (it needs WebGL 2). A recent Safari, Chrome, Edge or Firefox will do it.</p>';
 } else {
   day = daylight(ui.hour); closed = closedAt(ui.hour);
-  loadSaved(); thumbnails(); streetThumbnails(); renderSaved(); clockFace(); recompute(false); art.sync(city, clock(), false); buttons();
+  loadSaved(); thumbnails(); streetThumbnails(); renderSaved(); clockFace(); recompute(false); art.sync(city, clock(), false); buttons(); countPeople(true);
   if (!canSave) toast('This browser will not let the city be saved', 4);
   new ResizeObserver(() => {
     const w = stage.clientWidth; const h = stage.clientHeight; if (!w || !h) return;
@@ -1034,7 +1075,7 @@ window.__longland = {
   gaze: () => ({ mode: ui.gaze, hold: ui.hold, resting, progress: gaze.progress(), seeing: gaze.seeing() }),
   level: () => viewLevel(), scene: () => sceneAt(cam.x).id,
   held: () => here().held.map(({ id, treatment }) => ({ id, treatment })),
-  motion: () => ({ pace: ui.pace, t: motion.t, vehicles: motion.vehicles.map(({ id, kind, lane, x, v, door }) => ({ id, kind, lane, x, v, door })), walkers: motion.walkers.map(({ id, x, y, state, chair }) => ({ id, x, y, state, chair })), lady: motion.lady && { x: motion.lady.x, y: motion.lady.y, dir: motion.lady.dir, state: motion.lady.state, phase: motion.lady.phase }, birds: motion.birds.map(({ id, kind, x, y, state, on }) => ({ id, kind, x, y, state, on })), sites: motion.sites.length, cranes: motion.cranes.length, balconies: around.balconies.length, stops: around.stops.length, crossings: around.crossings.length }),
+  motion: () => ({ pace: ui.pace, t: motion.t, vehicles: motion.vehicles.map(({ id, kind, lane, x, v, door }) => ({ id, kind, lane, x, v, door })), walkers: motion.walkers.map(({ id, x, y, state, chair }) => ({ id, x, y, state, chair })), lady: motion.lady && { x: motion.lady.x, y: motion.lady.y, dir: motion.lady.dir, state: motion.lady.state, phase: motion.lady.phase }, birds: motion.birds.map(({ id, kind, x, y, state, on }) => ({ id, kind, x, y, state, on })), sites: motion.sites.length, cranes: motion.cranes.length, trucks: motion.trucks.map(({ kind, x, dir, state }) => ({ kind, x, dir, state })), wrapped: works.size, balconies: around.balconies.length, stops: around.stops.length, crossings: around.crossings.length }),
   folk: () => folk(motion, around, PACES[ui.pace]).map(({ kind, x, y, pose }) => ({ kind, x, y, pose })), crew: () => { const c = crew(motion, around); return { men: c.men.length, hoists: c.hoists.length }; },
   saved: () => saved.length, fits: () => here().fits.map((f) => ({ ...f })),
   signs: () => depths.flatMap((d) => d.items.filter((i) => i.words).map((i) => i.words)),

@@ -2,7 +2,7 @@
 // anything still going up.
 import { PIECES } from '../core/pieces.js';
 import { WIDTH } from '../core/city.js';
-import { reveal, siteParts, siteState, supportGrow, popIn, popOut } from '../core/sequence.js';
+import { reveal, siteParts, siteState, supportGrow, popIn, popOut, wrapState } from '../core/sequence.js';
 import { unit } from '../core/random.js';
 import { RISE, SCALE, HAZE, GHOST, layerCamera } from '../core/layers.js';
 import { SKY_AT, daylight, MORNING } from '../core/daylight.js';
@@ -45,12 +45,35 @@ export function drawScene(r, scene, now) {
     const { w, h } = PIECES[name];
     for (let y = y0; y < y1 - 0.001; y += h) sprite(name, x - w / 2, y, w, h, undefined, alpha, Math.min(1, (y1 - y) / h));
   }
+  /** Scaffold and covers round whatever on this row is still being worked on. */
+  function wrapped(n) {
+    if (!scene.works?.size) return;
+    const member = `${scene.siteMaterial}-member`; const thick = PIECES[member].h * 0.8;
+    for (const [cell, q] of scene.works) {
+      const at = scene.cellXY(cell); if (!at || at.layer !== n || !seen(at.x - 0.2, at.y, 1.4, 1.4)) continue;
+      const s = wrapState(q.born, q.last, now); if (!s) continue;
+      const { x, y } = at;
+      // green mesh for the most part, a blue or an orange tarp here and there, and now and then a bay left open
+      const u = unit('wrap', x, y); const tint = u < 0.62 ? undefined : u < 0.8 ? { r: 120, g: 165, b: 255 } : u < 0.9 ? { r: 255, g: 150, b: 90 } : null;
+      if (tint !== null && s.cover > 0.01) {
+        panel('cloth', x + 0.02, y, x + 0.98, y + s.cover * 0.98, 0.86, tint);
+        // (its loose top edge)
+        strip('plank', x + 0.02, y + s.cover * 0.98, x + 0.98, y + s.cover * 0.98, 0.5, 0.035);
+      }
+      if (s.up <= 0.01) continue;
+      for (const side of [0.03, 0.97]) strip(member, x + side, y, x + side, y + 1.1 * s.up, 0.95, thick);
+      strip('plank', x - 0.04, y + 0.03, x + 0.04 + 1.0 * s.up, y + 0.03, 0.95);
+      if (s.up > 0.55) { strip(member, x, y + 0.52, x + 1, y + 0.52, 0.9, thick * 0.8); strip(member, x + 0.03, y + 0.04, x + 0.97, y + 0.52, 0.8, thick * 0.55); }
+      if (s.up > 0.9 && !scene.works.has(scene.above?.(cell))) { strip('plank', x - 0.04, y + 1.05, x + 1.04, y + 1.05, 0.95); strip('rail', x, y + 1.28, x + 1, y + 1.28, 0.8, 0.07); }
+    }
+  }
+
   /** A repeating panel over a rectangle. */
-  function panel(name, x0, y0, x1, y1, alpha) {
+  function panel(name, x0, y0, x1, y1, alpha, tint = undefined) {
     const p = places[name]; const { w, h } = PIECES[name];
     for (let x = x0; x < x1 - 0.001; x += w) for (let y = y1; y > y0 + 0.001; y -= h) {
       const wide = Math.min(w, x1 - x); const tall = Math.min(h, y - y0);
-      r.quad(X(x), Y(y), X(x + wide), Y(y), X(x + wide), Y(y - tall), X(x), Y(y - tall), p.u0, p.v0, p.u0 + (p.u1 - p.u0) * (wide / w), p.v0 + (p.v1 - p.v0) * (tall / h), undefined, alpha);
+      r.quad(X(x), Y(y), X(x + wide), Y(y), X(x + wide), Y(y - tall), X(x), Y(y - tall), p.u0, p.v0, p.u0 + (p.u1 - p.u0) * (wide / w), p.v0 + (p.v1 - p.v0) * (tall / h), tint, alpha);
     }
   }
   const solid = (x, y, w, h, colour, alpha) => r.fade(X(x), Y(y + h), w * z, h * z, rgb(colour), rgb(colour), alpha);
@@ -205,6 +228,7 @@ export function drawScene(r, scene, now) {
     things(false);
     // ---- buildings drawn with the Pen or Quick stand in front of the blocks of their layer ----
     scene.drawn?.(r, n);
+    wrapped(n);
     if (n === 0) movers?.onWalls();
     things(true);
     if (n === 0) movers?.road();

@@ -192,6 +192,7 @@ export function fromData(data, down = false) {
   // remembered choices: what each may hold is checked again where it is used
   for (const [k, v] of Object.entries(data.prefs && typeof data.prefs === 'object' ? data.prefs : {})) {
     if (k.startsWith('l:') && typeof v === 'string') city.prefs.set(k, v);
+    else if (k.startsWith('w:') && typeof v === 'string' && v) city.prefs.set(k, v.slice(0, 28));
     else if (k.startsWith('s:') && v && typeof v === 'object') city.prefs.set(k, Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'string' || Number.isInteger(x))));
   }
   for (const c of data.cells) {

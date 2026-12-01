@@ -254,6 +254,15 @@ In this order:
 - **Ibis eating out of bins; fewer wheelchairs, keeping the older lady.** Built that day.
 - Open: whether what is built down a side street should show from the Main Street, and side streets off side streets.
 
+### Asked for later on 1 December 2026
+
+- Built that day (not yet published when noted): lamp light without dots; your own words on any sign; scaffold and covers while building; work trucks; smaller people; a population ticker; the page updating itself.
+- **Godot is parked.** You want to finish the artwork.
+
+### Next: houses, parks and small buildings (asked for, not started)
+
+Australian post-war houses of the 1940s to 1970s filling the lower areas, small parks, and other small building types, with the painting sheets updated. Research is in `RESEARCH-houses.md`. Settle before building: how a house is placed (a whole house at a time, or bay by bay), which types come first, and whether front yards come with them.
+
 ### Phase 7: Keeping and sharing
 
 **You can try:**
@@ -266,7 +275,7 @@ In this order:
 
 **You can try:**
 - A slider from morning to night, or let it run.
-- Windows and lamps light up with dotted glow; shops open and close by the hour.
+- Windows and lamps light up with a soft glow (dotted at first; changed to smooth on 1 December 2026, as the dots did not work); shops open and close by the hour.
 - A summer storm: rolling cloud, rain, lightning and a wet, reflecting street.
 
 **Sprite sheet:** lamp glow, storm clouds and lightning, added in empty slots.

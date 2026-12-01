@@ -34,7 +34,15 @@ const end = html.lastIndexOf('</body>');
 html = `${html.slice(0, end)}<script>
 // Offline cache, only where the browser allows it (HTTPS, or localhost). Without it the app still runs.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  // A page left open (or brought back from the home screen) asks for a newer version, and moves to it by itself. The
+  // city is saved as the page is left, so nothing is lost. (Not on the very first visit, when there is no old copy.)
+  var had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function () { if (had) location.reload(); had = true; });
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update().catch(function () {}); });
+    }).catch(function () {});
+  });
 }
 </script>
 ${html.slice(end)}`;

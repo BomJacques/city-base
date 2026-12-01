@@ -6,6 +6,10 @@ import { unit } from './random.js';
 import { box } from './shapes.js';
 import { streetAt, MORNING } from './daylight.js';
 
+/** Trucks that come to a building site: where each stands (by the kerb), how fast it drives, from how far off, and
+ *  the blocks put up before a second one is sent. */
+export const TRUCKS = { kerb: -1.16, speed: 2.4, from: 12, second: 6, most: 4, linger: 3 };
+export const TRUCK_KINDS = { 'truck-flatbed': 2.4, 'truck-mixer': 2.4, 'truck-tipper': 2.3 };
 /** How busy each setting is, beside Steady. Still holds everything where it is. */
 export const PACES = { still: 0, calm: 0.45, steady: 1, busy: 1.9 };
 
@@ -27,6 +31,9 @@ export const lamp = (x, t) => { const at = (t + unit('lights', x) * ROUND) % ROU
 /** Footpath rows (two, so that people pass one another) and how long a step is. */
 export const ROWS = [-0.16, -0.33];
 export const STEP = 0.17;
+/** How large people are drawn beside the first stand-ins: a little smaller, to suit the height of a floor. Their steps
+ *  shorten with them. */
+export const PEOPLE_SIZE = 0.85;
 const MOST_WALKERS = 44;
 
 export const BIRD_KINDS = ['ibis', 'pigeon', 'magpie', 'lorikeet'];
@@ -85,7 +92,7 @@ export function worldOf(dressed, city) {
 /** How high a point of a wire is, part of the way along it. */
 export const wireHeight = (wire, x) => { const t = clamp((x - wire.x0) / (wire.x1 - wire.x0), 0, 1); return wire.y + wire.h * (1 - (0.04 + 0.52 * t * (1 - t)) / 0.4); };
 
-export const createMotion = (seed = 1) => ({ seed, n: 0, t: 0, next: 1, filled: false, day: streetAt(MORNING), vehicles: [], walkers: [], birds: [], sites: [], cranes: [], looks: [], spawnIn: [0, 0] });
+export const createMotion = (seed = 1) => ({ seed, n: 0, t: 0, next: 1, filled: false, day: streetAt(MORNING), vehicles: [], walkers: [], birds: [], sites: [], cranes: [], trucks: [], looks: [], spawnIn: [0, 0] });
 const rand = (m) => unit('move', m.seed, m.n++);
 const between = (m, a, b) => a + rand(m) * (b - a);
 const one = (m, list) => list[Math.floor(rand(m) * list.length)];
@@ -218,7 +225,7 @@ function ladysDay(m, dt) {
   // (a look over the shoulder now and then, to see the way)
   a.glance = m.t % 5.2 < 1.2;
   const was = a.phase; const next = was + dt / STROKE.time;
-  const moved = next < 1 ? rolledBy(next) - rolledBy(was) : STRIDE - rolledBy(was) + rolledBy(next - 1);
+  const moved = (next < 1 ? rolledBy(next) - rolledBy(was) : STRIDE - rolledBy(was) + rolledBy(next - 1)) * PEOPLE_SIZE;
   a.x += a.dir * moved; a.rolled += moved; a.phase = next % 1;
   if (next < 1) return;
   if ((a.x - a.home) * a.dir > HOME_ROOM || (a.dir > 0 ? a.x > WIDTH - 1 : a.x < 1)) { a.state = 'rest'; a.timer = 0; a.until = between(m, 2, 4); a.turn = true; }
@@ -232,7 +239,7 @@ function people(m, dt, world, pace) {
     p.timer += dt;
     if (p.state !== 'board' && p.state !== 'leave') p.fade = Math.min(1, p.fade + dt / 0.6);
     if (p.state === 'walk') {
-      const was = p.x; const step = p.speed * dt; p.x += p.dir * step; p.gone += step; p.phase = (p.phase + step / (STEP * 2)) % 1;
+      const was = p.x; const step = p.speed * dt; p.x += p.dir * step; p.gone += step; p.phase = (p.phase + step / (STEP * 2 * PEOPLE_SIZE)) % 1;
       if ((p.x < lo && p.dir < 0) || (p.x > hi && p.dir > 0)) p.dir = -p.dir;
       const passed = (x) => (was - x) * (p.x - x) <= 0;
       // some stop for the bus, some cross over
@@ -253,7 +260,7 @@ function people(m, dt, world, pace) {
       const c = world.crossings.find((q) => q.x === p.at);
       if (!c || p.timer > 40) p.state = 'walk'; else if (p.timer > 0.6 && safeToCross(m, c)) p.state = 'cross';
     } else if (p.state === 'cross') {
-      p.y += (p.up ? 1 : -1) * dt * 0.46; p.phase = (p.phase + (dt * 0.46) / (STEP * 2)) % 1;
+      p.y += (p.up ? 1 : -1) * dt * 0.46; p.phase = (p.phase + (dt * 0.46) / (STEP * 2 * PEOPLE_SIZE)) % 1;
       if (p.up && p.y >= ROWS[1]) { p.y = ROWS[1]; p.state = 'walk'; p.up = false; } else if (!p.up && p.y < -2.45) p.fade = -1;
     } else if (p.state === 'leave') {
       p.fade -= dt / 0.6; p.x += p.dir * p.speed * dt * 0.3;
@@ -418,6 +425,32 @@ export function noticed(m, spots) {
 }
 const topOf = (world, x0, x1) => { let top = 0; for (let x = Math.floor(x0); x <= Math.floor(x1); x++) top = Math.max(top, world.heights.get(x) ?? 0); return top; };
 
+/** Trucks drive in to a site with something going up, stand at the kerb while the work lasts, and drive off. */
+function haul(m, dt, world) {
+  for (const s of m.sites) {
+    if (s.count < 2 || m.t - s.born < 0.8 || m.t - s.last > WORKERS_STAY) continue;
+    const here = m.trucks.filter((q) => q.site === s.id);
+    const wanted = s.count >= TRUCKS.second ? 2 : 1;
+    if (here.length >= wanted || m.trucks.length >= TRUCKS.most) continue;
+    // the first brings materials from the left; a second, for a bigger job, comes from the right with concrete or fill
+    const side = here.some((q) => q.dir > 0) ? -1 : 1; const kind = !here.length ? 'truck-flatbed' : unit('truck', s.id) < 0.6 ? 'truck-mixer' : 'truck-tipper';
+    const stop = clamp(side > 0 ? s.x0 - 1.3 : s.x1 + 2.3, 1.3, WIDTH - 1.3);
+    m.trucks.push({ id: m.next++, site: s.id, kind, dir: side, x: stop - side * TRUCKS.from, stop, state: 'come', rolled: 0, gone: 0, alpha: 0 });
+  }
+  for (const q of m.trucks) {
+    const site = m.sites.find((s) => s.id === q.site);
+    const done = !site || m.t - site.last > WORKERS_STAY + TRUCKS.linger;
+    if (q.state === 'come') {
+      // easing to a stop
+      const left = (q.stop - q.x) * q.dir; const step = Math.min(left, Math.max(0.35, Math.min(TRUCKS.speed, left * 1.2)) * dt);
+      q.x += q.dir * step; q.rolled += step; q.alpha = Math.min(1, q.alpha + dt / 0.5);
+      if (left - step < 0.005) { q.x = q.stop; q.state = 'there'; }
+    } else if (q.state === 'there') { if (done) q.state = 'go'; }
+    else { const v = Math.min(TRUCKS.speed, 0.4 + q.gone * 1.1) * dt; q.x += q.dir * v; q.rolled += v; q.gone += v; if (q.gone > TRUCKS.from - 1) q.alpha -= dt / 0.6; }
+  }
+  m.trucks = m.trucks.filter((q) => q.state !== 'go' || q.alpha > 0);
+}
+
 function works(m, dt, world) {
   m.looks = m.looks.filter((l) => l.until > m.t);
   // a site whose building has all been taken away again is over
@@ -514,5 +547,5 @@ export function step(m, dt, world, pace = 1, hour = null, focus = null) {
   // (the first building on an empty street brings its own people and birds along, at their own speed)
   if (!(dt > 0) || !(pace > 0)) return;
   m.t += dt;
-  traffic(m, dt, world, pace); people(m, dt, world, pace); ladysDay(m, dt); birds(m, dt, world, pace); works(m, dt, world);
+  traffic(m, dt, world, pace); people(m, dt, world, pace); ladysDay(m, dt); birds(m, dt, world, pace); works(m, dt, world); haul(m, dt, world);
 }

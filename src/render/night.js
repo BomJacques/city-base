@@ -56,7 +56,8 @@ export function createNight() {
       const lamp = LAMPS[p];
       if (lamp) {
         const x = it.x + it.w * (it.flip ? 1 - lamp[0] : lamp[0]); const y = it.y + it.h * (1 - lamp[1]); const far = lamp[2];
-        halo(x, y, far * 1.5, far * 1.5, LAMP, lamps * 0.34, 'glow-dots'); halo(x, y, far, far, LAMP, lamps * 0.42); halo(x, y, 0.2, 0.2, SIGN, lamps * 0.9);
+        // (a wide faint bloom, a warmer middle and the bulb itself: all smooth)
+        halo(x, y, far * 1.9, far * 1.9, LAMP, lamps * 0.16); halo(x, y, far, far, LAMP, lamps * 0.46); halo(x, y, 0.2, 0.2, SIGN, lamps * 0.9);
         // (a pool of light on the ground under a street lamp)
         if (p === 'street-lamp') halo(x, -0.18, 2.6, 0.8, LAMP, lamps * 0.4);
       } else if (p.startsWith('show-')) shine(p, it.x, it.y, it.w, it.h, LAMP, lamps * 0.5, it.flip);

@@ -38,6 +38,19 @@ export function siteParts(x, y) {
   ];
 }
 
+/** After the quick work of a new block, its building stays wrapped in scaffold and covers while work goes on round it:
+ *  hold: seconds after the last block nearby; off: how long the covers take to come down; near: how many bays off
+ *  still counts as the same job; most: the largest change that is wrapped at all (a whole street at once is not). */
+export const WRAP = { hold: 9, off: 1.6, near: 4, most: 150, rise: 0.8 };
+/** How a wrapped block looks at a time: born, when it went in; last, when anything last went in near it. Returns
+ *  { up: how far the scaffold has risen (0 to 1), cover: how much of the cover is still on, from the foot (0 to 1) },
+ *  or null once it is all down. */
+export function wrapState(born, last, now) {
+  const down = (now - last - WRAP.hold) / WRAP.off; if (down >= 1) return null;
+  const up = clamp01((now - born - 0.35) / WRAP.rise); const cover = clamp01((now - born - 0.7) / WRAP.rise) * (1 - clamp01(down * 1.35));
+  return { up: up * (1 - clamp01((down - 0.55) / 0.45)), cover };
+}
+
 /** A temporary part at a given age: { grow: how much of its length, alpha }, or null if not there. */
 export function siteState(part, age) {
   if (age < part.up || age > part.down + 0.28) return null;

@@ -26,6 +26,8 @@ export const PIECES = {
   // ---- wheels, bus doors and crossing lamps; vehicles seen from their other side ----
   'wheel-spin': M(0.15, 0.15, 0.075, 0.075), 'ride-bicycle': M(0.8, 0.43, 0.4, 0.43, { tint: true, scale: 0.7 }), 'car-bus-back': M(4, 1.4, 2, 1.4, { scale: 0.34 }), 'car-taxi-back': M(2, 0.84, 1, 0.84, { scale: 0.45 }),
   'bus-doorway': M(0.56, 0.82, 0, 0.82, { scale: 0.45 }), 'bus-leaf': M(0.28, 0.82, 0, 0.82, { scale: 0.45 }), 'lamp-amber': M(0.15, 0.15, 0.075, 0.075, { scale: 0.5 }), 'lamp-green': M(0.15, 0.15, 0.075, 0.075, { scale: 0.5 }), 'lamp-off': M(0.15, 0.15, 0.075, 0.075, { scale: 0.5 }),
+  // ---- work trucks, facing right: wheels are drawn on ----
+  'truck-flatbed': M(2.4, 0.96, 1.2, 0.96, { scale: 0.5 }), 'truck-mixer': M(2.4, 1.2, 1.2, 1.2, { scale: 0.5 }), 'truck-tipper': M(2.3, 1.0, 1.15, 1.0, { scale: 0.5 }),
   // ---- birds ----
   'ibis-body': M(0.32, 0.18, 0.17, 0.12), 'ibis-neck': M(0.2, 0.22, 0.035, 0.2), 'ibis-leg': M(0.07, 0.15, 0.02, 0.012), 'ibis-wing': M(0.27, 0.18, 0.23, 0.045),
   // (what an ibis has pulled out of a bin, lying at its foot)
@@ -134,8 +136,8 @@ export const PIECES = {
   // street and sky
   footpath: P(1, 0.42, { tile: 'x' }), kerb: P(1, 0.14, { tile: 'x' }), road: P(2, 1.5, { scale: 0.5, tile: 'x' }), cloud: P(4, 1, { scale: 0.25 }),
   dust: P(0.5, 0.5, { scale: 0.5 }), white: P(0.1, 0.1, { tile: 'xy' }),
-  // light after dark: a soft glow, the same in dots, a headlamp's beam and the moon
-  glow: P(1, 1, { scale: 0.14 }), 'glow-dots': P(1, 1, { scale: 0.28 }), beam: P(2.2, 0.6, { scale: 0.1 }), moon: P(1, 1, { scale: 0.24 }),
+  // light after dark: a soft glow, a headlamp's beam and the moon
+  glow: P(1, 1, { scale: 0.14 }), beam: P(2.2, 0.6, { scale: 0.1 }), moon: P(1, 1, { scale: 0.24 }),
 };
 /** Pieces with glass: each also gets a picture of the light that comes out of it at night, named 'lit-' and its name. */
 export const LIT = [

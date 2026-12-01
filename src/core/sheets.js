@@ -25,7 +25,7 @@ export const TYPES = [
   ['2 Shops', 'Shop windows and signs', /^(show-|sign-|advert-)/],
   ['3 Street', 'Street things', /^(street-|foot-|footpath|post-|bus-stop|power-|kerb|road)/],
   ['3 Street', 'Trees', /^tree-/],
-  ['4 Vehicles', 'Vehicles and lamps', /^(car-|wheel-spin|ride-bicycle|bus-|lamp-(amber|green|off))/],
+  ['4 Vehicles', 'Vehicles and lamps', /^(car-|truck-|wheel-spin|ride-bicycle|bus-|lamp-(amber|green|off))/],
   ['5 People', 'People and wheelchairs', /^(p-|wc-|pc-)/, 4],
   ['6 Birds', 'Birds', /^(ibis|magpie|pigeon|lorikeet)/, 4],
   ['7 Construction', 'Scaffolding cranes and hoists', /^(steel-|timber-|iron-|plank$|rail$|ladder$|cloth$|crane-|hoist-)/],

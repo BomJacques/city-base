@@ -3,10 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCity, addBlock, clearAll, toData, fromData } from '../src/core/city.js';
 import { dress } from '../src/core/dress.js';
+import { bigCity } from '../src/core/examples.js';
 import { findThings, POLE_EVERY } from '../src/core/near.js';
 import { findLinks } from '../src/core/links.js';
 import { SIGNS, TRADES, DISPLAYS, FRONTS, LINKS, LINK_NAMES, PIECE_NAMES, STYLES } from '../src/core/styles.js';
-import { GROUPS, stand, isAction, nameShop, shopAt, isShop, isKind, tradeOf, painted, addThing, turnThing, moveThing, removeThing, openShop, thingAt, ownAt, spacing } from '../src/core/street.js';
+import { signLines, signAt, writeSign, GROUPS, stand, isAction, nameShop, shopAt, isShop, isKind, tradeOf, painted, addThing, turnThing, moveThing, removeThing, openShop, thingAt, ownAt, spacing } from '../src/core/street.js';
 import { PIECES } from '../src/core/pieces.js';
 import { DRAWN } from '../src/art/standin.js';
 import { createHistory } from '../src/core/history.js';
@@ -196,3 +197,26 @@ test('the picture sheet packs pieces without overlap', () => {
   for (const [i, a] of list.entries()) { assert.ok(a.x >= 10 && a.x + a.w <= 4086 && a.y + a.h <= 4086); for (const b of list.slice(i + 1)) assert.ok(a.x + a.w + 20 <= b.x || b.x + b.w + 20 <= a.x || a.y + a.h + 20 <= b.y || b.y + b.h + 20 <= a.y, `${a.name} ${b.name}`); }
   assert.equal(arrange([{ name: 'big', w: 5000, h: 10 }], 4096), false);
 });
+
+test('billboards, painted walls and street signs take your own words, keep them, and give the old ones back', () => {
+  assert.deepEqual(signLines("Big Dave's Meat Pies"), ["Big Dave's", 'Meat Pies']); assert.deepEqual(signLines('PIES'), ['', 'PIES']);
+  assert.deepEqual(signLines('  Dave  / hot pies '), ['Dave', 'hot pies']); assert.ok(signLines('x'.repeat(80))[1].length <= 28);
+  // a big city has billboards and painted walls of its own; a street sign is put down
+  const city = createCity(); bigCity(city); addThing(city, 'post-street', 3);
+  // (many separate rows of shops: one of their designs carries a painted wall)
+  for (let x = 1; x + 6 < 96; x += 8) for (let y = 0; y < 4; y++) for (let k = x; k < x + 6; k++) addBlock(city, k, y, 'brick', 1);
+  for (const c of city.cells.values()) if (c.layer === 1) city.prefs.set('s:1:brick:' + c.wing, { facade: STYLES.brick.designs.findIndex((d) => d.name === 'Painted signwall') });
+  let layer = 0; const items = () => dress(city, layer).items; const first = (re) => { for (layer of [0, 1]) { const found = items().find((i) => re.test(i.piece) && i.sign); if (found) return found; } return null; };
+  for (const re of [/^hoarding-/, /^advert-/, /^post-street$/]) {
+    const sign = first(re); assert.ok(sign, `${re}`); assert.equal(sign.words, undefined);
+    assert.equal(signAt(items(), sign.x + sign.w / 2, sign.y + sign.h / 2)?.sign, sign.sign);
+    const changes = writeSign(city, sign.sign, '  My   own words  '); assert.equal(changes.length, 1);
+    assert.equal(items().find((i) => i.sign === sign.sign).words, 'My own words');
+    assert.equal(writeSign(city, sign.sign, 'My own words').length, 0, 'the same again is no change');
+    const back = fromData(JSON.parse(JSON.stringify(toData(city)))); assert.equal(dress(back, layer).items.find((i) => i.sign === sign.sign)?.words, 'My own words', `${re} saved`);
+    const history = createHistory(); history.add(writeSign(city, sign.sign, '')); assert.equal(items().find((i) => i.sign === sign.sign).words, undefined);
+    history.undo(city); assert.equal(items().find((i) => i.sign === sign.sign).words, 'My own words');
+  }
+  assert.deepEqual(writeSign(city, 'x:nothing', 'a'), []); assert.deepEqual(writeSign(city, 't:99999', 'a'), []); assert.equal(signAt(items(), -50, -50), null);
+});
+

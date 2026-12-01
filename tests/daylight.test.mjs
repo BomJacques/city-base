@@ -101,6 +101,6 @@ test('late at night the street is quiet and the birds are roosting; by morning i
 
 test('every piece with glass has a night picture, and the lights are drawn', () => {
   assert.deepEqual(LIT.filter((n) => !PIECES[n] || !DRAWN.includes(n)), []);
-  assert.ok(['glow', 'glow-dots', 'beam', 'moon'].every((n) => PIECES[n] && DRAWN.includes(n)));
+  assert.ok(['glow', 'beam', 'moon'].every((n) => PIECES[n] && DRAWN.includes(n)));
   assert.equal(new Set(LIT).size, LIT.length); assert.ok(SIGNS.length === TRADES.length);
 });

@@ -220,6 +220,8 @@ export function dress(city, layer = 0, closed = null) {
     return (0.9 + 0.18 * mix) * (0.95 + 0.05 * Math.min(1, y / 2));
   };
   const place = (cell, piece, px, py, z, stage, tint = null, flip = false) => { const it = { piece, x: px, y: py, w: PIECES[piece].w, h: PIECES[piece].h, tint, z, stage, cell }; if (flip) it.flip = true; items.push(it); return it; };
+  /** A sign that can be written on: remembers by what, and reads your words if it has some. */
+  const writable = (it, by) => { it.sign = by; const said = city.prefs.get(by); if (typeof said === 'string' && said) it.words = cleanName(said); };
   /** A section's wall colour, as the years have left it. */
   const faded = (base, w) => { const [light_, dirt] = FADE[w.wear]; return blend(tone(base, w.tone * light_), '#8f877a', dirt); };
   const wallColour = (c) => { const w = sections.get(sectionKey(c)).look; return faded(STYLES[c.style].walls[w.colour], w); };
@@ -469,7 +471,7 @@ export function dress(city, layer = 0, closed = null) {
     // a signwall design carries a painted advert across the bays it leaves blank
     if (style === 'brick' && look.d.pattern === 'field' && look.top >= 2 && x1 - x0 >= 3) {
       const wide = Math.min(1.8, x1 - x0 - 2); const high = own.find((c) => c.y === 1 && c.x === x0 + 1);
-      if (high && wide >= 0.9) { const it = place(key(layer, high.x, high.y), ADVERTS[Math.floor(unit('advert', wing) * ADVERTS.length)], (x0 + x1 - wide) / 2, 1.08, 26, 3); it.w = wide; it.h = wide * 0.44; }
+      if (high && wide >= 0.9) { const it = place(key(layer, high.x, high.y), ADVERTS[Math.floor(unit('advert', wing) * ADVERTS.length)], (x0 + x1 - wide) / 2, 1.08, 26, 3); it.w = wide; it.h = wide * 0.44; writable(it, `w:ad:${layer}:${wing}`); }
     }
   }
 
@@ -498,7 +500,7 @@ export function dress(city, layer = 0, closed = null) {
         const under = items.filter((i) => /^(top|core-top)/.test(i.piece) && i.x < l.x1 - 0.1 && i.x + i.w > l.x0 + 0.1 && i.y > l.y - 0.5 && i.y < l.y + 0.5);
         const high = under.length ? under.map((i) => i.y + i.h) : [l.y + 0.2];
         const bx = (l.x0 + l.x1) / 2 - piece.w / 2; const foot = Math.min(...high) - 0.1; const stand_ = Math.max(...high) - 0.1;
-        add(l.choice, bx, stand_, z);
+        writable(add(l.choice, bx, stand_, z), `w:${l.id}`);
         // raised over a stair head or a pediment, its legs carry on down to the parapet
         if (stand_ - foot > 0.05) for (const leg of [0.16, 0.86, 1.56]) { const it = add('post', bx + leg, foot, z - 0.1); it.h = stand_ - foot + 0.04; }
         continue;
@@ -512,7 +514,7 @@ export function dress(city, layer = 0, closed = null) {
       }
       // things on a roof stay on their own side of an alley
       if (kit || ['aerial', 'garden', 'terrace'].includes(l.type)) for (let i = before; i < items.length; i++) squeeze(items[i], Math.floor(items[i].x + items[i].w / 2));
-      if (along) for (let i = before; i < items.length; i++) items[i].front = true;
+      if (along) for (let i = before; i < items.length; i++) { items[i].front = true; if (items[i].piece === 'post-street') writable(items[i], `w:${l.id}`); }
       continue;
     }
     for (let x = l.x0; x < l.x1; x++) {
@@ -529,7 +531,11 @@ export function dress(city, layer = 0, closed = null) {
   for (const t of placed) {
     const at_ = stand(t.kind); const k = `t:${t.id}`;
     const add = (piece, px, py, z, w, h, tint = null, flip = false) => { const it = place(k, piece, px, py, z, 3, tint, flip); if (w) it.w = w; if (h) it.h = h; it.front = true; it.kept = true; return it; };
-    if (!isShop(t.kind)) { add(t.kind, t.x - at_.w / 2, at_.y, at_.z, 0, 0, painted(t.kind) ? PAINTS[t.look % PAINTS.length] : null, t.flip); continue; }
+    if (!isShop(t.kind)) {
+      const it = add(t.kind, t.x - at_.w / 2, at_.y, at_.z, 0, 0, painted(t.kind) ? PAINTS[t.look % PAINTS.length] : null, t.flip);
+      if (t.kind === 'post-street') { it.sign = `t:${t.id}`; if (t.name) it.words = cleanName(t.name); }
+      continue;
+    }
     // a shop front of its own: two bays of window, an awning and the sign
     const left = t.x - SHOP_WIDE / 2; const trade = TRADES[tradeOf(t.kind)]; const half = SHOP_WIDE / 2;
     for (const [i, open] of [FRONTS[t.look % FRONTS.length], 'gnd-shop-split'].entries()) {

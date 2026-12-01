@@ -3,7 +3,7 @@
 // its drawing helpers. Names and headlines are invented: no real brands or mastheads.
 import { unit } from '../core/random.js';
 
-export function drawStreet(DRAW, { words, board, shadow, light, FRAME, FRAME_SHADE, INK, SERIF }) {
+export function drawStreet(DRAW, { words, board, shadow, light, FRAME, FRAME_SHADE, INK, SERIF, LETTERING }) {
   const any = (list, ...seed) => list[Math.floor(unit(...seed) * list.length)];
   const arc = (g, x, y, r, a, b, colour, width) => { const c = g.c; c.strokeStyle = colour; c.lineWidth = width; c.beginPath(); c.arc(x, y, r, a, b); c.stroke(); };
   const oval = (g, x, y, rx, ry, fill, turn = 0) => { const c = g.c; c.fillStyle = fill; c.beginPath(); c.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2); c.fill(); };
@@ -227,10 +227,13 @@ export function drawStreet(DRAW, { words, board, shadow, light, FRAME, FRAME_SHA
 
   // ---- signs on posts ----
   const post = (g, x, y, h) => { g.rect(x - 0.018, y, 0.036, h - y, '#7d8890'); g.rect(x - 0.018, y, 0.012, h - y, '#c2cccf'); };
-  DRAW['post-street'] = (g) => {
-    post(g, 0.4, 0.06, 1.3); for (const [y, x, text] of [[0.05, 0.03, 'LONGLAND ST'], [0.21, 0.13, 'FERN LANE']]) { g.rect(x, y, 0.66, 0.13, '#234a38'); g.rect(x + 0.012, y + 0.012, 0.636, 0.106, '#2f6248'); words(g, text, x + 0.33, y + 0.07, 0.072, '#f4f0e0', 0.6, 800); }
+  // (a name of your own takes one blade; with a slash, two)
+  LETTERING['post-street'] = (g, lines, typed) => {
+    const names = typed.includes('/') ? lines : [typed];
+    post(g, 0.4, 0.06, 1.3); for (const [i, [y, x]] of [[0.05, 0.03], [0.21, 0.13]].entries()) { if (!names[i]) continue; g.rect(x, y, 0.66, 0.13, '#234a38'); g.rect(x + 0.012, y + 0.012, 0.636, 0.106, '#2f6248'); words(g, names[i], x + 0.33, y + 0.07, 0.072, '#f4f0e0', 0.6, 800); }
     g.disc(0.4, 0.04, 0.026, '#c2cccf');
   };
+  DRAW['post-street'] = (g) => LETTERING['post-street'](g, ['LONGLAND ST', 'FERN LANE'], 'LONGLAND ST / FERN LANE');
   DRAW['post-lights'] = (g) => {
     post(g, 0.15, 0.5, 1.75); g.rect(0.02, 0.04, 0.26, 0.58, '#d9b445'); g.rect(0.055, 0.075, 0.19, 0.51, '#1d1f28');
     for (const [y, f] of [[0.17, '#e8503f'], [0.33, '#6a5528'], [0.49, '#245a3f']]) { g.disc(0.15, y, 0.062, f); arc(g, 0.15, y, 0.07, Math.PI * 1.05, Math.PI * 1.95, '#3a3d48', 0.026); }
@@ -295,13 +298,16 @@ export function drawStreet(DRAW, { words, board, shadow, light, FRAME, FRAME_SHA
   DRAW['in-person'] = (g) => { g.disc(0.12, 0.085, 0.055, '#d6a884'); oval(g, 0.115, 0.055, 0.058, 0.038, '#5a3a2a', -0.2); g.poly([[0.02, 0.32], [0.045, 0.19], [0.095, 0.15], [0.145, 0.15], [0.2, 0.19], [0.22, 0.32]], '#7d9aa8'); };
 
   // ---- hoardings on the roofs: invented goods ----
-  for (const [name, back, ink, top, big] of [['paint', '#2f6a7a', '#f6e7b8', 'KOOKABURRA', 'PAINTS'], ['soap', '#c9694a', '#fdf0d4', 'SUNDOWN', 'SOAP'], ['drink', '#d9b23f', '#2d4a38', 'LORIKEET', 'LEMONADE']]) DRAW[`hoarding-${name}`] = (g) => {
-    for (const x of [0.18, 0.88, 1.58]) { g.rect(x, 0.7, 0.045, 0.35, '#4a4650'); g.line(x + 0.02, 0.74, x + 0.28 > 1.78 ? x - 0.24 : x + 0.28, 1.03, '#4a4650', 0.018); }
-    g.rect(0.02, 0.02, 1.76, 0.74, '#e9e0c8'); g.rect(0.065, 0.065, 1.67, 0.65, back); g.rect(0.02, 0.76, 1.76, 0.035, '#6a6258');
-    words(g, top, 0.9, 0.24, 0.2, ink, 1.5, 800, SERIF); words(g, big, 0.9, 0.52, 0.28, ink, 1.52, 800);
-    g.fleck(name, 60, 0.07, 0.07, 1.66, 0.62, 'rgba(240, 232, 214, 0.4)', 0.025);
-    for (const x of [0.45, 1.35]) { g.rect(x - 0.012, 0, 0.024, 0.05, '#4a4650'); g.rect(x - 0.05, 0, 0.1, 0.025, '#8a8590'); }
-  };
+  for (const [name, back, ink, top, big] of [['paint', '#2f6a7a', '#f6e7b8', 'KOOKABURRA', 'PAINTS'], ['soap', '#c9694a', '#fdf0d4', 'SUNDOWN', 'SOAP'], ['drink', '#d9b23f', '#2d4a38', 'LORIKEET', 'LEMONADE']]) {
+    LETTERING[`hoarding-${name}`] = (g, [above, below]) => {
+      for (const x of [0.18, 0.88, 1.58]) { g.rect(x, 0.7, 0.045, 0.35, '#4a4650'); g.line(x + 0.02, 0.74, x + 0.28 > 1.78 ? x - 0.24 : x + 0.28, 1.03, '#4a4650', 0.018); }
+      g.rect(0.02, 0.02, 1.76, 0.74, '#e9e0c8'); g.rect(0.065, 0.065, 1.67, 0.65, back); g.rect(0.02, 0.76, 1.76, 0.035, '#6a6258');
+      if (above && below) { words(g, above, 0.9, 0.24, 0.2, ink, 1.5, 800, SERIF); words(g, below, 0.9, 0.52, 0.28, ink, 1.52, 800); } else words(g, below || above, 0.9, 0.39, 0.36, ink, 1.52, 800);
+      g.fleck(name, 60, 0.07, 0.07, 1.66, 0.62, 'rgba(240, 232, 214, 0.4)', 0.025);
+      for (const x of [0.45, 1.35]) { g.rect(x - 0.012, 0, 0.024, 0.05, '#4a4650'); g.rect(x - 0.05, 0, 0.1, 0.025, '#8a8590'); }
+    };
+    DRAW[`hoarding-${name}`] = (g) => LETTERING[`hoarding-${name}`](g, [top, big]);
+  }
 
   // ---- a taxi rank and a taxi ----
   DRAW['post-taxi'] = (g) => { post(g, 0.17, 0.25, 1.05); g.rect(0.01, 0.02, 0.32, 0.3, '#1d1f28'); g.rect(0.025, 0.035, 0.29, 0.27, '#f2c23a'); words(g, 'TAXI', 0.17, 0.125, 0.11, '#1d1f28', 0.26, 800); words(g, 'RANK', 0.17, 0.24, 0.07, '#1d1f28', 0.24, 800); };

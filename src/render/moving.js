@@ -1,7 +1,7 @@
 // Draws everything that moves, at the right depth among the pieces of the front street. Where it all is, and what it is
 // doing, comes from core/motion.js; this only poses and places the pieces.
 import { PIECES } from '../core/pieces.js';
-import { LANES, LEG, appearance, legPose, legTo, pushStroke, STROKE, folk, crew, lamp, ROWS, facing } from '../core/motion.js';
+import { LANES, LEG, appearance, legPose, legTo, pushStroke, STROKE, folk, crew, lamp, ROWS, facing, PEOPLE_SIZE, TRUCKS } from '../core/motion.js';
 import { PAINTS, painted } from '../core/street.js';
 import { rgb } from './gl.js';
 
@@ -62,7 +62,7 @@ export function createMovers() {
    *  seat, for seated: { hip, lean, tilt, near, far, armNear, armFar, glance, frame(), side(), arm() }, the last three
    *  drawing the chair behind them, beside them and under their near arm. */
   function person(x, y, dir, who, pose, { phase = 0, t = 0, alpha = 1, size = 1, worker = false, helmet = false, pedal = null, seat = null } = {}) {
-    const s = size * who.tall; const flip = dir < 0;
+    const s = size * who.tall * PEOPLE_SIZE; const flip = dir < 0;
     const skin = SKIN[who.skin]; const shirt = worker ? '#5f6f8a' : SHIRT[who.shirt]; const legs = worker ? '#6a5f4c' : TROUSER[who.legs]; const bare = who.skirt && !worker;
     const walking = pose === 'walk'; const near = walking ? legPose(phase) : null; const far = walking ? legPose(phase + 0.5) : null;
     let hip = walking ? near.hip : STAND; let lean = walking ? 0.05 : 0.02; let tilt = 0;
@@ -114,7 +114,7 @@ export function createMovers() {
 
   /** Someone walking (or waiting) face on or from behind, feet at (x, y). view: 'front' or 'back'. */
   function faceOn(x, y, who, view, { phase = 0, walking = true, alpha = 1, size = 1 } = {}) {
-    const s = size * who.tall; const front = view === 'front';
+    const s = size * who.tall * PEOPLE_SIZE; const front = view === 'front';
     const skin = SKIN[who.skin]; const shirt = SHIRT[who.shirt]; const legs = TROUSER[who.legs];
     const turn = 2 * Math.PI * phase; const hip = STAND + (walking ? 0.006 * Math.cos(2 * turn) : 0);
     const at = (f, u) => [x + f * s, y + (u + SOLE) * s];
@@ -146,8 +146,8 @@ export function createMovers() {
     if (who.hat) part(who.hat === 'cap' ? `p-hat-cap-${view}` : `p-hat-${who.hat}`, x, y, 0, false, undefined, alpha, s);
   }
   /** A powered chair and its rider, face on or from behind. */
-  function chairOn(p, view, alpha, s) {
-    const who = lookOf(p.look); const front = view === 'front'; const hip = 0.215;
+  function chairOn(p, view, alpha, size) {
+    const s = size * PEOPLE_SIZE; const who = lookOf(p.look); const front = view === 'front'; const hip = 0.215;
     const skin = SKIN[who.skin]; const shirt = SHIRT[who.shirt]; const legs = TROUSER[who.legs]; const shell = SHELLS[p.id % SHELLS.length];
     const at = (f, u) => [p.x + f * s, p.y + u * s];
     const piece = (name, tint) => part(name, p.x, p.y, 0, false, tint, alpha, s);
@@ -167,15 +167,15 @@ export function createMovers() {
     const { dir, y } = LANES[v.lane]; const left = v.x - v.w / 2;
     if (v.kind === 'bicycle') {
       r.moving(true);
-      part('ride-bicycle', v.x, y, 0, dir < 0, PAINTS[v.paint], 1);
-      const turn = v.rolled / 0.1; const hip = 0.345; const back = -0.09;
+      part('ride-bicycle', v.x, y, 0, dir < 0, PAINTS[v.paint], 1, PEOPLE_SIZE);
+      const turn = v.rolled / (0.1 * PEOPLE_SIZE); const hip = 0.345; const back = -0.09;
       // each foot goes round with its pedal, and the knee follows
       const bend = (a) => {
         const dx = -0.02 + 0.065 * Math.cos(a) - back; const dy = 0.14 - 0.065 * Math.sin(a) - hip; const d = Math.min(0.279, Math.hypot(dx, dy));
         const knee = Math.atan2(dy, dx) + Math.acos(Math.max(-1, Math.min(1, d / 0.28)));
         const kx = 0.14 * Math.cos(knee); const ky = 0.14 * Math.sin(knee); return [Math.atan2(kx, -ky), Math.atan2(dx - kx, -(dy - ky))];
       };
-      person(v.x + dir * back, y, dir, lookOf(v.seed), 'pedal', { helmet: true, pedal: { hip, near: bend(turn), far: bend(turn + Math.PI) }, size: 1 });
+      person(v.x + dir * back * PEOPLE_SIZE, y, dir, lookOf(v.seed), 'pedal', { helmet: true, pedal: { hip, near: bend(turn), far: bend(turn + Math.PI) }, size: 1 });
       if (dark > 0.02) lamps(v);
       return;
     }
@@ -185,7 +185,7 @@ export function createMovers() {
     const across = (px) => (dir > 0 ? left + px : left + v.w - px);
     const seat = SEATS[v.kind]; if (seat) part('p-driver', across(seat[0]), y + h - seat[1], 0, dir < 0);
     const [xs, wy, radius] = WHEELS[v.kind]; for (const px of xs) part('wheel-spin', across(px), y + h - wy, (dir * v.rolled) / radius, false, undefined, 1, radius / 0.135);
-    if (v.kind === 'car-bike') person(v.x - dir * 0.14, y + 0.17, dir, lookOf(v.seed), 'ride', { helmet: true });
+    if (v.kind === 'car-bike') person(v.x - dir * 0.14, y + 0.17 + 0.17 * (1 - PEOPLE_SIZE), dir, lookOf(v.seed), 'ride', { helmet: true });
     if (v.door > 0 && dir > 0) {
       const x0 = left + 3.04; const foot = y + h - 1.14; const k = 1 - 0.76 * v.door;
       part('bus-doorway', x0, foot, 0, false, undefined, Math.min(1, v.door * 3));
@@ -193,28 +193,35 @@ export function createMovers() {
     }
     if (dark > 0.02) lamps(v);
   }
+  /** A work truck, side on: its body, then its wheels turning. Wheels: from the left, facing right. */
+  function truck(q) {
+    const { w, h } = PIECES[q.kind]; const left = q.x - w / 2; const y = TRUCKS.kerb;
+    part(q.kind, q.x, y, 0, q.dir < 0, undefined, q.alpha);
+    for (const px of [0.36, 0.76, w - 0.38]) part('wheel-spin', q.dir > 0 ? left + px : left + w - px, y + 0.14, (q.dir * q.rolled) / 0.14, false, undefined, q.alpha, 1.35);
+    if (dark > 0.02 && q.state !== 'there') { r.moving(false); halo(q.x + q.dir * (w / 2 - 0.05), y + 0.3, 0.34, HEAD, dark * q.alpha); r.moving(true); }
+  }
   // ---- wheelchairs ----
   /** The lady in blue, who faces one way and rolls the other, pushing with the near foot; the far one rests. */
   function lady(a) {
     const face = -a.dir; const flip = face < 0; const stroke = pushStroke(a.phase); const hip = 0.2;
-    const at = (f) => a.x + face * f; const roll = (a.dir * a.rolled) / 0.12;
+    const k = PEOPLE_SIZE; const at = (f) => a.x + face * f * k; const roll = (a.dir * a.rolled) / (0.12 * k);
     const effort = a.state === 'go' && stroke.pushing ? Math.sin((Math.PI * a.phase) / STROKE.push) : 0;
     person(a.x, a.y, face, LADY, 'seated', { seat: {
       hip, lean: 0.03 + 0.1 * effort, tilt: a.state === 'look' ? -0.35 : 0.06, glance: a.glance,
       near: legTo(stroke.foot, SOLE + stroke.lift - hip), far: legTo(0.2, 0.075 + SOLE - hip), armNear: [0.12, 1.15 + 0.1 * effort], armFar: [0.08, 1.05],
-      frame: () => { part('wc-wheel', at(-0.062), a.y + 0.132, roll, false, SHADED); part('wc-frame', a.x, a.y, 0, flip); },
-      side: () => { part('wc-caster', at(0.132), a.y + 0.037, roll * 3); part('wc-wheel', at(-0.04), a.y + 0.123, roll); },
+      frame: () => { part('wc-wheel', at(-0.062), a.y + 0.132 * k, roll, false, SHADED, 1, k); part('wc-frame', a.x, a.y, 0, flip, undefined, 1, k); },
+      side: () => { part('wc-caster', at(0.132), a.y + 0.037 * k, roll * 3, false, undefined, 1, k); part('wc-wheel', at(-0.04), a.y + 0.123 * k, roll, false, undefined, 1, k); },
     } });
   }
   function powered(p, alpha) {
-    const face = p.dir; const flip = face < 0; const hip = 0.215; const at = (f) => p.x + face * f; const roll = (face * p.gone) / 0.085;
+    const k = PEOPLE_SIZE; const face = p.dir; const flip = face < 0; const hip = 0.215; const at = (f) => p.x + face * f * k; const roll = (face * p.gone) / (0.085 * k);
     const shell = SHELLS[p.id % SHELLS.length]; const looking = p.state === 'look';
     const foot = legTo(0.2, 0.052 + SOLE - hip); const who = lookOf(p.look);
     person(p.x, p.y, face, who, 'seated', { alpha, size: 1 / who.tall, t: m.t + p.id, seat: {
       hip, lean: -0.05, tilt: looking ? -0.35 : 0.02, near: foot, far: legTo(0.19, 0.056 + SOLE - hip), armNear: [0.22, 1.35], armFar: [0.15, 1.2],
-      frame: () => { part('pc-wheel', at(-0.03), p.y + 0.095, roll, false, SHADED, alpha); part('pc-base', p.x, p.y, 0, flip, shell, alpha); part('pc-seat', p.x, p.y, 0, flip, undefined, alpha); },
-      side: () => { part('wc-caster', at(-0.125), p.y + 0.037, roll * 2, false, undefined, alpha); part('wc-caster', at(0.14), p.y + 0.037, roll * 2, false, undefined, alpha); part('pc-wheel', at(0.005), p.y + 0.085, roll, false, undefined, alpha); },
-      arm: () => part('pc-arm', at(0.0), p.y + 0.258, 0, flip, undefined, alpha),
+      frame: () => { part('pc-wheel', at(-0.03), p.y + 0.095 * k, roll, false, SHADED, alpha, k); part('pc-base', p.x, p.y, 0, flip, shell, alpha, k); part('pc-seat', p.x, p.y, 0, flip, undefined, alpha, k); },
+      side: () => { part('wc-caster', at(-0.125), p.y + 0.037 * k, roll * 2, false, undefined, alpha, k); part('wc-caster', at(0.14), p.y + 0.037 * k, roll * 2, false, undefined, alpha, k); part('pc-wheel', at(0.005), p.y + 0.085 * k, roll, false, undefined, alpha, k); },
+      arm: () => part('pc-arm', at(0.0), p.y + 0.258 * k, 0, flip, undefined, alpha, k),
     } });
   }
 
@@ -339,10 +346,11 @@ export function createMovers() {
     /** On the road: both lanes, and whoever is crossing, the further ones first. */
     road() {
       const list = [];
-      for (const v of m.vehicles) if (seen(v.x - v.w / 2, LANES[v.lane].y, v.w, 1.5)) list.push([LANES[v.lane].y, v, true]);
-      for (const p of m.walkers) if (p.y <= -0.6 && seen(p.x - 0.4, p.y, 0.8, 0.8)) list.push([p.y, p, false]);
+      for (const v of m.vehicles) if (seen(v.x - v.w / 2, LANES[v.lane].y, v.w, 1.5)) list.push([LANES[v.lane].y, v, vehicle]);
+      for (const p of m.walkers) if (p.y <= -0.6 && seen(p.x - 0.4, p.y, 0.8, 0.8)) list.push([p.y, p, pedestrian]);
+      for (const q of m.trucks) if (seen(q.x - 1.3, TRUCKS.kerb, 2.6, 1.4)) list.push([TRUCKS.kerb, q, truck]);
       list.sort((a, b) => b[0] - a[0]);
-      for (const [, q, isVehicle] of list) if (isVehicle) vehicle(q); else { r.moving(true); pedestrian(q); }
+      for (const [, q, draw] of list) { if (draw !== vehicle) r.moving(true); draw(q); }
       r.moving(false);
     },
     /** Over everything on the front street: birds in trees, on roofs and wires, and in the air. */

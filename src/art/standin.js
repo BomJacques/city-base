@@ -6,6 +6,7 @@ import { drawStreet } from './street.js';
 import { drawWalls } from './walls.js';
 import { drawMoving } from './moving.js';
 import { drawLights } from './lights.js';
+import { signLines } from '../core/street.js';
 
 const FRAME = '#ece4cf'; const FRAME_SHADE = '#bfb49c'; const INK = '#1b2231';
 const shadow = (a) => `rgba(24, 28, 56, ${a})`;
@@ -835,17 +836,23 @@ function lettered(g, name, text) {
 }
 function board(name, text, back, ink) { BOARDS[name] = [back, ink]; DRAW[name] = (g) => lettered(g, name, text); }
 for (const [name, [text, back, ink]] of Object.entries(SIGNS)) board(name, text, back, ink);
-/** A trade's sign with other lettering, painted as paintPiece paints. */
-export function paintSign(ctx, piece, text) { ctx.save(); lettered(painter(ctx), piece, text); ctx.restore(); }
+/** Billboards, painted walls and the street sign: how each is painted with words of your own. (g, its two lines,
+ *  the words as typed.) */
+const LETTERING = {};
+/** A sign with other lettering, painted as paintPiece paints. */
+export function paintSign(ctx, piece, text) { ctx.save(); if (BOARDS[piece]) lettered(painter(ctx), piece, text); else LETTERING[piece]?.(painter(ctx), signLines(text), text); ctx.restore(); }
 for (const [name, year] of [['top-brick-date-a', '1912'], ['top-brick-date-b', '1926'], ['top-brick-date-c', '1938']]) DRAW[name] = (g) => {
   DRAW['top-brick-crest'](g); g.rect(0.25, 0.27, 0.5, 0.2, '#f4efe2'); g.rect(0.25, 0.45, 0.5, 0.02, shadow(0.28)); words(g, year, 0.5, 0.372, 0.15, '#4a3f38', 0.44, 700, SERIF);
 };
-for (const [name, lines, back, ink] of [['advert-tea', ['ROYAL PALM', 'TEA'], '#2f5a55', '#f1ddb0'], ['advert-soap', ['SUNDOWN', 'SOAP FLAKES'], '#a8503c', '#f4e6c8'], ['advert-fizz', ['DRINK', 'BIG FIZZ'], '#c9a14a', '#33405c']]) DRAW[name] = (g) => {
-  g.c.globalAlpha = 0.82; g.rect(0, 0, 1.8, 0.8, back); g.rect(0.04, 0.04, 1.72, 0.012, ink); g.rect(0.04, 0.748, 1.72, 0.012, ink);
-  words(g, lines[0], 0.9, 0.26, 0.22, ink, 1.62, 700, SERIF); words(g, lines[1], 0.9, 0.56, 0.24, ink, 1.62, 800);
-  // paint that has flaked in the weather
-  g.fleck(name, 90, 0, 0, 1.8, 0.8, 'rgba(230, 220, 200, 0.5)', 0.022); g.c.globalAlpha = 1;
-};
+for (const [name, lines, back, ink] of [['advert-tea', ['ROYAL PALM', 'TEA'], '#2f5a55', '#f1ddb0'], ['advert-soap', ['SUNDOWN', 'SOAP FLAKES'], '#a8503c', '#f4e6c8'], ['advert-fizz', ['DRINK', 'BIG FIZZ'], '#c9a14a', '#33405c']]) {
+  LETTERING[name] = (g, [top, big]) => {
+    g.c.globalAlpha = 0.82; g.rect(0, 0, 1.8, 0.8, back); g.rect(0.04, 0.04, 1.72, 0.012, ink); g.rect(0.04, 0.748, 1.72, 0.012, ink);
+    if (top && big) { words(g, top, 0.9, 0.26, 0.22, ink, 1.62, 700, SERIF); words(g, big, 0.9, 0.56, 0.24, ink, 1.62, 800); } else words(g, big || top, 0.9, 0.4, 0.34, ink, 1.62, 800);
+    // paint that has flaked in the weather
+    g.fleck(name, 90, 0, 0, 1.8, 0.8, 'rgba(230, 220, 200, 0.5)', 0.022); g.c.globalAlpha = 1;
+  };
+  DRAW[name] = (g) => LETTERING[name](g, lines);
+}
 // a corner shop's door, set back across the corner (drawn for a right-hand corner)
 DRAW['gnd-corner-door'] = (g) => {
   g.rect(0.04, 0.17, 0.5, 0.66, '#ece4cf'); g.glass(0.075, 0.205, 0.43, 0.59, 3); g.rect(0.28, 0.17, 0.018, 0.66, '#ece4cf'); g.rect(0.04, 0.83, 0.5, 0.13, '#35604f'); g.rect(0.04, 0.83, 0.5, 0.02, light(0.3));
@@ -881,7 +888,7 @@ DRAW['car-ute'] = (g) => car(g, 2.05, 0.74, [[0.98, 0.38], [1.07, 0.08], [1.52, 
 DRAW['car-wagon'] = (g) => car(g, 1.95, 0.76, [[0.1, 0.4], [0.17, 0.08], [1.3, 0.08], [1.55, 0.4]]);
 
 // shop fronts and windows, footpath things, posts, more trees and vehicles
-drawStreet(DRAW, { words, board, shadow, light, FRAME, FRAME_SHADE, INK, SERIF });
+drawStreet(DRAW, { words, board, shadow, light, FRAME, FRAME_SHADE, INK, SERIF, LETTERING });
 // hoods and screens, services, roof things and wear
 drawWalls(DRAW, { shadow, light, INK });
 // people, birds, wheels, lamps and the building site (last, since it turns some of the vehicles round)

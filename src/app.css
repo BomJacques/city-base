@@ -54,7 +54,7 @@ button:disabled { opacity: .35; cursor: default; }
   background: conic-gradient(var(--accent) calc(var(--p) * 1turn), rgba(255, 255, 255, .55) 0);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); }
 #app.gaze { grid-template-columns: 112px minmax(0, 1fr) 208px; grid-template-rows: minmax(0, 1fr) auto; }
-#app.gaze .bar, #app.gaze .layers, #app.gaze .levels, #app.gaze .clock, #app.gaze .zoom, #app.gaze .by-hand, #app.gaze [data-tool="move"], #app.gaze .tip { display: none !important; }
+#app.gaze .bar, #app.gaze .layers, #app.gaze .levels, #app.gaze .clock, #app.gaze .people, #app.gaze .zoom, #app.gaze .by-hand, #app.gaze [data-tool="move"], #app.gaze .tip { display: none !important; }
 #app.gaze .stage { grid-column: 2; grid-row: 1; }
 #app.gaze .dock { display: contents; }
 #app.gaze .tools { grid-column: 1; grid-row: 1; flex-direction: column; margin: 8px 0 0 8px; min-height: 0; }
@@ -108,6 +108,8 @@ button:disabled { opacity: .35; cursor: default; }
 .enters button { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; }
 .back { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 3; }
 #app.gaze .enters button, #app.gaze .back { min-height: 68px; padding: 0 24px; font-size: 18px; }
+.people { position: absolute; right: 8px; top: 112px; margin: 0; min-width: 112px; padding: 5px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; opacity: .92; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
+.people b { display: block; font-size: 18px; }
 .clock { position: absolute; right: 8px; top: 60px; min-width: 112px; min-height: 44px; padding: 0 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; opacity: .92; font-variant-numeric: tabular-nums; }
 .clock[aria-expanded="true"] { background: var(--soft); color: var(--accent); }
 .daybox { position: absolute; right: 8px; top: 112px; z-index: 1; display: flex; flex-direction: column; gap: 8px; width: min(400px, calc(100% - 76px)); padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }

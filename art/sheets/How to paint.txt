@@ -1,6 +1,6 @@
 Longland St: sheets for painting
 
-18 layered files, sorted by type. 372 pieces. Each file is 4096 x 4096 pixels; one block (one window bay
+18 layered files, sorted by type. 374 pieces. Each file is 4096 x 4096 pixels; one block (one window bay
 by one floor) is 512 pixels; people and birds are drawn four times larger and wall details twice, to give
 room to paint. Start with "0 Paint test".
 

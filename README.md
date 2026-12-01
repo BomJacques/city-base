@@ -57,6 +57,22 @@ In the Street tool, under **Road**, choose **Side street** and tap the front roa
 - Erasing a side street keeps what you built down it: lay one in the same place to find it. **Start again** on the Main Street clears everything, and can be undone.
 - Not yet: what you build down a side street does not show from the Main Street; no side streets off side streets; Pen and Quick buildings do not make way for them.
 
+## Writing on signs
+
+**Street**, **Shops**, **Write a sign**, then tap a sign: a shop's, a rooftop billboard, a painted wall or a street name. Type your words; a slash makes a second line (or a second street blade). Leave it empty to get the game's own back. Painted walls come with the "Painted signwall" front (Change, facade); **Change** also swaps a billboard's design.
+
+## Building work
+
+A new block is wrapped in scaffold and covers (green mesh, now and then a blue or orange tarp) while work goes on near it; they come down a few seconds after the last block. A flatbed truck brings materials, and a bigger job brings a concrete mixer or tipper too; they drive off when the work is done. On **Still** none of this shows.
+
+## Population
+
+The ticker under the clock climbs as you build and falls when you take things away: a few people to each bay of each floor (offices most, a shop floor fewest), with drawn buildings by their size and side streets counted too.
+
+## Updates
+
+The web page moves to a newer published version by itself when it is opened, reloaded or brought back to the front; your city is kept.
+
 ## Camera blur
 
 In the menu: **rows behind** and **sky and distance**, each Off, Soft, Medium or Strong. The row you are working on stays sharp, and each row further back is softer. Off to begin with, and hidden with eye gaze.
@@ -99,7 +115,7 @@ The clock under the view buttons opens a slider, **Play** and six times: Dawn, M
 | After dark | |
 | --- | --- |
 | Sky | Warm late afternoon, pink dusk, deep blue night with stars and a moon. Dim enough to glow, light enough to build |
-| Lights | Windows come on in their own turn and go off late (offices earlier than homes), lamps glow in printed dots, open shops spill light on the footpath, signs and distant towers, masts and bridge light up |
+| Lights | Windows come on in their own turn and go off late (offices earlier than homes), lamps glow softly, open shops spill light on the footpath, signs and distant towers, masts and bridge light up |
 | Traffic | Headlamps, tail lights, buses lit inside, working signal lamps, a red lamp on cranes |
 | Shops | Each trade keeps its own hours (`src/core/daylight.js`); outside them the shutter or grille comes down and nothing stands on the footpath |
 | Street | Fewer people and vehicles late at night, more on balconies in the evening, birds go to roost |
