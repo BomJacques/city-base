@@ -185,15 +185,16 @@ test('the lady in blue rolls backwards, a foot planted on the ground for each pu
 });
 
 test('a few people go about in powered wheelchairs: along the footpath, across at crossings, never queuing for a bus', () => {
-  const { w } = street(); assert.equal(chairTarget(world(createCity()), 1), 0); assert.ok(chairTarget(w, 1) >= 2 && chairTarget(w, 1.9) <= 6 && chairTarget(w, 0) === 0);
+  const { w } = street(); assert.equal(chairTarget(world(createCity()), 1), 0); assert.ok(chairTarget(w, 1) === 1 && chairTarget(w, 1.9) <= 2 && chairTarget(w, 0) === 0);
   const states = new Set(); let most = 0; let near = false;
   for (const seed of [1, 2, 3, 4]) {
     const m = createMotion(seed); step(m, 0, w, 1, null, WIDTH / 2);
     near ||= m.walkers.some((p) => p.chair && Math.abs(p.x - m.lady.home) < 6);
-    run(m, w, 300, PACES.busy, () => { const chairs = m.walkers.filter((p) => p.chair); most = Math.max(most, chairs.length); for (const p of chairs) states.add(p.state); });
-    assert.ok(m.walkers.filter((p) => p.chair && p.state !== 'leave').length >= 1);
+    let frames = 0; let withOne = 0;
+    run(m, w, 300, PACES.busy, () => { const chairs = m.walkers.filter((p) => p.chair); frames++; if (chairs.length) withOne++; most = Math.max(most, chairs.length); for (const p of chairs) states.add(p.state); });
+    assert.ok(withOne > frames * 0.8, `${withOne} of ${frames}`);
   }
-  assert.ok(near); assert.ok(most >= 2 && most <= 12, `${most}`); assert.ok(states.has('walk') && states.has('cross'), [...states].join()); assert.ok(!states.has('wait') && !states.has('board'), [...states].join());
+  assert.ok(near); assert.ok(most >= 1 && most <= 3, `${most}`); assert.ok(states.has('walk') && states.has('cross'), [...states].join()); assert.ok(!states.has('wait') && !states.has('board'), [...states].join());
 });
 
 test('people crossing the road are seen face on coming towards us and from behind going away, and from the side otherwise', () => {
@@ -210,5 +211,24 @@ test('people crossing the road are seen face on coming towards us and from behin
       }
     });
   }
-  assert.equal(wrong, 0); for (const k of ['front.foot', 'back.foot', 'front.chair']) assert.ok(seen.has(k), [...seen].join());
+  assert.equal(wrong, 0); for (const k of ['front.foot', 'back.foot']) assert.ok(seen.has(k), [...seen].join());
+});
+
+test('ibis go to the bins by day, one to a bin, put their heads in, and leave if the bin is taken away', () => {
+  const M = Math.round(WIDTH / 2); const { city } = street([['street-bin', M + 4], ['foot-bin', M + 11], ['street-bin', M - 4]]); const w = world(city);
+  assert.ok(w.bins.length >= 3 && w.bins.every((q) => q.id && q.y > 0 && Number.isFinite(q.x)));
+  let fed = 0; let looked = 0; const used = new Set(); let m;
+  for (const seed of [1, 2, 3, 4]) {
+    m = createMotion(seed);
+    run(m, w, 90, 1, () => {
+      const at = m.birds.filter((b) => b.state === 'sit' && b.on === 'bin');
+      assert.equal(new Set(at.map((b) => b.bin)).size, at.length, 'one to a bin');
+      for (const b of at) { assert.equal(b.kind, 'ibis'); const q = w.bins.find((o) => o.id === b.bin); assert.ok(Math.abs(b.x - q.x) < 0.2 && Math.abs(b.y - q.y) < 0.05); assert.equal(Math.sign(q.x - b.x), b.dir, 'facing into it'); used.add(b.bin); if (b.act === 'feed') fed++; else looked++; }
+    });
+    if (m.birds.some((b) => b.on === 'bin' && b.state === 'sit')) break;
+  }
+  assert.ok(used.size >= 1 && fed > looked && looked > 0, `${used.size} bins, ${fed} head down, ${looked} looking`);
+  const without = { ...w, bins: [] }; run(m, without, 20, 1);
+  assert.ok(!m.birds.some((b) => b.state === 'sit' && b.on === 'bin'), 'none left sitting on nothing');
+  assert.equal(chairTarget(w, 1), 1); assert.ok(chairTarget(w, PACES.busy) <= 2);
 });

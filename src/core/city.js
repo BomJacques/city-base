@@ -15,7 +15,8 @@ export const SUPPORT_CHOICES = ['auto', 'steel', 'timber', 'iron'];
 
 export const key = (layer, x, y) => `${layer},${x},${y}`;
 export const inside = (x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < WIDTH && y < HEIGHT;
-export const createCity = (name = 'My street') => ({ name, cells: new Map(), prefs: new Map(), drawn: new Map(), street: new Map(), next: 1, settings: { support: 'auto', connect: true, things: true, fill: 'all' } });
+// (insides: what has been built down each side street, by the side street's number: { at: where it was, city })
+export const createCity = (name = 'My street') => ({ name, cells: new Map(), prefs: new Map(), drawn: new Map(), street: new Map(), insides: new Map(), next: 1, settings: { support: 'auto', connect: true, things: true, fill: 'all' } });
 export const cellAt = (city, x, y, layer = 0) => city.cells.get(key(layer, x, y));
 /** How many bays a side street takes (see sidestreet.js), and whether one runs through a column of bays. Nothing is
  *  built there, on any row. */
@@ -126,12 +127,32 @@ export function setPref(city, k, after) {
   const before = city.prefs.get(k) ?? null; keep(city, k, after); return [{ pref: true, key: k, before, after }];
 }
 
+/** Whether anything has been built or put down on a street. */
+export const hasBuilt = (city) => !!city && (city.cells.size > 0 || city.drawn.size > 0 || city.street.size > 0);
+/**
+ * The street down a side street: a city of its own, made empty the first time. It stays with its side street when that
+ * is moved. If the street was erased, one laid again in the same place finds what was there.
+ */
+export function insideCity(main, id) {
+  const t = main.street.get(id); if (!t) return null;
+  let q = main.insides.get(id);
+  if (!q) {
+    const left = [...main.insides].find(([k, o]) => !main.street.has(k) && o.at === t.x);
+    if (left) { main.insides.delete(left[0]); q = left[1]; } else { q = { at: t.x, city: createCity('Side street') }; q.city.settings = { ...main.settings }; }
+    main.insides.set(id, q);
+  }
+  q.at = t.x; return q.city;
+}
+const keepInside = (city, id, q) => { if (q) city.insides.set(id, q); else city.insides.delete(id); };
+
 /** Takes everything down, as one change that can be undone. */
 export function clearAll(city) {
   const changes = []; for (const k of [...city.cells.keys()]) change(city, changes, k, null);
   for (const k of [...city.prefs.keys()]) changes.push(...setPref(city, k, null));
   for (const id of [...city.drawn.keys()]) changes.push(setDrawn(city, id, null));
   for (const id of [...city.street.keys()]) changes.push(setStreet(city, id, null));
+  // (and what is down its side streets)
+  for (const [id, q] of [...city.insides]) { keepInside(city, id, null); changes.push({ inside: true, key: id, before: q, after: null }); }
   return changes;
 }
 
@@ -143,7 +164,7 @@ const keepStreet = (city, id, t) => { if (t) city.street.set(id, t); else city.s
 /** Puts, replaces or (with null) takes away one thing placed on the street (see street.js). */
 export function setStreet(city, id, after) { const before = city.street.get(id) ?? null; keepStreet(city, id, after); return { street: true, key: id, before, after }; }
 
-const redo = (city, c, value) => (c.pref ? keep : c.drawn ? keepDrawn : c.street ? keepStreet : put)(city, c.key, value);
+const redo = (city, c, value) => (c.pref ? keep : c.drawn ? keepDrawn : c.street ? keepStreet : c.inside ? keepInside : put)(city, c.key, value);
 export function applyChanges(city, changes) { for (const c of changes) redo(city, c, c.after); }
 export function revertChanges(city, changes) { for (let i = changes.length - 1; i >= 0; i--) redo(city, changes[i], changes[i].before); }
 
@@ -155,11 +176,12 @@ export function toData(city) {
   const prefs = Object.fromEntries([...city.prefs].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, typeof v === 'object' ? { ...v } : v]));
   const drawn = [...city.drawn.values()].sort((a, b) => a.order - b.order).map((b) => ({ ...b, parts: b.parts.map(short), ...(b.lasso ? { lasso: { level: b.lasso.level, raw: short(b.lasso.raw) } } : {}) }));
   const street = [...city.street.values()].sort((a, b) => a.id - b.id).map((t) => ({ ...t }));
-  return { app: 'longland-st', version: VERSION, name: city.name, settings: { ...city.settings }, cells, prefs, ...(drawn.length ? { drawn } : {}), ...(street.length ? { street } : {}) };
+  const insides = [...city.insides].filter(([, q]) => hasBuilt(q.city)).sort(([a], [b]) => a - b).map(([id, q]) => ({ id, at: city.street.get(id)?.x ?? q.at, city: toData(q.city) }));
+  return { app: 'longland-st', version: VERSION, name: city.name, settings: { ...city.settings }, cells, prefs, ...(drawn.length ? { drawn } : {}), ...(street.length ? { street } : {}), ...(insides.length ? { insides } : {}) };
 }
 
 /** A city from saved data. Anything that makes no sense is left out; null if it is not a city at all. */
-export function fromData(data) {
+export function fromData(data, down = false) {
   if (!data || data.app !== 'longland-st' || !Array.isArray(data.cells) || data.version > VERSION) return null;
   const city = createCity(typeof data.name === 'string' ? data.name.slice(0, 60) : 'My street');
   if (SUPPORT_CHOICES.includes(data.settings?.support)) city.settings.support = data.settings.support;
@@ -203,6 +225,12 @@ export function fromData(data) {
     city.street.set(t.id, { id: t.id, layer: t.layer, kind: t.kind.slice(0, 40), x: t.x, flip: !!t.flip, look: Number.isInteger(t.look) && t.look >= 0 && t.look < 100 ? t.look : 0,
       ...(typeof t.name === 'string' && t.name ? { name: t.name.slice(0, 28) } : {}), ...(typeof t.shut === 'boolean' ? { shut: t.shut } : {}) });
     city.next = Math.max(city.next, t.id + 1);
+  }
+  // (side streets lead off the main street only)
+  for (const q of !down && Array.isArray(data.insides) ? data.insides : []) {
+    if (!q || !Number.isInteger(q.id) || !(q.id > 0) || !Number.isFinite(q.at)) continue;
+    const inner = fromData(q.city, true); if (!inner) continue;
+    city.insides.set(q.id, { at: q.at, city: inner }); city.next = Math.max(city.next, q.id + 1);
   }
   return city;
 }

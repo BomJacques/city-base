@@ -249,9 +249,10 @@ In this order:
 ### Asked for on 1 December 2026
 
 - **People crossing the road face on**, not sideways. Built that day: face on coming towards you (and waiting to cross), from behind going away; powered wheelchairs too.
-- **Streets that travel into the distance.** Your picks: in perspective with building sides showing; a Side street item you place and drag; running far back, ready to be entered later. Built that day.
+- **Streets that travel into the distance.** First built in perspective with building sides and game-made buildings. Your change the same day: keep the flat 2D look, no perspective; no pre-made buildings; go down the street and design it yourself, with a way back. Rebuilt that way.
 - **Camera blur for the rows and the background**, adjustable. Built that day in the menu.
-- **Later: a "click to enter street" button** that loads the front view of that street, keeping the other buildings in the same places. Next to design: which row each side becomes, what happens to your front-street buildings when seen from inside, and the way back. The far buildings are already fixed for each street, so they can be loaded as they look.
+- **Ibis eating out of bins; fewer wheelchairs, keeping the older lady.** Built that day.
+- Open: whether what is built down a side street should show from the Main Street, and side streets off side streets.
 
 ### Phase 7: Keeping and sharing
 

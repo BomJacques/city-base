@@ -49,11 +49,13 @@ Five depths, chosen on the strip at the top left (**1** is the front). Everythin
 
 ## Side streets
 
-In the Street tool, under **Road**, choose **Side street** and tap the front road. A street runs back between your buildings in perspective, to a crest among trees.
+In the Street tool, under **Road**, choose **Side street** and tap the front road. A road goes straight up from there over the rows, drawn flat, a step narrower at each.
 
-- It takes three bays on every row. Buildings in its way are **set aside**, not destroyed: move the street (drag its mouth) or erase it and they are back. Nothing new can be built in its way.
-- Along it you see the sides of your buildings. On a back row where you have built nothing near it, the game stands its own, which go when you build there. Past the fifth row all the buildings are the game's, the same every time for that street, ready to be walked into one day.
-- Not yet: walking into it (**Click to enter street**), traffic or people on it, Pen and Quick buildings making way for it.
+- **Go down this street**, the button over its mouth, opens a street of its own. It is empty: nothing is built there for you. Build on it with every tool, on all five rows. **Back to Main Street** returns you where you were.
+- Each side street keeps its own street and its own undo, and is saved with your city. The game always opens on the Main Street.
+- It takes three bays on every row. Buildings in its way are **set aside**, not destroyed: move the street (drag its mouth) or erase it and they are back. Nothing new can be built in its way. Rows behind slide past it as you move along, and may hide part of it.
+- Erasing a side street keeps what you built down it: lay one in the same place to find it. **Start again** on the Main Street clears everything, and can be undone.
+- Not yet: what you build down a side street does not show from the Main Street; no side streets off side streets; Pen and Quick buildings do not make way for them.
 
 ## Camera blur
 
@@ -84,8 +86,8 @@ The front street has its own life. **Menu, Movement:** Still, Calm, Steady (to b
 | Buses | Pull up at bus stops, open their doors, and take on whoever is waiting |
 | Lights and crossings | Put down **Traffic lights** or a **Crossing** with the Street tool. Lights change by themselves; people cross when it is safe. Coming over the road they are seen face on, and from behind going away |
 | People | Walk the footpath by the buildings, stop for a bus, come and go through doors. Some come out on balconies, roof terraces and roofs for a while |
-| Wheelchairs | A few people in powered wheelchairs go along the footpath and cross at crossings. An older lady in blue, with white hair, rolls backwards in a manual chair, pushing with one foot and looking back over a shoulder; there is one of her, found near where you were looking when the street came to life |
-| Birds | Ibis round the bins, pigeons, magpies and lorikeets on the footpath, roofs, wires and trees |
+| Wheelchairs | One person in a powered wheelchair, two on a crowded street. An older lady in blue, with white hair, rolls backwards in a manual chair, pushing with one foot and looking back over a shoulder; there is one of her, found near where you were looking when the street came to life |
+| Birds | Ibis round the bins, pigeons, magpies and lorikeets on the footpath, roofs, wires and trees. By day ibis go to the bins and eat from them, head down inside, with the scraps lying about |
 | When you build | Birds nearby take off and come back later; people look up. A worker or two arrives on top of what you added. Four or more blocks bring a tower crane, and a tall one a goods hoist. All leave within half a minute of your last block |
 
 Movement is on the front layer only (building further back still turns heads and startles birds). On any scaffolding that stays, a worker may walk the planks. The rules are in `src/core/motion.js`; the walk follows Walk Base's.

@@ -28,6 +28,8 @@ export const PIECES = {
   'bus-doorway': M(0.56, 0.82, 0, 0.82, { scale: 0.45 }), 'bus-leaf': M(0.28, 0.82, 0, 0.82, { scale: 0.45 }), 'lamp-amber': M(0.15, 0.15, 0.075, 0.075, { scale: 0.5 }), 'lamp-green': M(0.15, 0.15, 0.075, 0.075, { scale: 0.5 }), 'lamp-off': M(0.15, 0.15, 0.075, 0.075, { scale: 0.5 }),
   // ---- birds ----
   'ibis-body': M(0.32, 0.18, 0.17, 0.12), 'ibis-neck': M(0.2, 0.22, 0.035, 0.2), 'ibis-leg': M(0.07, 0.15, 0.02, 0.012), 'ibis-wing': M(0.27, 0.18, 0.23, 0.045),
+  // (what an ibis has pulled out of a bin, lying at its foot)
+  'ibis-scraps': M(0.5, 0.1, 0.25, 0.095),
   magpie: M(0.28, 0.18, 0.14, 0.176), 'magpie-wing': M(0.2, 0.14, 0.17, 0.035), pigeon: M(0.22, 0.15, 0.11, 0.147), 'pigeon-wing': M(0.16, 0.11, 0.135, 0.025), lorikeet: M(0.2, 0.14, 0.1, 0.137), 'lorikeet-wing': M(0.15, 0.11, 0.125, 0.025),
   // ---- cranes and hoists ----
   'crane-mast': M(0.4, 1, 0.2, 1, { scale: 0.55, tile: 'y' }), 'crane-jib': M(1, 0.32, 0, 0.29, { scale: 0.55, tile: 'x' }), 'crane-cab': M(0.62, 0.55, 0.31, 0.55, { scale: 0.55 }), 'crane-apex': M(0.4, 0.75, 0.2, 0.75, { scale: 0.55 }),

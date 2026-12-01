@@ -234,13 +234,15 @@ export function createMovers() {
     const airborne = b.state === 'fly' && b.flight.age > 0; const dir = b.dir; const flip = dir < 0;
     const wing = airborne ? 0.75 + 1.05 * Math.sin(b.flap * 2 * Math.PI) : 0;
     const peck = !airborne && b.act === 'peck' ? Math.max(0, Math.sin((m.t + b.seed * 7) * 6.5)) : 0;
+    // head down in a bin, rummaging
+    const dig = !airborne && b.on === 'bin' && b.act === 'feed' ? 0.84 + 0.16 * Math.sin((m.t + b.seed * 5) * 7.5) : 0;
     const hop = !airborne && b.act === 'walk' && b.kind !== 'ibis' ? 0.028 * Math.abs(Math.sin(b.flap * 2 * Math.PI)) : 0;
     if (b.kind === 'ibis') {
       const step = !airborne && b.act === 'walk' ? 0.38 * Math.sin(b.flap * 2 * Math.PI) : 0;
-      const hipY = b.y + 0.132;
+      const hipY = b.y + 0.132 - dig * 0.035;
       for (const side of [-1, 1]) part('ibis-leg', b.x + dir * side * 0.022, hipY, airborne ? dir * (1.35 + side * 0.08) : -dir * side * step, flip, undefined, 1);
-      part('ibis-neck', b.x + dir * 0.09, hipY + 0.045, dir * (airborne ? 1.15 : peck * 1.75), flip);
-      part('ibis-body', b.x, hipY + 0.015, airborne ? 0 : dir * peck * 0.22, flip);
+      part('ibis-neck', b.x + dir * 0.09, hipY + 0.045 - dig * 0.02, dir * (airborne ? 1.15 : dig ? dig * 2.75 : peck * 1.75), flip);
+      part('ibis-body', b.x, hipY + 0.015, airborne ? 0 : dir * (dig * 0.55 + peck * 0.22), flip);
       if (airborne) part('ibis-wing', b.x + dir * 0.06, hipY + 0.06, dir * wing, flip);
       return;
     }
@@ -285,6 +287,12 @@ export function createMovers() {
     /** Just before a piece of the street is drawn: whoever is behind it, on a balcony, behind a parapet or among the
      *  roof chairs. */
     behind(it) {
+      // an ibis at a bin is drawn first, so that the bin hides its head when it is down inside
+      if (z >= 9 && it.piece.endsWith('bin')) {
+        const b = m.birds.find((o) => o.state === 'sit' && o.on === 'bin' && o.bin === it.id);
+        if (b) { r.moving(true); bird(b); part('ibis-scraps', it.x + it.w / 2 + b.dir * 0.14, it.y + 0.005, 0, b.dir < 0); r.moving(false); }
+        return;
+      }
       const q = out.get(it.id); if (!q || z < 9) return;
       r.moving(true);
       person(q.x, q.y + (q.kind === 'balcony' ? 0.04 : 0), q.dir, lookOf(q.look), q.pose, { t: q.t, alpha: q.alpha, size: q.kind === 'balcony' ? 0.96 : 1 });
@@ -341,7 +349,7 @@ export function createMovers() {
     air() {
       if (z < 9) return;
       r.moving(true);
-      for (const b of m.birds) if ((b.state === 'fly' || (b.state === 'sit' && b.on !== 'ground')) && seen(b.x - 0.3, b.y - 0.1, 0.6, 0.6)) bird(b);
+      for (const b of m.birds) if ((b.state === 'fly' || (b.state === 'sit' && b.on !== 'ground' && b.on !== 'bin')) && seen(b.x - 0.3, b.y - 0.1, 0.6, 0.6)) bird(b);
       r.moving(false);
     },
   };

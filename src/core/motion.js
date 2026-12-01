@@ -61,7 +61,8 @@ export function worldOf(dressed, city) {
     else if (p === 'bus-stop') w.stops.push(mid);
     else if (p === 'road-crossing' || p === 'post-lights') w.crossings.push({ x: mid, lights: p === 'post-lights' });
     else if (it.front && p.startsWith('tree-')) w.trees.push({ x: mid, y: it.y + it.h * 0.86, w: it.w });
-    else if (p === 'street-bin' || p === 'foot-bin') w.bins.push(mid);
+    // (the rim of each bin, where an ibis can stand)
+    else if (p === 'street-bin' || p === 'foot-bin' || p === 'alley-bin') w.bins.push({ id: it.id, x: mid, y: it.y + it.h });
     else if (p === 'power-wires') w.wires.push({ x0: it.x, x1: it.x + it.w, y: it.y, h: it.h });
   }
   // lights beside a crossing work it
@@ -183,8 +184,8 @@ function walker(m, x, more = {}) {
  *  and otherwise null, from the side. */
 export const facing = (p) => (p.state === 'queue' ? 'front' : p.state === 'cross' ? (p.up ? 'back' : 'front') : null);
 export const walkerTarget = (world, pace) => (world.built.length ? Math.min(MOST_WALKERS, Math.round((2 + world.built.length * 0.28) * pace)) : 0);
-/** How many people in powered wheelchairs are about, besides those walking: a couple even on a short street. */
-export const chairTarget = (world, pace) => (world.built.length && pace > 0 ? Math.min(6, Math.max(pace > 0.5 ? 2 : 1, Math.round(walkerTarget(world, pace) * 0.2))) : 0);
+/** How many people in powered wheelchairs are about, besides those walking: one, or two on a crowded street. */
+export const chairTarget = (world, pace) => (world.built.length && pace > 0 ? (walkerTarget(world, pace) >= 28 ? 2 : 1) : 0);
 
 // ---- the lady in blue ----
 /** The lady in blue moves the chair backwards with one foot: planted near the seat, it pushes out until the leg is nearly straight,
@@ -301,36 +302,49 @@ export function birdTargets(world, pace) {
     lorikeet: Math.round(Math.min(8, world.trees.length * 1.2) * k),
   };
 }
-/** Somewhere for a bird of this kind to be, near x: on the ground, a roof, a wire or in a tree. roost: for the night,
- *  up off the ground if there is anywhere to go. */
+/** How far to one side of a bin's middle an ibis stands, to reach down into it. */
+export const BIN_REACH = 0.1;
+/** Somewhere for a bird of this kind to be, near x: on the ground, a roof, a wire, in a tree or, for an ibis, on the
+ *  rim of a bin. roost: for the night, up off the ground if there is anywhere to go. */
 export function perch(m, world, kind, x, roost = false) {
   const near = (list, at) => { const close = list.filter((q) => Math.abs(at(q) - x) < 12); return close.length ? one(m, close) : list.length ? one(m, list) : null; };
-  const ground = () => {
-    const bins = kind === 'ibis' && world.bins.length && rand(m) < 0.6 ? near(world.bins, (q) => q) : null;
-    return { x: clamp((bins ?? x + between(m, -7, 7)) + between(m, -0.6, 0.6), 0.2, WIDTH - 0.2), y: GROUND + between(m, -0.06, 0.06), on: 'ground' };
+  const ground = () => ({ x: clamp(x + between(m, -7, 7) + between(m, -0.6, 0.6), 0.2, WIDTH - 0.2), y: GROUND + between(m, -0.06, 0.06), on: 'ground' });
+  /** A bin nobody is at, to eat from. */
+  const bin = () => {
+    const taken = new Set(m.birds.filter((b) => b.on === 'bin' || b.flight?.on === 'bin').map((b) => (b.state === 'fly' ? b.flight.bin : b.bin)));
+    const q = near(world.bins.filter((o) => !taken.has(o.id)), (o) => o.x); if (!q) return null;
+    const face = rand(m) < 0.5 ? -1 : 1; return { x: q.x - face * BIN_REACH, y: q.y - 0.02, on: 'bin', bin: q.id, face };
   };
   const roof = () => { const r = near(world.roofs, (q) => q.x); return r && { x: r.x + r.w * between(m, 0.15, 0.85), y: r.y + r.h - 0.025, on: 'roof' }; };
   const wire = () => { const w = near(world.wires, (q) => q.x0); if (!w) return null; const at = between(m, w.x0 + 0.3, w.x1 - 0.3); return { x: at, y: wireHeight(w, at), on: 'wire' }; };
   const tree = () => { const t = near(world.trees, (q) => q.x); return t && { x: t.x + t.w * between(m, -0.28, 0.28), y: t.y - between(m, 0, 0.35), on: 'tree' }; };
   const choices = roost ? { ibis: [tree, tree, roof], pigeon: [roof, roof, wire], magpie: [tree, wire, roof], lorikeet: [tree, tree, tree] }[kind]
     : { ibis: [ground, ground, ground, ground, roof], pigeon: [ground, ground, roof, wire], magpie: [roof, wire, ground, tree], lorikeet: [tree, tree, tree, wire] }[kind];
+  // by day an ibis goes to a bin if there is one to be had
+  if (kind === 'ibis' && !roost && world.bins.length && rand(m) < 0.9) { const found = bin(); if (found) return found; }
   const first = choices[Math.floor(rand(m) * choices.length)]();
   return first ?? (roost ? tree() ?? roof() ?? wire() : null) ?? ground();
 }
 function fly(m, b, to, delay = 0) {
   const far = Math.hypot(to.x - b.x, to.y - b.y);
-  b.state = 'fly'; b.dir = to.x < b.x ? -1 : 1; b.flight = { x0: b.x, y0: b.y, x1: to.x, y1: to.y, arc: Math.min(2.4, 0.35 + far * 0.16), time: 0.45 + far / 3.6, age: -delay, on: to.on };
+  b.state = 'fly'; b.dir = to.x < b.x ? -1 : 1; b.flight = { x0: b.x, y0: b.y, x1: to.x, y1: to.y, arc: Math.min(2.4, 0.35 + far * 0.16), time: 0.45 + far / 3.6, age: -delay, on: to.on, bin: to.bin, face: to.face };
 }
-function settle(m, b, on) { b.state = on === 'away' ? 'away' : 'sit'; b.on = on; b.timer = 0; b.until = on === 'away' ? between(m, 7, 18) : between(m, 7, 26); b.act = 'idle'; b.actFor = between(m, 0.4, 2); }
+function settle(m, b, on, at = null) {
+  b.state = on === 'away' ? 'away' : 'sit'; b.on = on; b.timer = 0; b.until = on === 'away' ? between(m, 7, 18) : between(m, 7, 26); b.act = 'idle'; b.actFor = between(m, 0.4, 2);
+  b.bin = on === 'bin' ? at.bin : undefined;
+  // (at a bin it stays to eat, head first)
+  if (on === 'bin') { b.dir = at.face; b.until = between(m, 14, 40); b.act = 'feed'; b.actFor = between(m, 1.5, 4); }
+}
 function bird(m, world, kind, x) {
   const at = perch(m, world, kind, x);
   const b = { id: m.next++, kind, x: at.x, y: at.y, dir: rand(m) < 0.5 ? -1 : 1, flap: rand(m), seed: rand(m) };
-  settle(m, b, at.on); return b;
+  settle(m, b, at.on, at); return b;
 }
 /** Whether what a bird was sitting on is still there. */
 const holds = (world, b) => (b.on === 'roof' ? world.roofs.some((r) => b.x >= r.x - 0.05 && b.x <= r.x + r.w + 0.05 && Math.abs(r.y + r.h - 0.025 - b.y) < 0.05)
   : b.on === 'wire' ? world.wires.some((w) => b.x >= w.x0 && b.x <= w.x1 && Math.abs(wireHeight(w, b.x) - b.y) < 0.1)
-    : b.on === 'tree' ? world.trees.some((t) => Math.abs(t.x - b.x) < t.w * 0.4 && b.y < t.y + 0.1 && b.y > t.y - 0.5) : true);
+    : b.on === 'bin' ? world.bins.some((q) => q.id === b.bin)
+      : b.on === 'tree' ? world.trees.some((t) => Math.abs(t.x - b.x) < t.w * 0.4 && b.y < t.y + 0.1 && b.y > t.y - 0.5) : true);
 
 function birds(m, dt, world, pace) {
   // after dark they go to roost, and stay put unless something disturbs them
@@ -341,7 +355,7 @@ function birds(m, dt, world, pace) {
       const f = b.flight; f.age += dt; if (f.age <= 0) continue;
       const s = Math.min(1, f.age / f.time); const e = smooth(s);
       b.x = f.x0 + (f.x1 - f.x0) * e; b.y = f.y0 + (f.y1 - f.y0) * e + Math.sin(Math.PI * s) * f.arc; b.flap = (b.flap + dt * (b.kind === 'ibis' ? 2.6 : 7)) % 1;
-      if (s >= 1) settle(m, b, f.on);
+      if (s >= 1) settle(m, b, f.on, f);
       continue;
     }
     b.timer += dt;
@@ -354,8 +368,13 @@ function birds(m, dt, world, pace) {
     }
     b.actFor -= dt;
     if (b.actFor <= 0) {
-      b.act = b.on === 'ground' ? one(m, ['peck', 'peck', 'walk', 'idle']) : one(m, ['idle', 'idle', 'peck']); b.actFor = between(m, 0.5, 2.4);
-      if (rand(m) < 0.3) b.dir = -b.dir;
+      if (b.on === 'bin') {
+        // mostly head down in it; now and then up for a look round
+        b.act = b.act === 'feed' ? 'idle' : 'feed'; b.actFor = b.act === 'feed' ? between(m, 2, 6) : between(m, 0.6, 1.6);
+      } else {
+        b.act = b.on === 'ground' ? one(m, ['peck', 'peck', 'walk', 'idle']) : one(m, ['idle', 'idle', 'peck']); b.actFor = between(m, 0.5, 2.4);
+        if (rand(m) < 0.3) b.dir = -b.dir;
+      }
     }
     if (b.act === 'walk') { b.x = clamp(b.x + b.dir * dt * (b.kind === 'ibis' ? 0.22 : 0.14), 0.1, WIDTH - 0.1); b.flap = (b.flap + dt * 1.8) % 1; }
     if (b.timer > b.until) fly(m, b, perch(m, world, b.kind, b.x + between(m, -5, 5)));

@@ -104,17 +104,10 @@ export function drawScene(r, scene, now) {
   // (the front street is in focus, so with blur it waits until the soft picture is down)
   if (!softening) ground();
 
-  // ---- side streets: past the last row first, then row by row with the layers ----
-  const sides = scene.sides?.list.length ? scene.sides.draw : null;
-  const solidAt = (n) => (n < scene.active ? GHOST : 1);
-  if (sides) {
-    sides.begin({ r, cam, view, day }, scene.sides.list, rgb(day.air), scene.sides.hour);
-    sides.beyond();
-    if (!softening) sides.mouth();
-    // (the rows with no hillside of their own to draw)
-    for (let n = 4; n > scene.far; n--) { sides.beside(n, solidAt(n)); sides.climb(n - 1, solidAt(n - 1)); }
-    r.air(rgb(day.air));
-  }
+  // ---- side streets: their mouths with the front street, the rest row by row ----
+  const sides = scene.sides?.list.length ? scene.sides : null;
+  sides?.draw.begin({ r, X, Y });
+  if (sides && !softening) sides.draw.mouth(sides.list);
 
   /** The step of hillside a layer stands on, down to the street, with trees along its bank. */
   function hill(n) {
@@ -128,8 +121,6 @@ export function drawScene(r, scene, now) {
       if (unit('hill', n, i) < 0.28) continue;
       const name = TREES[Math.floor(unit('hilltree', n, i) * TREES.length)]; const tall = 0.6 + unit('hillsize', n, i) ** 2 * 0.8;
       const wide = (PIECES[name].w / PIECES[name].h) * tall;
-      // (none on a side street)
-      const tx = i * 1.15 + unit('hillx', n, i) * 0.6; if (scene.sides?.list.some(({ t }) => tx + wide > t.x - 1.6 && tx < t.x + 1.6)) continue;
       sprite(name, i * 1.15 + unit('hillx', n, i) * 0.6, -Math.min(drop * 0.94, tall * 0.72), wide, tall);
     }
     from_(front);
@@ -139,13 +130,14 @@ export function drawScene(r, scene, now) {
   const movers = scene.movers; movers?.begin({ r, X, Y, z: cam.zoom, seen, sprite });
   const air = rgb(day.air); const active = scene.active;
   for (let n = scene.far; n >= 0; n--) {
-    if (softening && n <= active) { r.softEnd(); r.air(air); from_(cam); ground(); sides?.mouth(); softening = false; }
+    if (softening && n <= active) { r.softEnd(); r.air(air); from_(cam); ground(); sides?.draw.mouth(sides.list); softening = false; }
     const layer = scene.layers[n]; const solidity = n < active ? GHOST : 1;
     // the one being worked on is hazed only half as much, so that the work can be seen
     r.air(air, n === active ? HAZE[n] / 2 : HAZE[n], solidity);
     from_(cam);
     if (n > 0) hill(n);
-    if (sides) { sides.beside(n, solidity); r.air(air, n === active ? HAZE[n] / 2 : HAZE[n], solidity); }
+    // (a side street climbs this row's step of hillside, straight above its mouth)
+    if (n > 0 && sides) { from_(cam); sides.draw.step(sides.list, n); }
     from_(layerCamera(cam, n));
     night?.begin({ r, X, Y, z, cell: scene.cellXY });
     // ---- supports that stay ----
@@ -188,8 +180,8 @@ export function drawScene(r, scene, now) {
         if (!walked && it.z >= 70) { walked = true; movers.footpath(); }
         if (!seen(it.x, it.y, it.w, it.h)) continue;
         if (movers && n === 0) {
-          if (!front) movers.behind(it);
-          else if (it.piece === 'post-lights') { sprite(it.piece, it.x, it.y, it.w, it.h, undefined, 1, 1, it.flip); movers.lights(it); continue; }
+          if (!front || it.piece.endsWith('bin')) movers.behind(it);
+          if (front && it.piece === 'post-lights') { sprite(it.piece, it.x, it.y, it.w, it.h, undefined, 1, 1, it.flip); movers.lights(it); continue; }
         }
         if (it.words) { scene.sign(r, it.piece, it.words, X(it.x), Y(it.y + it.h), it.w * z, it.h * z); continue; }
         const born = scene.born.get(it.cell);
@@ -230,8 +222,6 @@ export function drawScene(r, scene, now) {
       }
     }
     if (n === 0) movers?.air();
-    // (the road comes down this row's step of hillside to the one in front)
-    if (sides && n > 0) { sides.climb(n - 1, solidAt(n - 1)); from_(layerCamera(cam, n)); }
     // (each row's blur is shared by everything behind it, so the further off, the softer)
     if (softening && n > active) r.soften(blur.back);
   }

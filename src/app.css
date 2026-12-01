@@ -102,6 +102,12 @@ button:disabled { opacity: .35; cursor: default; }
 #app.gaze .times button { min-height: 84px; font-size: 20px; border: 2px solid var(--line); border-radius: 12px; background: var(--ctl); }
 #app.gaze .times button[aria-pressed="true"] { background: var(--soft); border-color: var(--accent); }
 #app.gaze .daybox > .eyes-only { display: block; min-height: 72px; font-size: 18px; border: 2px solid var(--line); border-radius: 12px; background: var(--ctl); }
+/* side streets: a button at each mouth, and the way back */
+.enters { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.enters button, .back { min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--panel); border: 2px solid var(--accent); color: var(--accent); font-weight: 600; white-space: nowrap; }
+.enters button { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; }
+.back { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 3; }
+#app.gaze .enters button, #app.gaze .back { min-height: 68px; padding: 0 24px; font-size: 18px; }
 .clock { position: absolute; right: 8px; top: 60px; min-width: 112px; min-height: 44px; padding: 0 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; opacity: .92; font-variant-numeric: tabular-nums; }
 .clock[aria-expanded="true"] { background: var(--soft); color: var(--accent); }
 .daybox { position: absolute; right: 8px; top: 112px; z-index: 1; display: flex; flex-direction: column; gap: 8px; width: min(400px, calc(100% - 76px)); padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }

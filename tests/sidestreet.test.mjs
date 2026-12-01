@@ -1,17 +1,18 @@
-// Side streets, without a screen: what they take up, what is set aside for them, the shape of their distance and what
-// stands along them.
+// Side streets, without a screen: what they take up, what is set aside for them, how they climb the rows, and the
+// street of its own down each one.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCity, addBlock, coversColumn, toData, fromData, cellAt, placeBlock, WIDTH } from '../src/core/city.js';
+import { createCity, addBlock, coversColumn, toData, fromData, cellAt, placeBlock, insideCity, hasBuilt, clearAll } from '../src/core/city.js';
 import { addThing, moveThing, removeThing, thingAt, stand, spacing } from '../src/core/street.js';
-import { SIDE, sideStreets, span, inGap, setAside, scaleAt, groundAt, hazeAt, project, lotsOf } from '../src/core/sidestreet.js';
-import { SCALE, RISE, HAZE, layerCamera } from '../src/core/layers.js';
-import { exampleStreet } from '../src/core/examples.js';
+import { SIDE, sideStreets, span, inGap, setAside, stepOf } from '../src/core/sidestreet.js';
+import { SCALE, RISE } from '../src/core/layers.js';
+import { createHistory } from '../src/core/history.js';
 import { dress } from '../src/core/dress.js';
 import { capture, stamp, fits } from '../src/core/saved.js';
 
 const box = (city, style, x0, x1, top, layer = 0) => { for (let y = 0; y <= top; y++) for (let x = x0; x <= x1; x++) addBlock(city, x, y, style, layer); };
 function town() { const city = createCity(); for (let layer = 0; layer < 5; layer++) box(city, 'brick', 18, 23, 2, layer); box(city, 'flats', 30, 33, 3, 2); return city; }
+const again = (city) => fromData(JSON.parse(JSON.stringify(toData(city))));
 
 test('a side street lies over whole bays, one to a place, and is picked up by its mouth', () => {
   const city = createCity(); addThing(city, 'side-street', 20.9);
@@ -36,29 +37,47 @@ test('nothing is built in its way, and what was there is set aside, not taken aw
   assert.deepEqual(addBlock(city, 20, 0, 'brick', 0), []); assert.deepEqual(addBlock(city, 21, 8, 'office', 3), []);
   assert.deepEqual(placeBlock(city, { layer: 0, x: 20, y: 7, style: 'brick', wing: 1, colour: 0, order: 999, set: {} }), []);
   if (saved) { assert.equal(fits(city, saved, 20, 9), false); assert.deepEqual(stamp(city, saved, 20, 9).changes, []); }
-  const again = fromData(JSON.parse(JSON.stringify(toData(city)))); assert.equal(sideStreets(again)[0].x, 20.5);
+  assert.equal(sideStreets(again(city))[0].x, 20.5);
+  assert.ok(inGap(sideStreets(city), 20.2) && !inGap(sideStreets(city), 23));
   removeThing(city, sideStreets(city)[0].id); assert.equal(cellAt(setAside(city), 19, 1, 0)?.style, 'brick');
 });
 
-test('its distance meets the rows exactly, then draws on towards a crest', () => {
-  for (let n = 0; n < 5; n++) { assert.equal(scaleAt(n), SCALE[n]); assert.ok(Math.abs(groundAt(n) - RISE[n]) < 1e-9); assert.ok(Math.abs(hazeAt(n) - HAZE[n]) < 1e-9); }
-  for (let d = 0.25; d <= SIDE.depth; d += 0.25) { assert.ok(scaleAt(d) < scaleAt(d - 0.25), `smaller at ${d}`); assert.ok(groundAt(d) >= groundAt(d - 0.25) - 1e-9, `higher at ${d}`); assert.ok(hazeAt(d) >= hazeAt(d - 0.25) - 1e-9 && hazeAt(d) < 0.9); }
-  assert.ok(groundAt(SIDE.depth) < SIDE.crest && scaleAt(SIDE.depth) < 0.1);
-  const cam = { x: 30, y: 4, zoom: 80 }; const view = { w: 1000, h: 700 };
-  for (const n of [0, 2, 4]) { const c = layerCamera(cam, n); const [sx, sy] = project(cam, view, 33, 2, n); assert.ok(Math.abs(sx - (500 + (33 - c.x) * c.zoom)) < 1e-6 && Math.abs(sy - (350 - (2 - c.y) * c.zoom)) < 1e-6, 'a point beside a row is where the row draws it'); }
-  assert.ok(Math.abs(project(cam, view, 33, 0, SIDE.depth)[0] - 500) < Math.abs(project(cam, view, 33, 0, 0)[0] - 500) / 8, 'it closes towards the middle of the view');
+test('it climbs straight up from its mouth in one piece, a step narrower at each row', () => {
+  let top = 0; let size = 1;
+  for (let n = 1; n < 5; n++) {
+    const q = stepOf(n); assert.equal(q.y0, top, `row ${n} starts where the one before ends`); assert.ok(q.y1 > q.y0);
+    assert.ok(q.y1 === RISE[n] && q.size === SCALE[n] && q.size < size, 'to the ground of the row, as large as the row');
+    top = q.y1; size = q.size;
+  }
 });
 
-test('along it stand the sides of your buildings, the game own ones where you have built nothing, and the same every time', () => {
-  const city = town(); addThing(city, 'side-street', 25.5); const [t] = sideStreets(city);
-  const lots = lotsOf(city, t);
-  assert.deepEqual(lots.near.filter((q) => q.side < 0).map((q) => q.d0), [0, 1, 2, 3, 4], 'the row of shops ends at the road on every row');
-  assert.ok(lots.near.every((q) => q.floors.length === 3 && q.floors.at(-1).top && !q.floors[0].top));
-  assert.deepEqual(lots.fill.map((q) => `${q.side}:${q.d0}`), ['1:1', '1:3', '1:4'], 'on the other side only where nothing of yours is near, never in the front row');
-  assert.ok(lots.far.length > 20 && lots.far.every((q) => q.d0 >= 5 && q.d1 < SIDE.depth && q.floors >= 2));
-  assert.ok(lots.far.every((q, i) => !i || q.d0 <= lots.far[i - 1].d0), 'furthest first');
-  assert.deepEqual(lotsOf(city, t), lots);
-  moveThing(city, t.id, 26.5); assert.deepEqual(lotsOf(city, sideStreets(city)[0]).far.map((q) => [q.style, q.floors]), lots.far.map((q) => [q.style, q.floors]), 'moved, it takes its buildings with it');
-  assert.ok(inGap(sideStreets(city), 26) && !inGap(sideStreets(city), 29));
-  const big = createCity(); exampleStreet(big, WIDTH / 2); addThing(big, 'side-street', 48.4); assert.ok(lotsOf(big, sideStreets(big)[0]).near.length >= 2);
+test('down a side street is a street of its own: empty to begin with, kept with the side street, and saved', () => {
+  const main = town(); addThing(main, 'side-street', 10.5); const [t] = sideStreets(main);
+  assert.equal(insideCity(main, 999999), null);
+  const down = insideCity(main, t.id);
+  assert.ok(down.cells.size === 0 && down.street.size === 0 && down.drawn.size === 0 && !hasBuilt(down), 'nothing is built for you');
+  assert.equal(insideCity(main, t.id), down); assert.ok(!('insides' in toData(main)), 'an empty one is not worth saving');
+  main.settings.things = false; box(down, 'flats', 40, 43, 2); addThing(down, 'tree-fig', 50);
+  assert.ok(hasBuilt(down)); assert.equal(main.cells.size, town().cells.size, 'the Main Street is not touched');
+  const back = again(main); const [u] = sideStreets(back); const found = insideCity(back, u.id);
+  assert.equal(found.cells.size, 12); assert.equal(found.street.size, 1);
+  assert.ok(back.next > u.id && addBlock(back, 70, 0, 'brick').length === 1);
+  moveThing(back, u.id, 60); assert.equal(insideCity(back, u.id), found, 'it goes with its street');
+  // a side street down a side street is not kept
+  const deep = toData(main); deep.insides[0].city.insides = [{ id: 5, at: 3, city: toData(town()) }];
+  assert.equal([...fromData(deep).insides.values()][0].city.insides.size, 0);
+  assert.equal(fromData({ ...toData(main), insides: [null, { id: 'x', at: 1 }, { id: 3, at: 2, city: 'no' }] }).insides.size, 0);
+});
+
+test('erasing a side street loses nothing, and Start again takes it all, and both can be undone', () => {
+  const main = town(); const history = createHistory(); history.add(addThing(main, 'side-street', 10.5)); const [t] = sideStreets(main);
+  const down = insideCity(main, t.id); box(down, 'brick', 40, 41, 1);
+  history.add(removeThing(main, t.id)); history.undo(main); assert.equal(insideCity(main, t.id), down);
+  history.add(removeThing(main, t.id));
+  const saved = again(main); assert.equal(saved.insides.size, 1, 'kept even while the street is gone');
+  addThing(saved, 'side-street', 10.5); assert.equal(insideCity(saved, sideStreets(saved)[0].id).cells.size, 4, 'a street laid there again finds it');
+  assert.equal(saved.insides.size, 1);
+  addThing(saved, 'side-street', 60); assert.equal(insideCity(saved, sideStreets(saved)[1].id).cells.size, 0, 'one laid somewhere else is new');
+  const all = createHistory(); all.add(clearAll(saved)); assert.equal(saved.insides.size, 0); assert.equal(saved.cells.size, 0);
+  all.undo(saved); assert.equal(saved.insides.size, 2); assert.ok(saved.cells.size > 0);
 });
