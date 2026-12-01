@@ -22,6 +22,10 @@ The switch at the top chooses the play mode. All three share one street, one und
 
 In Quick: choose Timber, Brick, Render or Glass and one of four colours. In any mode, tap a drawn building for another look; **Erase** takes away whatever you touch. Drawn buildings stand in front of blocks and on block roofs.
 
+## Reset
+
+**Reset**, beside Undo, clears the street you are on (blocks, drawn buildings and street things). It asks first: tap **Clear all?** to go ahead. **Undo** brings everything back. With eye gaze, use **Start again** in the menu.
+
 ## Buildings that grow
 
 **Build** now offers **Homes**, **Business** and **Health** (blocks go down as before). The whole building, every block that touches, becomes the kind its highest floor calls for, and shrinks back if you take the top off.

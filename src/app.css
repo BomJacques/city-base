@@ -20,6 +20,8 @@ button:disabled { opacity: .35; cursor: default; }
 .bar h1 { flex: 1; margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .02em; }
 .ib { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; }
 .ib:active:not(:disabled), .ib[aria-expanded="true"] { background: var(--soft); }
+.reset { flex: none; min-width: 58px; height: 44px; margin-right: 4px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: none; font-size: 13px; }
+.reset.sure { background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 600; }
 
 .stage { position: relative; min-height: 0; overflow: hidden; }
 .stage > canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }

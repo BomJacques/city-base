@@ -87,6 +87,7 @@ app.innerHTML = `
 <header class="bar">
   <h1>Longland St</h1>
   <div class="seg modes" role="group" aria-label="Play mode">${MODES.map(([v, n]) => `<button data-mode="${v}" data-testid="mode-${v}">${n}</button>`).join('')}</div>
+  <button class="reset" data-testid="reset" aria-label="Reset: clear the street">Reset</button>
   <button class="ib" data-testid="undo" aria-label="Undo">${ICONS.undo}</button>
   <button class="ib" data-testid="redo" aria-label="Redo">${ICONS.redo}</button>
   <button class="ib" data-testid="menu" aria-label="Menu" aria-expanded="false">${ICONS.menu}</button>
@@ -737,7 +738,7 @@ attachInput(canvas, {
 
 // ---- buttons, menu and messages ----
 function buttons() {
-  el('undo').disabled = !history.canUndo; el('redo').disabled = !history.canRedo;
+  el('undo').disabled = !history.canUndo; el('redo').disabled = !history.canRedo; el('reset').disabled = !hasBuilt(city);
   for (const b of $$('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === ui.tool);
   for (const b of $$('[data-style]')) b.setAttribute('aria-pressed', b.dataset.style === ui.style);
   for (const b of $$('[data-support]')) b.setAttribute('aria-pressed', b.dataset.support === city.settings.support);
@@ -860,6 +861,16 @@ el('clear').addEventListener('click', () => {
   if (!sure) { sure = true; el('clear').textContent = 'Tap again to clear everything (Undo brings it back)'; return; }
   closeMenu(); edit(clearAll(city));
 });
+// ---- Reset, beside Undo: the whole street goes, on a second tap ----
+let armed = 0;
+function disarm() { clearTimeout(armed); armed = 0; el('reset').textContent = 'Reset'; el('reset').classList.remove('sure'); }
+el('reset').addEventListener('click', () => {
+  closeMenu(); closeName();
+  if (!armed) { armed = setTimeout(disarm, 4000); el('reset').textContent = 'Clear all?'; el('reset').classList.add('sure'); return; }
+  disarm(); if (edit(clearAll(city))) toast('All cleared. Undo brings it back', 2.8);
+});
+// (tapping anything else calls it off)
+document.addEventListener('pointerdown', (e) => { if (armed && !el('reset').contains(e.target)) disarm(); }, true);
 // ---- eye gaze ----
 function setGaze(mode) {
   if (!GAZE_MODES.some(([m]) => m === mode)) return;
