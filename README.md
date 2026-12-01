@@ -72,17 +72,32 @@ The front street has its own life. **Menu, Movement:** Still, Calm, Steady (to b
 | Buses | Pull up at bus stops, open their doors, and take on whoever is waiting |
 | Lights and crossings | Put down **Traffic lights** or a **Crossing** with the Street tool. Lights change by themselves; people cross when it is safe |
 | People | Walk the footpath by the buildings, stop for a bus, come and go through doors. Some come out on balconies, roof terraces and roofs for a while |
+| Wheelchairs | A few people in powered wheelchairs go along the footpath and cross at crossings. An older lady in blue, with white hair, rolls backwards in a manual chair, pushing with one foot and looking back over a shoulder; there is one of her, found near where you were looking when the street came to life |
 | Birds | Ibis round the bins, pigeons, magpies and lorikeets on the footpath, roofs, wires and trees |
 | When you build | Birds nearby take off and come back later; people look up. A worker or two arrives on top of what you added. Four or more blocks bring a tower crane, and a tall one a goods hoist. All leave within half a minute of your last block |
 
 Movement is on the front layer only (building further back still turns heads and startles birds). On any scaffolding that stays, a worker may walk the planks. The rules are in `src/core/motion.js`; the walk follows Walk Base's.
+
+## Time of day
+
+The clock under the view buttons opens a slider, **Play** and six times: Dawn, Morning, Midday, Late, Dusk and Night. The street opens mid-morning and remembers the time; Play runs a day in about four minutes.
+
+| After dark | |
+| --- | --- |
+| Sky | Warm late afternoon, pink dusk, deep blue night with stars and a moon. Dim enough to glow, light enough to build |
+| Lights | Windows come on in their own turn and go off late (offices earlier than homes), lamps glow in printed dots, open shops spill light on the footpath, signs and distant towers, masts and bridge light up |
+| Traffic | Headlamps, tail lights, buses lit inside, working signal lamps, a red lamp on cranes |
+| Shops | Each trade keeps its own hours (`src/core/daylight.js`); outside them the shutter or grille comes down and nothing stands on the footpath |
+| Street | Fewer people and vehicles late at night, more on balconies in the evening, birds go to roost |
+
+A shop shut by the hour can be held open: tap it with **Open or shut** (or with its own trade). One you open this way stays open; one you shut stays shut.
 
 ## Eye gaze
 
 For a Tobii Dynavox I-Series or any other device that turns the eyes into a pointer. A web page cannot read an eye tracker itself.
 
 - **Opt in** from the menu: **Eye gaze, Device clicks** or **Look and hold**. The game always starts with eye gaze off; the hold time is remembered.
-- **Screen:** tools down the left, big arrows, Closer, Further, Undo, Redo, Layer, Menu and **Rest** down the right, one row of large choices along the bottom with **More** for the rest. Blocks are shown large.
+- **Screen:** tools down the left, big arrows, Closer, Further, Undo, Redo, Layer, Menu, **Time** and **Rest** down the right, one row of large choices along the bottom with **More** for the rest. Blocks are shown large.
 - **No dragging:** one spot at a time. A click that wanders still counts as one spot.
 - **Device clicks:** use the device's own dwell or switch clicking.
 - **Look and hold** (menu): rest the eyes and a ring fills, then it selects. Short 0.6 s, Medium 1 s, Long 1.6 s. It selects once until you look away; arrows keep going; erasing and starting again take longer. It needs the pointer to move with the eyes, and the menu says whether it does. Turn the device's own clicking off for this, or leave it: a click on what was just selected is ignored.
@@ -191,6 +206,7 @@ node pieces.mjs <folder whose node_modules holds esbuild and playwright>   # art
 | `src/art/` | The stand-in pieces (`standin.js`) and the picture they are packed onto (`atlas.js`) |
 | `src/render/` | The graphics-chip renderer and the scene |
 | `src/core/layers.js` | Where each layer is seen from, its haze and what it leaves off |
+| `src/core/daylight.js`, `src/render/night.js`, `src/art/lights.js` | The hour: light, sky, lit windows, shop hours and how busy the street is; placing the lights; the glow pieces |
 | `src/core/shapes.js`, `src/core/drawn.js` | What a drawn stroke means; drawn buildings in the city |
 | `src/art/sketched.js`, `src/art/drawn.js` | Painting Pen buildings, and Quick buildings |
 | `src/drawlayer.js` | Showing drawn buildings, and the line under the pen |
@@ -204,6 +220,6 @@ The support planner is adapted from Machine Base and reworked for blocks. Nothin
 
 - The newest additions have not been confirmed on a real iPad.
 - Drawn and block buildings do not react to each other beyond standing on one another.
-- Nothing moves on the layers further back; weather and the time of day come in Phase 8.
+- Nothing moves on the layers further back. The summer storm (the rest of Phase 8) is still to come.
 - Stand-in art is painted by code at 384 pixels a block, so the closest zoom is slightly soft. Painted sheets (512) come in Phase 2.
 - Colour changing and halftone come in Phase 2.

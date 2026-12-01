@@ -7,7 +7,7 @@ import { exampleStreet, bigCity } from '../src/core/examples.js';
 import { addThing } from '../src/core/street.js';
 import { PIECES } from '../src/core/pieces.js';
 import { groundDepth, clampCamera, startCamera, levelCamera, toScreen } from '../src/core/camera.js';
-import { LANES, PACES, ROWS, STEP, LEG, CRANE_AFTER, CRANE_STAY, WORKERS_STAY, worldOf, createMotion, step, noticed, folk, crew, lamp, legPose, laneTarget, walkerTarget, birdTargets, appearance } from '../src/core/motion.js';
+import { LANES, PACES, ROWS, STEP, LEG, CRANE_AFTER, CRANE_STAY, WORKERS_STAY, worldOf, createMotion, step, noticed, folk, crew, lamp, legPose, legTo, laneTarget, walkerTarget, chairTarget, birdTargets, appearance, pushStroke, noticed as built_, STROKE, STRIDE, HOME_ROOM, LADY_ROW } from '../src/core/motion.js';
 
 const world = (city) => { const d = dress(city, 0); for (const it of d.items) it.id = `0|${it.piece}|${it.x.toFixed(3)}|${it.y.toFixed(3)}`; return worldOf(d, city); };
 /** The example street with lights, a crossing and a bus stop put down. */
@@ -155,4 +155,43 @@ test('a walking foot keeps its place on the ground, the other swings through, an
     if (u < 0.6) { const ground = x + u * travel; first ??= ground; assert.ok(Math.abs(ground - first) < 0.012 && Math.abs(y) < 0.012, `slides ${ground - first} at ${u}`); }
   }
   assert.ok(legPose(0.8).foot.y > 0.03);
+});
+
+test('the lady in blue rolls backwards, a foot planted on the ground for each push', () => {
+  let was = pushStroke(0); assert.ok(was.pushing && was.travel === 0 && was.lift === 0);
+  for (let u = 0.01; u < 1; u += 0.01) {
+    const now = pushStroke(u); assert.ok(now.travel >= was.travel - 1e-9, 'never the other way');
+    // planted: the foot gains on the chair by just what the chair rolls away from it
+    if (now.pushing) assert.ok(Math.abs((now.foot - now.travel) - STROKE.from) < 1e-9 && now.lift === 0);
+    assert.ok(now.foot >= STROKE.from - 1e-9 && now.foot <= STROKE.to + 1e-9 && now.lift >= 0 && now.lift < 0.05);
+    // and the leg can reach it from the seat, knee forward
+    const [thigh, shin] = legTo(now.foot, 0.014 + now.lift - 0.2); const x = Math.sin(thigh) * LEG.thigh + Math.sin(shin) * LEG.shin; const y = -Math.cos(thigh) * LEG.thigh - Math.cos(shin) * LEG.shin;
+    assert.ok(Math.abs(x - now.foot) < 0.004 && Math.abs(y - (0.014 + now.lift - 0.2)) < 0.006 && thigh > shin, `${u}: ${x} ${y}`);
+    was = now;
+  }
+  assert.ok(Math.abs(pushStroke(0.999).travel - STRIDE) < 0.002 && Math.abs(pushStroke(0.999).foot - STROKE.from) < 0.002);
+  const { w } = street(); const m = createMotion(3); step(m, 0, w, 1, null, WIDTH / 2);
+  const a = m.lady; assert.ok(a && Math.abs(a.home - WIDTH / 2) < 1 && a.y === LADY_ROW, 'found where you are looking');
+  let went = 0; let turned = 0; let rested = 0; let dir = a.dir; let x = a.x;
+  run(m, w, 600, 1, () => {
+    assert.equal(m.lady, a, 'always the same one'); const d = a.x - x; assert.ok(d * a.dir >= -1e-9 && Math.abs(d) < 0.05);
+    went += Math.abs(d); x = a.x; if (a.dir !== dir) { turned++; dir = a.dir; } if (a.state === 'rest') rested++;
+    assert.ok(Math.abs(a.x - a.home) < HOME_ROOM + 1.8, `far from home: ${a.x}`);
+  });
+  assert.ok(went > 30 && turned >= 3 && rested > 20, `${went} ${turned} ${rested}`);
+  built_(m, [{ x: Math.floor(a.x), y: 0, layer: 0 }]); assert.equal(a.state, 'look');
+  const held = a.x; run(m, w, 1, 1); assert.equal(a.x, held); run(m, w, 4, 1); assert.equal(a.state === 'look', false);
+  const bare = createMotion(3); step(bare, 0, world(createCity()), 1, null, 30); assert.ok(bare.lady && Math.abs(bare.lady.home - 30) < 0.1, 'there even on an empty street');
+});
+
+test('a few people go about in powered wheelchairs: along the footpath, across at crossings, never queuing for a bus', () => {
+  const { w } = street(); assert.equal(chairTarget(world(createCity()), 1), 0); assert.ok(chairTarget(w, 1) >= 2 && chairTarget(w, 1.9) <= 6 && chairTarget(w, 0) === 0);
+  const states = new Set(); let most = 0; let near = false;
+  for (const seed of [1, 2, 3, 4]) {
+    const m = createMotion(seed); step(m, 0, w, 1, null, WIDTH / 2);
+    near ||= m.walkers.some((p) => p.chair && Math.abs(p.x - m.lady.home) < 6);
+    run(m, w, 300, PACES.busy, () => { const chairs = m.walkers.filter((p) => p.chair); most = Math.max(most, chairs.length); for (const p of chairs) states.add(p.state); });
+    assert.ok(m.walkers.filter((p) => p.chair && p.state !== 'leave').length >= 1);
+  }
+  assert.ok(near); assert.ok(most >= 2 && most <= 12, `${most}`); assert.ok(states.has('walk') && states.has('cross'), [...states].join()); assert.ok(!states.has('wait') && !states.has('board'), [...states].join());
 });

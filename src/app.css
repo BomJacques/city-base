@@ -54,7 +54,7 @@ button:disabled { opacity: .35; cursor: default; }
   background: conic-gradient(var(--accent) calc(var(--p) * 1turn), rgba(255, 255, 255, .55) 0);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); }
 #app.gaze { grid-template-columns: 112px minmax(0, 1fr) 208px; grid-template-rows: minmax(0, 1fr) auto; }
-#app.gaze .bar, #app.gaze .layers, #app.gaze .levels, #app.gaze .zoom, #app.gaze .by-hand, #app.gaze [data-tool="move"], #app.gaze .tip { display: none !important; }
+#app.gaze .bar, #app.gaze .layers, #app.gaze .levels, #app.gaze .clock, #app.gaze .zoom, #app.gaze .by-hand, #app.gaze [data-tool="move"], #app.gaze .tip { display: none !important; }
 #app.gaze .stage { grid-column: 2; grid-row: 1; }
 #app.gaze .dock { display: contents; }
 #app.gaze .tools { grid-column: 1; grid-row: 1; flex-direction: column; margin: 8px 0 0 8px; min-height: 0; }
@@ -63,7 +63,7 @@ button:disabled { opacity: .35; cursor: default; }
 #app.gaze .tools .icon { width: 34px; height: 34px; }
 #app.gaze .rail { grid-column: 3; grid-row: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 8px 8px 0; min-height: 0; }
 .rail button { min-width: 0; min-height: 0; font-size: 17px; background: var(--ctl); border: 2px solid var(--line); border-radius: 12px; }
-.rail [data-gz="rest"] { grid-column: 1 / -1; font-weight: 700; }
+.rail [data-gz="rest"] { font-weight: 700; }
 .rail button[aria-pressed="true"] { background: var(--soft); border-color: var(--accent); color: var(--accent); }
 #app.gaze .palette { grid-column: 1 / -1; grid-row: 2; display: flex; gap: 10px; padding: 8px; border-top: 1px solid var(--line); min-width: 0; height: 120px; }
 #app.gaze .palette > * { min-width: 0; }
@@ -94,6 +94,23 @@ button:disabled { opacity: .35; cursor: default; }
 #app.gaze .menu .row:not(.by-hand) { display: flex; justify-content: center; min-height: 64px; font-size: 17px; border: 2px solid var(--line); border-radius: 12px; }
 #app.gaze.asleep .resting { display: block; position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 10; margin: 0; padding: 12px 22px; background: rgba(24, 27, 40, .9); color: #fdf6e3; border-radius: 10px; font-size: 20px; pointer-events: none; }
 #app.gaze.asleep .stage, #app.gaze.asleep .palette, #app.gaze.asleep .tools { opacity: .45; }
+/* eye gaze: the time of day is chosen from large buttons, with nothing to drag */
+#app.gaze .daybox { left: 8px; right: 8px; top: 8px; bottom: 8px; width: auto; gap: 12px; }
+#app.gaze .daybox input, #app.gaze .daybox output { display: none; }
+#app.gaze .dayrow button { flex: 1; min-height: 84px; font-size: 20px; }
+#app.gaze .times { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; border: 0; background: none; }
+#app.gaze .times button { min-height: 84px; font-size: 20px; border: 2px solid var(--line); border-radius: 12px; background: var(--ctl); }
+#app.gaze .times button[aria-pressed="true"] { background: var(--soft); border-color: var(--accent); }
+#app.gaze .daybox > .eyes-only { display: block; min-height: 72px; font-size: 18px; border: 2px solid var(--line); border-radius: 12px; background: var(--ctl); }
+.clock { position: absolute; right: 8px; top: 60px; min-width: 112px; min-height: 44px; padding: 0 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; opacity: .92; font-variant-numeric: tabular-nums; }
+.clock[aria-expanded="true"] { background: var(--soft); color: var(--accent); }
+.daybox { position: absolute; right: 8px; top: 112px; z-index: 1; display: flex; flex-direction: column; gap: 8px; width: min(400px, calc(100% - 76px)); padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+.dayrow { display: flex; align-items: center; gap: 10px; }
+.dayrow button { flex: none; min-width: 72px; min-height: 44px; background: var(--ctl); border: 1px solid var(--line); border-radius: 8px; }
+.dayrow button[aria-pressed="true"] { background: var(--soft); color: var(--accent); font-weight: 600; }
+.dayrow input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--accent); }
+.dayrow output { flex: none; min-width: 62px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.times button { font-size: 13px; padding: 2px; }
 .cannot { margin: 40px auto; max-width: 28em; padding: 0 16px; }
 
 .menu { position: absolute; right: 8px; top: 8px; z-index: 2; width: min(340px, calc(100% - 16px)); max-height: calc(100% - 16px); overflow: auto; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }

@@ -1,6 +1,6 @@
 # Longland St: plan
 
-Status on 1 December 2026: **Phases 1, 1b, 3a, 3b, 4, 5, 5b and 6 are built**, plus an eye gaze option. Your check of the automatic rules is still wanted before the Change button loses those jobs. Next in order: Phase 2, the sprite sheet, when you think the detail is in; or Phase 7, keeping and sharing.
+Status on 1 December 2026: **Phases 1, 1b, 3a, 3b, 4, 5, 5b and 6 are built**, with the time of day and lighting from Phase 8 and an eye gaze option. Your check of the automatic rules is still wanted before the Change button loses those jobs. Still to come: the summer storm, Phase 2 (sprite sheet, when you think the detail is in), Phase 7 (keeping and sharing) and Phase 9 (polish).
 
 A cozy side-view city builder set in a Brisbane-style city of the 1990s, drawn like a 1940s picture. You build upward from an empty street; the game fits the windows, pipes and scaffolding itself; your own art replaces mine.
 
@@ -60,7 +60,7 @@ Each phase ends with something to try. The next starts when you say so.
 | 8 | 6. Movement | Built; your iPad check |
 | 9 | 2. Sprite sheet, your art and the look | When the detail is in |
 | 10 | 7. Keeping and sharing | |
-| 11 | 8. Time of day and storm | |
+| 11 | 8. Time of day and storm | Lighting built, your iPad check; storm to come |
 | 12 | 9. Polish | |
 
 If you want to change colours or try halftone before painting, that part of Phase 2 can come earlier on its own.
@@ -262,6 +262,8 @@ In this order:
 **Sprite sheet:** lamp glow, storm clouds and lightning, added in empty slots.
 
 **Moving layers:** lamp glow; three cloud layers, three lightning shapes; the Phase 4 shutters, grilles and signs now follow the clock. Rain and reflections are drawn by the program.
+
+**Lighting built 1 December 2026.** Your choices: a slider and Play, a warm and cozy night, shops and street life following the clock, and the storm afterwards. Night pictures of windows are made from the stand-in art by the program, so painted sheets will light up the same way. A few soft pieces (trees, blank panels, a roof umbrella, garage and carport fronts) are held a little smaller to make room on the picture sheet.
 
 ---
 

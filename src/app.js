@@ -31,6 +31,8 @@ import { createGaze } from './gaze.js';
 import { HOLDS } from './core/dwell.js';
 import { PACES, createMotion, worldOf, step as stepMotion, noticed, folk, crew } from './core/motion.js';
 import { createMovers } from './render/moving.js';
+import { daylight, closedAt, wrapHour, clockText, CHOICES, MORNING, HOUR_TAKES } from './core/daylight.js';
+import { createNight } from './render/night.js';
 
 const STORE = 'longlandst.v1';
 /** Saved buildings are kept apart from the street, so that starting again leaves them. */
@@ -79,13 +81,19 @@ app.innerHTML = `
   <button class="ib" data-testid="menu" aria-label="Menu" aria-expanded="false">${ICONS.menu}</button>
 </header>
 <nav class="rail" data-testid="gaze-rail" aria-label="Eye gaze controls">
-  ${[['left', '&#9664; Left', 'pan'], ['right', 'Right &#9654;', 'pan'], ['up', '&#9650; Up', 'pan'], ['down', 'Down &#9660;', 'pan'], ['closer', 'Closer', ''], ['further', 'Further', ''], ['undo', 'Undo', ''], ['redo', 'Redo', ''], ['layer', 'Layer 1', ''], ['menu', 'Menu', ''], ['rest', 'Rest', '']].map(([v, n, kind]) => `<button data-gz="${v}" data-testid="gz-${v}"${kind === 'pan' ? ' data-repeat="1"' : ''}>${n}</button>`).join('')}
+  ${[['left', '&#9664; Left', 'pan'], ['right', 'Right &#9654;', 'pan'], ['up', '&#9650; Up', 'pan'], ['down', 'Down &#9660;', 'pan'], ['closer', 'Closer', ''], ['further', 'Further', ''], ['undo', 'Undo', ''], ['redo', 'Redo', ''], ['layer', 'Layer 1', ''], ['menu', 'Menu', ''], ['time', 'Time', ''], ['rest', 'Rest', '']].map(([v, n, kind]) => `<button data-gz="${v}" data-testid="gz-${v}"${kind === 'pan' ? ' data-repeat="1"' : ''}>${n}</button>`).join('')}
 </nav>
 <main class="stage">
   <canvas data-testid="view" aria-label="The street"></canvas>
   <canvas class="over" data-testid="over" width="0" height="0" aria-hidden="true"></canvas>
   <div class="layers" role="group" aria-label="Layer to build on"><span>Back</span>${DEPTHS.slice().reverse().map((n) => `<button data-layer="${n}" data-testid="layer-${n}" aria-label="${DEPTH_NAMES[n]}">${n + 1}</button>`).join('')}<span>Front</span></div>
   <div class="seg levels" role="group" aria-label="How close">${LEVELS.map((l) => `<button data-level="${l.id}" data-testid="level-${l.id}">${l.name}</button>`).join('')}</div>
+  <button class="clock" data-testid="clock" aria-expanded="false" aria-label="Time of day"></button>
+  <div class="daybox" data-testid="daybox" role="group" aria-label="Time of day" hidden>
+    <div class="dayrow"><button data-testid="play">Play</button><input type="range" min="0" max="23.75" step="0.25" data-testid="hour" aria-label="Hour"><output data-testid="hour-text"></output></div>
+    <div class="seg times">${CHOICES.map(([id, name, h]) => `<button data-hour="${h}" data-testid="time-${id}">${name}</button>`).join('')}</div>
+    <button class="eyes-only" data-testid="day-close">Close</button>
+  </div>
   <div class="zoom">
     <button class="ib" data-testid="zoom-in" aria-label="Zoom in">${ICONS.plus}</button>
     <button class="ib" data-testid="zoom-out" aria-label="Zoom out">${ICONS.minus}</button>
@@ -139,7 +147,7 @@ const el = (id) => $(`[data-testid="${id}"]`);
 const canvas = el('view'); const stage = $('.stage');
 
 // ---- what is kept ----
-const ui = { tool: 'build', style: 'brick', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
+const ui = { tool: 'build', style: 'brick', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', hour: MORNING, group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
 let resting = false; // eye gaze: nothing but Wake can be chosen
 const pages = {}; // eye gaze: which page of each row of the palette is showing
 const gazing = () => ui.gaze !== 'off';
@@ -166,6 +174,7 @@ function load() {
     if (DEPTHS.includes(data.ui?.layer)) ui.layer = data.ui.layer;
     if (Object.hasOwn(HOLDS, data.ui?.hold)) ui.hold = data.ui.hold;
     if (Object.hasOwn(PACES, data.ui?.pace)) ui.pace = data.ui.pace;
+    if (Number.isFinite(data.ui?.hour) && data.ui.hour >= 0 && data.ui.hour < 24) ui.hour = data.ui.hour;
     if (GROUPS.some((g) => g.id === data.ui?.group)) ui.group = data.ui.group;
     for (const g of GROUPS) { const k = data.ui?.picks?.[g.id]; if (isKind(k) && groupOf(k) === g.id) ui.picks[g.id] = k; }
   } catch {
@@ -193,6 +202,8 @@ const depths = DEPTHS.map(bare); let growUntil = 0;
 // ---- what moves ----
 const motion = createMotion(1); const movers = createMovers();
 let around = null; let steppedAt = 0; let ticking = false;
+// ---- the time of day ----
+const night = createNight(); let playing = false; let day = daylight(MORNING); let closed = closedAt(MORNING);
 /** The dressing of the layer being worked on. */
 const here = () => depths[ui.layer];
 
@@ -201,7 +212,7 @@ const here = () => depths[ui.layer];
 function recompute(animate = true, which = DEPTHS) {
   const now = clock(); const came = []; const went = [];
   for (const n of which) {
-    const was = depths[n]; const made = dress(city, n); const shown = simplify(made.items, n);
+    const was = depths[n]; const made = dress(city, n, closed); const shown = simplify(made.items, n);
     pops(n, was.shown, shown, came, went);
     const supports = planSupports((x, y) => cellAt(city, x, y, n)?.style, { width: WIDTH, height: HEIGHT, take: (s) => made.scaffold.get(`${s.a},${s.y}`) });
     for (const s of supports) for (const p of s.parts) {
@@ -258,6 +269,31 @@ function notice(changes) {
   if (spots.length && spots.length <= MOST_NOTICED) noticed(motion, spots);
 }
 function edit(changes) { if (!changes.length) return false; history.add(changes); changed(changes); return true; }
+
+/** Sets the clock. Shops whose hours have turned pull their shutters or open up. */
+function moveHour(h) {
+  ui.hour = wrapHour(h); day = daylight(ui.hour);
+  const next = closedAt(ui.hour);
+  const turned = new Set([...[...next].filter((i) => !closed.has(i)), ...[...closed].filter((i) => !next.has(i))]);
+  if (turned.size) {
+    closed = next;
+    // (only the layers with such a shop are worked out again)
+    const which = DEPTHS.filter((n) => [...depths[n].sections.values()].some((s) => turned.has(s.look.trade)) || [...city.street.values()].some((t) => t.layer === n && turned.has(tradeOf(t.kind))));
+    for (const d of depths) d.closed = next;
+    if (which.length) { recompute(true, which); art?.sync(city, clock()); }
+  }
+  clockFace();
+}
+function setHour(h) { moveHour(h); saveSoon(); request(); }
+let faced = '';
+function clockFace() {
+  const text = clockText(ui.hour); const now = `${text}|${playing}|${ui.hour}`; if (now === faced) return; faced = now;
+  el('clock').textContent = `${playing ? '\u25b6' : day.lamps > 0.5 ? '\u263e' : '\u2600'} ${text}`;
+  el('hour-text').textContent = text; if (document.activeElement !== el('hour') || playing) el('hour').value = ui.hour;
+  el('play').textContent = playing ? 'Pause' : 'Play'; el('play').setAttribute('aria-pressed', playing);
+  for (const b of $$('[data-hour]')) b.setAttribute('aria-pressed', !playing && Math.abs(+b.dataset.hour - ui.hour) < 0.01);
+}
+function showDay(open) { if (open) closeMenu(); el('daybox').hidden = !open; el('clock').setAttribute('aria-expanded', open); }
 
 // ---- view ----
 let view = { w: 0, h: 0 }; let cam = null; let fling = null; let tween = null;
@@ -610,7 +646,12 @@ function toast(text, seconds = 1.5) { const t = el('toast'); t.textContent = gaz
 let sure = false;
 function closeMenu() { el('menu-panel').hidden = true; el('menu').setAttribute('aria-expanded', 'false'); sure = false; el('clear').textContent = 'Start again'; }
 
-el('menu').addEventListener('click', () => { if (!el('menu-panel').hidden) return closeMenu(); el('menu-panel').hidden = false; el('menu').setAttribute('aria-expanded', 'true'); });
+el('clock').addEventListener('click', () => showDay(el('daybox').hidden));
+el('day-close').addEventListener('click', () => showDay(false));
+el('play').addEventListener('click', () => { playing = !playing; faced = ''; clockFace(); saveSoon(); request(); });
+el('hour').addEventListener('input', (e) => { playing = false; setHour(+e.target.value); });
+for (const b of $$('[data-hour]')) b.addEventListener('click', () => { playing = false; faced = ''; setHour(+b.dataset.hour); });
+el('menu').addEventListener('click', () => { if (!el('menu-panel').hidden) return closeMenu(); showDay(false); el('menu-panel').hidden = false; el('menu').setAttribute('aria-expanded', 'true'); });
 el('undo').addEventListener('click', () => stepBack(false));
 el('redo').addEventListener('click', () => stepBack(true));
 const setTool = (t) => { closeName(); ui.tool = t; mark = null; dragFrom = null; buttons(); saveSoon(); request(); if (t === 'change') toast('Tap a building, or anything on or round it.', 2.6); if (t === 'street') streetHelp(); };
@@ -677,8 +718,8 @@ const nudge = (dx, dy) => glide(clampCamera({ ...cam, x: cam.x + (dx * view.w * 
 const RAIL = {
   left: () => nudge(-1, 0), right: () => nudge(1, 0), up: () => nudge(0, 1), down: () => nudge(0, -1),
   closer: () => zoomStep(1.3), further: () => zoomStep(1 / 1.3), undo: () => stepBack(false), redo: () => stepBack(true),
-  layer: () => setLayer((ui.layer + 1) % LAYERS), menu: () => el('menu').click(),
-  rest: () => { resting = !resting; closeMenu(); closeName(); mark = null; buttons(); request(); },
+  layer: () => setLayer((ui.layer + 1) % LAYERS), menu: () => el('menu').click(), time: () => showDay(el('daybox').hidden),
+  rest: () => { resting = !resting; showDay(false); closeMenu(); closeName(); mark = null; buttons(); request(); },
 };
 for (const b of $$('[data-gz]')) b.addEventListener('click', () => RAIL[b.dataset.gz]());
 el('menu-close').addEventListener('click', closeMenu);
@@ -711,7 +752,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 'b') setTool('build'); if (k === 's') setTool('street'); if (k === 'c' && ui.mode === 'blocks') setTool('change'); if (k === 'e') setTool('erase'); if (k === 'v') setTool('move');
   if (['1', '2', '3'].includes(k) && ui.mode === 'blocks') { ui.style = STYLE_IDS[+k - 1]; setTool('build'); }
   if (k === '[') setLayer(ui.layer + 1); if (k === ']') setLayer(ui.layer - 1);
-  if (k === 'escape') { closeMenu(); if (resting) { resting = false; buttons(); } }
+  if (k === 'escape') { showDay(false); closeMenu(); if (resting) { resting = false; buttons(); } }
 });
 window.addEventListener('keyup', (e) => { if (e.code === 'Space') space = false; });
 window.addEventListener('pagehide', save);
@@ -816,16 +857,19 @@ function frame() {
   sharpening = false; art.start();
   const settled = !tween && !fling && now - movedAt > 0.18;
   // (a long gap, as after a pause, counts as a short step)
-  const pace = PACES[ui.pace]; stepMotion(motion, pace && steppedAt ? Math.min(0.1, now - steppedAt) : 0, around, pace); steppedAt = now;
-  const reach = view.w / cam.zoom / 2 + 1; movers.set(motion, around, pace, cam.x - reach, cam.x + reach);
+  const passed = steppedAt ? Math.min(0.1, now - steppedAt) : 0;
+  if (playing) moveHour(ui.hour + passed / HOUR_TAKES);
+  const pace = PACES[ui.pace]; stepMotion(motion, pace ? passed : 0, around, pace, ui.hour, cam.x); steppedAt = now;
+  const reach = view.w / cam.zoom / 2 + 1; movers.set(motion, around, pace, cam.x - reach, cam.x + reach, day.lamps);
+  night.set(day, ui.hour, now);
   drawScene(renderer, {
-    movers,
+    movers, day, night, time: now,
     cam, view, born, partBorn, gone, fresh, leaving, active: ui.layer, far: furthest(city, ui.layer),
     layers: depths.map((d) => ({ items: d.shown, supports: d.supports })),
     siteMaterial: city.settings.support === 'auto' ? 'steel' : city.settings.support,
     cellXY: (k) => city.cells.get(k),
     mark: flash?.mark ?? (mark ? markFor(mark.sx, mark.sy) : null),
-    drawn: (r, n) => { if (art.draw(r, city, n, layerCamera(cam, n), view, ratio, now, settled)) sharpening = true; },
+    drawn: (r, n) => { if (art.draw(r, city, n, layerCamera(cam, n), view, ratio, now, settled, night)) sharpening = true; },
     sign: signs.draw, distance: distance.draw,
   }, now);
   art.finish();
@@ -841,7 +885,7 @@ function frame() {
   lastFrame = now;
   // one more frame after the last thing moves, so that it is drawn finished
   const moving = moves(now);
-  if (moving || wasMoving || ui.speed) request(); else if (art.drawing) requestInk(); else if (pace) idle();
+  if (moving || wasMoving || ui.speed) request(); else if (art.drawing) requestInk(); else if (pace || playing) idle();
   wasMoving = moving;
 }
 /** The next picture when only the street's own life is moving: thirty a second is plenty, and kinder to a battery.
@@ -868,7 +912,8 @@ const gaze = renderer ? createGaze({
 if (!renderer) {
   stage.innerHTML = '<p class="cannot">This browser cannot draw the street (it needs WebGL 2). A recent Safari, Chrome, Edge or Firefox will do it.</p>';
 } else {
-  loadSaved(); thumbnails(); streetThumbnails(); renderSaved(); recompute(false); art.sync(city, clock(), false); buttons();
+  day = daylight(ui.hour); closed = closedAt(ui.hour);
+  loadSaved(); thumbnails(); streetThumbnails(); renderSaved(); clockFace(); recompute(false); art.sync(city, clock(), false); buttons();
   if (!canSave) toast('This browser will not let the city be saved', 4);
   new ResizeObserver(() => {
     const w = stage.clientWidth; const h = stage.clientHeight; if (!w || !h) return;
@@ -897,11 +942,12 @@ window.__longland = {
   gaze: () => ({ mode: ui.gaze, hold: ui.hold, resting, progress: gaze.progress(), seeing: gaze.seeing() }),
   level: () => viewLevel(), scene: () => sceneAt(cam.x).id,
   held: () => here().held.map(({ id, treatment }) => ({ id, treatment })),
-  motion: () => ({ pace: ui.pace, t: motion.t, vehicles: motion.vehicles.map(({ id, kind, lane, x, v, door }) => ({ id, kind, lane, x, v, door })), walkers: motion.walkers.map(({ id, x, y, state }) => ({ id, x, y, state })), birds: motion.birds.map(({ id, kind, x, y, state, on }) => ({ id, kind, x, y, state, on })), sites: motion.sites.length, cranes: motion.cranes.length, balconies: around.balconies.length, stops: around.stops.length, crossings: around.crossings.length }),
+  motion: () => ({ pace: ui.pace, t: motion.t, vehicles: motion.vehicles.map(({ id, kind, lane, x, v, door }) => ({ id, kind, lane, x, v, door })), walkers: motion.walkers.map(({ id, x, y, state, chair }) => ({ id, x, y, state, chair })), lady: motion.lady && { x: motion.lady.x, y: motion.lady.y, dir: motion.lady.dir, state: motion.lady.state, phase: motion.lady.phase }, birds: motion.birds.map(({ id, kind, x, y, state, on }) => ({ id, kind, x, y, state, on })), sites: motion.sites.length, cranes: motion.cranes.length, balconies: around.balconies.length, stops: around.stops.length, crossings: around.crossings.length }),
   folk: () => folk(motion, around, PACES[ui.pace]).map(({ kind, x, y, pose }) => ({ kind, x, y, pose })), crew: () => { const c = crew(motion, around); return { men: c.men.length, hoists: c.hoists.length }; },
   saved: () => saved.length, fits: () => here().fits.map((f) => ({ ...f })),
   signs: () => depths.flatMap((d) => d.items.filter((i) => i.words).map((i) => i.words)),
   drawn: () => art.describe(city), drawing: () => art.drawing, preview: () => art.previewing,
   look: (to) => { fling = null; tween = null; look({ ...cam, ...to }); },
+  day: () => ({ hour: ui.hour, playing, lamps: day.lamps, closed: closed.size }), setHour: (h) => setHour(h),
   stats: () => ({ frames, drawn, drawMs, res: renderer?.res, error: renderer?.gl.getError() }),
 };

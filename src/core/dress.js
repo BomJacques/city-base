@@ -106,7 +106,8 @@ function lookOf(style, wing, cells, pref = {}, family = wing) {
     balcony: BALCONIES.some((b) => b.id === pref.balcony) ? pref.balcony : d.balcony ?? shade(style, some('hoods')),
     shop: opened ? (FRONTS.includes(pref.ground) ? pref.ground : 'gnd-shop') : s.shops.includes(pref.ground) ? pref.ground : from(style !== 'brick' ? s.shops : some('shut') < 0.09 ? SHUT : s.shops.filter((f) => !SHUT.includes(f)), 'shop'),
     trade, chosen: trade !== undefined,
-    name: cleanName(pref.name) || undefined, shut: pref.shut === 1,
+    // shut: for now, by your hand (1; 0 holds it open) or by the hour
+    name: cleanName(pref.name) || undefined, shut: pref.shut === 1, hand: pref.shut === 0 || pref.shut === 1 ? pref.shut : undefined,
     // awnings hung on rods were the rule; posts stayed under old iron-lace verandahs
     awning: AWNINGS.includes(pref.awning) ? pref.awning : d.balcony === 'verandah' ? 'posted' : 'hung',
     fins: style === 'office' && some('fins') < 0.35,
@@ -167,8 +168,9 @@ function topPiece(style, choice, middle) {
 }
 
 /** The whole of one layer: { items: placed pieces from back to front, spots: Map of cell key to what is on that block,
- *  sections: Map of section key to { style, look, x0, x1, y0, y1 }, links }. */
-export function dress(city, layer = 0) {
+ *  sections: Map of section key to { style, look, x0, x1, y0, y1 }, links }.
+ *  closed: the trades shut at this hour (see daylight.js), whose shops pull their shutters unless you hold them open. */
+export function dress(city, layer = 0, closed = null) {
   const items = []; const spots = new Map(); const fits = [];
   const at = (x, y) => cellAt(city, x, y, layer);
   const cells = [...city.cells.values()].filter((c) => c.layer === layer).sort((a, b) => a.order - b.order);
@@ -203,6 +205,7 @@ export function dress(city, layer = 0) {
     }
     given.push(s);
   }
+  if (closed?.size) for (const s of sections.values()) if (closed.has(s.look.trade) && s.look.hand !== 0) s.look.shut = true;
 
   // floors that bridge a gap, or hang a short way out from a wall
   const special = new Map();
@@ -530,7 +533,7 @@ export function dress(city, layer = 0) {
     // a shop front of its own: two bays of window, an awning and the sign
     const left = t.x - SHOP_WIDE / 2; const trade = TRADES[tradeOf(t.kind)]; const half = SHOP_WIDE / 2;
     for (const [i, open] of [FRONTS[t.look % FRONTS.length], 'gnd-shop-split'].entries()) {
-      const front = t.shut ? shutter(t.id) : open;
+      const front = t.shut ?? closed?.has(tradeOf(t.kind)) ? shutter(t.id) : open;
       add(front, left + i * half, 0, 57, half, 0.97);
       const d = DISPLAYS[front]; if (d && i === 0) add(`show-${trade.id}`, left + d[0] * half, d[1] * 0.97, 58, d[2] * half, d[3] * 0.97);
     }
@@ -548,7 +551,7 @@ export function dress(city, layer = 0) {
   }
 
   items.sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x);
-  return { items, spots, sections, links, fits, held: fill.held, scaffold: fill.scaffold, stumps: fill.stumps };
+  return { items, spots, sections, links, fits, held: fill.held, scaffold: fill.scaffold, stumps: fill.stumps, closed };
 }
 
 /** What is under a point on a block: { x, y, slot: 'window' | 'extra' | 'pipe' | 'top' | 'awning' }, or null if there is no block there. */

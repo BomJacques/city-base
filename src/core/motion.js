@@ -4,6 +4,7 @@
 import { WIDTH } from './city.js';
 import { unit } from './random.js';
 import { box } from './shapes.js';
+import { streetAt, MORNING } from './daylight.js';
 
 /** How busy each setting is, beside Steady. Still holds everything where it is. */
 export const PACES = { still: 0, calm: 0.45, steady: 1, busy: 1.9 };
@@ -83,7 +84,7 @@ export function worldOf(dressed, city) {
 /** How high a point of a wire is, part of the way along it. */
 export const wireHeight = (wire, x) => { const t = clamp((x - wire.x0) / (wire.x1 - wire.x0), 0, 1); return wire.y + wire.h * (1 - (0.04 + 0.52 * t * (1 - t)) / 0.4); };
 
-export const createMotion = (seed = 1) => ({ seed, n: 0, t: 0, next: 1, filled: false, vehicles: [], walkers: [], birds: [], sites: [], cranes: [], looks: [], spawnIn: [0, 0] });
+export const createMotion = (seed = 1) => ({ seed, n: 0, t: 0, next: 1, filled: false, day: streetAt(MORNING), vehicles: [], walkers: [], birds: [], sites: [], cranes: [], looks: [], spawnIn: [0, 0] });
 const rand = (m) => unit('move', m.seed, m.n++);
 const between = (m, a, b) => a + rand(m) * (b - a);
 const one = (m, list) => list[Math.floor(rand(m) * list.length)];
@@ -110,7 +111,7 @@ export function safeToCross(m, c) {
 }
 
 function traffic(m, dt, world, pace) {
-  const target = laneTarget(world, pace);
+  const target = laneTarget(world, pace * m.day.traffic);
   const crossing = new Set(m.walkers.filter((p) => p.state === 'cross').map((p) => p.at));
   for (const [lane, { dir }] of LANES.entries()) {
     const list = inLane(m, lane);
@@ -149,7 +150,7 @@ function traffic(m, dt, world, pace) {
     const entry = dir > 0 ? -ENDS : WIDTH + ENDS;
     if (list.length < target && m.spawnIn[lane] <= 0 && !list.some((v) => Math.abs(v.x - entry) < 6)) {
       m.vehicles.push(Object.assign(vehicle(m, lane, entry), { v: 2 }));
-      m.spawnIn[lane] = between(m, 1, 7) / Math.max(0.3, pace);
+      m.spawnIn[lane] = between(m, 1, 7) / Math.max(0.3, pace * m.day.traffic);
     }
   }
   m.vehicles = m.vehicles.filter((v) => (LANES[v.lane].dir > 0 ? v.x < WIDTH + ENDS + 1 : v.x > -ENDS - 1));
@@ -173,13 +174,55 @@ export function appearance(seed) {
     bag: unit('bag', seed) < 0.28, tall: 0.9 + unit('tall', seed) * 0.18,
   };
 }
+// (chair: 'power' for someone in a powered wheelchair, who goes a little faster than most walk)
 function walker(m, x, more = {}) {
-  return { id: m.next++, x, y: one(m, ROWS), dir: rand(m) < 0.5 ? -1 : 1, speed: between(m, 0.3, 0.52), phase: rand(m), state: 'walk', timer: 0, far: between(m, 6, 28), gone: 0, fade: 0, look: rand(m), done: new Set(), ...more };
+  const speed = more.chair ? between(m, 0.48, 0.66) : between(m, 0.3, 0.52);
+  return { id: m.next++, x, y: one(m, ROWS), dir: rand(m) < 0.5 ? -1 : 1, speed, phase: rand(m), state: 'walk', timer: 0, far: between(m, 6, 28), gone: 0, fade: 0, look: rand(m), done: new Set(), ...more };
 }
 export const walkerTarget = (world, pace) => (world.built.length ? Math.min(MOST_WALKERS, Math.round((2 + world.built.length * 0.28) * pace)) : 0);
+/** How many people in powered wheelchairs are about, besides those walking: a couple even on a short street. */
+export const chairTarget = (world, pace) => (world.built.length && pace > 0 ? Math.min(6, Math.max(pace > 0.5 ? 2 : 1, Math.round(walkerTarget(world, pace) * 0.2))) : 0);
+
+// ---- the lady in blue ----
+/** The lady in blue moves the chair backwards with one foot: planted near the seat, it pushes out until the leg is nearly straight,
+ *  then swings back for the next push while the chair rolls on a little. Seconds a stroke, the share spent pushing, how
+ *  far ahead of the hips the foot starts and ends, and how far the chair coasts. */
+export const STROKE = { time: 1.7, push: 0.55, from: 0.045, to: 0.2, coast: 0.05 };
+const SPAN = STROKE.to - STROKE.from;
+export const STRIDE = SPAN + STROKE.coast;
+const rolledBy = (u) => (u < STROKE.push ? SPAN * smooth(u / STROKE.push) : SPAN + STROKE.coast * (1 - (1 - (u - STROKE.push) / (1 - STROKE.push)) ** 2));
+/** Part of the way through a stroke (0 to 1): how far the chair has rolled, and where the pushing foot is, ahead of the
+ *  hips and off the ground. */
+export function pushStroke(u) {
+  const w = ((u % 1) + 1) % 1; const pushing = w < STROKE.push; const travel = rolledBy(w);
+  if (pushing) return { pushing, travel, foot: STROKE.from + travel, lift: 0 };
+  const back = (w - STROKE.push) / (1 - STROKE.push);
+  return { pushing, travel, foot: STROKE.to - SPAN * smooth(back), lift: 0.045 * Math.sin(Math.PI * back) };
+}
+export const HOME_ROOM = 5.5; // how far the lady goes from the home stretch of footpath before turning back
+export const LADY_ROW = -0.27;
+/** Where the lady in blue is to be found: near where you are looking, or the nearest building to there. */
+function resident(world, focus) {
+  let home = clamp(focus ?? (world.built.length ? world.built[Math.floor(world.built.length / 2)] : WIDTH / 2), 2, WIDTH - 2);
+  if (world.built.length) { const near = world.built.reduce((a, b) => (Math.abs(b - home) < Math.abs(a - home) ? b : a)); if (Math.abs(near - home) > 6) home = near; }
+  // dir is the way of travel; the lady faces the other way
+  return { x: home - 1.5, home, dir: 1, y: LADY_ROW, phase: 0, rolled: 0, state: 'go', timer: 0, until: 0, turn: false, glance: false };
+}
+function ladysDay(m, dt) {
+  const a = m.lady; a.timer += dt; a.glance = false;
+  if (a.state !== 'go') { if (a.timer > a.until) { if (a.turn) { a.dir = -a.dir; a.turn = false; } a.state = 'go'; a.timer = 0; } return; }
+  // (a look over the shoulder now and then, to see the way)
+  a.glance = m.t % 5.2 < 1.2;
+  const was = a.phase; const next = was + dt / STROKE.time;
+  const moved = next < 1 ? rolledBy(next) - rolledBy(was) : STRIDE - rolledBy(was) + rolledBy(next - 1);
+  a.x += a.dir * moved; a.rolled += moved; a.phase = next % 1;
+  if (next < 1) return;
+  if ((a.x - a.home) * a.dir > HOME_ROOM || (a.dir > 0 ? a.x > WIDTH - 1 : a.x < 1)) { a.state = 'rest'; a.timer = 0; a.until = between(m, 2, 4); a.turn = true; }
+  else if (rand(m) < 0.08) { a.state = 'rest'; a.timer = 0; a.until = between(m, 2.5, 6); }
+}
 
 function people(m, dt, world, pace) {
-  const target = walkerTarget(world, pace);
+  const target = walkerTarget(world, pace * m.day.people);
   const lo = world.built.length ? world.built[0] - 3 : 0; const hi = world.built.length ? world.built.at(-1) + 4 : WIDTH;
   for (const p of m.walkers) {
     p.timer += dt;
@@ -189,7 +232,7 @@ function people(m, dt, world, pace) {
       if ((p.x < lo && p.dir < 0) || (p.x > hi && p.dir > 0)) p.dir = -p.dir;
       const passed = (x) => (was - x) * (p.x - x) <= 0;
       // some stop for the bus, some cross over
-      for (const s of world.stops) if (passed(s) && !p.done.has(`s${s}`)) { p.done.add(`s${s}`); if (rand(m) < 0.3) { p.state = 'wait'; p.at = s; p.x = s + between(m, -0.45, 0.5); p.timer = 0; } }
+      for (const s of world.stops) if (!p.chair && passed(s) && !p.done.has(`s${s}`)) { p.done.add(`s${s}`); if (rand(m) < 0.3) { p.state = 'wait'; p.at = s; p.x = s + between(m, -0.45, 0.5); p.timer = 0; } }
       if (p.state === 'walk') for (const c of world.crossings) if (passed(c.x) && !p.done.has(`c${c.x}`)) { p.done.add(`c${c.x}`); if (rand(m) < 0.25) { p.state = 'queue'; p.at = c.x; p.x = c.x + between(m, -0.35, 0.35); p.timer = 0; } }
       // and now and then somebody stops a moment
       if (p.state === 'walk' && rand(m) < dt * 0.018) { p.state = 'stand'; p.timer = 0; p.until = between(m, 1.5, 5); }
@@ -214,10 +257,13 @@ function people(m, dt, world, pace) {
   }
   m.walkers = m.walkers.filter((p) => p.fade >= 0);
   // someone comes over from the other side now and then
-  for (const c of world.crossings) if (world.built.length && rand(m) < dt * 0.035 * pace && m.walkers.length < MOST_WALKERS && safeToCross(m, c)) m.walkers.push(walker(m, c.x + between(m, -0.3, 0.3), { state: 'cross', at: c.x, up: true, y: -2.4, fade: 1, done: new Set([`c${c.x}`]) }));
-  const walking = m.walkers.filter((p) => p.state !== 'leave').length;
+  for (const c of world.crossings) if (world.built.length && rand(m) < dt * 0.035 * pace * m.day.people && m.walkers.length < MOST_WALKERS && safeToCross(m, c)) m.walkers.push(walker(m, c.x + between(m, -0.3, 0.3), { state: 'cross', at: c.x, up: true, y: -2.4, fade: 1, done: new Set([`c${c.x}`]) }));
+  const walking = m.walkers.filter((p) => p.state !== 'leave' && !p.chair).length;
   if (walking < target && rand(m) < dt * 1.4) m.walkers.push(walker(m, one(m, world.built) + between(m, 0.15, 0.85)));
-  else if (walking > target + 2) { const p = m.walkers.find((q) => q.state === 'walk'); if (p) p.state = 'leave'; }
+  else if (walking > target + 2) { const p = m.walkers.find((q) => q.state === 'walk' && !q.chair); if (p) p.state = 'leave'; }
+  const wanted = chairTarget(world, pace * m.day.people); const rolling = m.walkers.filter((p) => p.state !== 'leave' && p.chair).length;
+  if (rolling < wanted && rand(m) < dt * 0.8) m.walkers.push(walker(m, one(m, world.built) + between(m, 0.15, 0.85), { chair: 'power' }));
+  else if (rolling > wanted + 1) { const p = m.walkers.find((q) => q.state === 'walk' && q.chair); if (p) p.state = 'leave'; }
 }
 
 /** Who is out on the balconies and roofs just now, between x0 and x1. They come out for a while and go in again. */
@@ -235,9 +281,10 @@ export function folk(m, world, pace, x0 = -Infinity, x1 = Infinity) {
     const pose = near ? 'look' : poses[Math.floor(unit('pose', s.id, turn, beat) * poses.length)];
     out.push({ id: s.id, kind, x, y: s.y, pose, dir: near ? Math.sign(near.x - x) || 1 : unit('facing', s.id, turn) < 0.5 ? -1 : 1, alpha, look: unit('who', s.id, turn), t: m.t + unit('beat', s.id) * 9 });
   };
-  for (const s of world.balconies) spot(s, 'balcony', Math.min(0.55, 0.2 * p));
-  for (const s of world.roofs) spot(s, 'roof', Math.min(0.2, 0.06 * p));
-  for (const s of world.terraces) spot(s, 'terrace', Math.min(0.7, 0.35 * p));
+  const out_ = m.day.outside;
+  for (const s of world.balconies) spot(s, 'balcony', Math.min(0.55, 0.2 * p) * out_);
+  for (const s of world.roofs) spot(s, 'roof', Math.min(0.2, 0.06 * p) * out_);
+  for (const s of world.terraces) spot(s, 'terrace', Math.min(0.7, 0.35 * p) * out_);
   return out;
 }
 
@@ -251,8 +298,9 @@ export function birdTargets(world, pace) {
     lorikeet: Math.round(Math.min(8, world.trees.length * 1.2) * k),
   };
 }
-/** Somewhere for a bird of this kind to be, near x: on the ground, a roof, a wire or in a tree. */
-export function perch(m, world, kind, x) {
+/** Somewhere for a bird of this kind to be, near x: on the ground, a roof, a wire or in a tree. roost: for the night,
+ *  up off the ground if there is anywhere to go. */
+export function perch(m, world, kind, x, roost = false) {
   const near = (list, at) => { const close = list.filter((q) => Math.abs(at(q) - x) < 12); return close.length ? one(m, close) : list.length ? one(m, list) : null; };
   const ground = () => {
     const bins = kind === 'ibis' && world.bins.length && rand(m) < 0.6 ? near(world.bins, (q) => q) : null;
@@ -261,8 +309,10 @@ export function perch(m, world, kind, x) {
   const roof = () => { const r = near(world.roofs, (q) => q.x); return r && { x: r.x + r.w * between(m, 0.15, 0.85), y: r.y + r.h - 0.025, on: 'roof' }; };
   const wire = () => { const w = near(world.wires, (q) => q.x0); if (!w) return null; const at = between(m, w.x0 + 0.3, w.x1 - 0.3); return { x: at, y: wireHeight(w, at), on: 'wire' }; };
   const tree = () => { const t = near(world.trees, (q) => q.x); return t && { x: t.x + t.w * between(m, -0.28, 0.28), y: t.y - between(m, 0, 0.35), on: 'tree' }; };
-  const choices = { ibis: [ground, ground, ground, ground, roof], pigeon: [ground, ground, roof, wire], magpie: [roof, wire, ground, tree], lorikeet: [tree, tree, tree, wire] }[kind];
-  return choices[Math.floor(rand(m) * choices.length)]() ?? ground();
+  const choices = roost ? { ibis: [tree, tree, roof], pigeon: [roof, roof, wire], magpie: [tree, wire, roof], lorikeet: [tree, tree, tree] }[kind]
+    : { ibis: [ground, ground, ground, ground, roof], pigeon: [ground, ground, roof, wire], magpie: [roof, wire, ground, tree], lorikeet: [tree, tree, tree, wire] }[kind];
+  const first = choices[Math.floor(rand(m) * choices.length)]();
+  return first ?? (roost ? tree() ?? roof() ?? wire() : null) ?? ground();
 }
 function fly(m, b, to, delay = 0) {
   const far = Math.hypot(to.x - b.x, to.y - b.y);
@@ -280,7 +330,9 @@ const holds = (world, b) => (b.on === 'roof' ? world.roofs.some((r) => b.x >= r.
     : b.on === 'tree' ? world.trees.some((t) => Math.abs(t.x - b.x) < t.w * 0.4 && b.y < t.y + 0.1 && b.y > t.y - 0.5) : true);
 
 function birds(m, dt, world, pace) {
-  const targets = birdTargets(world, pace);
+  // after dark they go to roost, and stay put unless something disturbs them
+  const awake = m.day.birds; const night = awake < 0.5;
+  const full = birdTargets(world, pace); const targets = Object.fromEntries(Object.entries(full).map(([k, n]) => [k, Math.round(n * (0.4 + 0.6 * awake))]));
   for (const b of m.birds) {
     if (b.state === 'fly') {
       const f = b.flight; f.age += dt; if (f.age <= 0) continue;
@@ -290,8 +342,13 @@ function birds(m, dt, world, pace) {
       continue;
     }
     b.timer += dt;
-    if (b.state === 'away') { if (b.timer > b.until) { const to = perch(m, world, b.kind, clamp(b.home ?? b.x, 0, WIDTH)); fly(m, b, to); } continue; }
-    if (!holds(world, b)) { fly(m, b, perch(m, world, b.kind, b.x)); continue; }
+    if (b.state === 'away') { if (b.timer > b.until) { const to = perch(m, world, b.kind, clamp(b.home ?? b.x, 0, WIDTH), night); fly(m, b, to); } continue; }
+    if (!holds(world, b)) { fly(m, b, perch(m, world, b.kind, b.x, night)); continue; }
+    if (night) {
+      b.act = 'idle';
+      if (b.on === 'ground' && (world.roofs.length || world.wires.length || world.trees.length) && rand(m) < dt * 0.5) fly(m, b, perch(m, world, b.kind, b.x, true));
+      continue;
+    }
     b.actFor -= dt;
     if (b.actFor <= 0) {
       b.act = b.on === 'ground' ? one(m, ['peck', 'peck', 'walk', 'idle']) : one(m, ['idle', 'idle', 'peck']); b.actFor = between(m, 0.5, 2.4);
@@ -302,7 +359,7 @@ function birds(m, dt, world, pace) {
   }
   for (const kind of BIRD_KINDS) {
     const own = m.birds.filter((b) => b.kind === kind);
-    if (own.length < targets[kind] && rand(m) < dt * 0.8) {
+    if (!night && own.length < targets[kind] && rand(m) < dt * 0.8) {
       // newcomers fly in from above
       const x = world.built.length ? one(m, world.built) : between(m, 4, WIDTH - 4); const to = perch(m, world, kind, x);
       const b = bird(m, world, kind, x); b.x = to.x + between(m, -6, 6); b.y = to.y + between(m, 5, 9); fly(m, b, to); m.birds.push(b);
@@ -327,6 +384,7 @@ export function noticed(m, spots) {
     const s = near(p.x); if (!s) continue;
     p.state = 'look'; p.timer = 0; p.until = between(m, 1.6, 3.2); p.dir = Math.sign(s.x + 0.5 - p.x) || 1;
   }
+  if (m.lady && near(m.lady.x)) Object.assign(m.lady, { state: 'look', timer: 0, until: between(m, 1.8, 3.2), glance: false });
   m.looks = [...spots.slice(-6).map((s) => ({ x: s.x + 0.5, y: s.y, until: m.t + 3 })), ...m.looks].slice(0, 12);
   for (const s of spots) {
     if (s.layer !== 0) continue;
@@ -385,6 +443,14 @@ export function crew(m, world) {
 
 // ---- walking ----
 export const LEG = { thigh: 0.14, shin: 0.14 };
+/** The thigh and shin (angles from straight down, forward positive) that put a foot dx ahead of the hip and dy below
+ *  it (negative), with the knee forward. */
+export function legTo(dx, dy) {
+  const far = Math.hypot(dx, dy); const d = clamp(far, 0.03, LEG.thigh + LEG.shin - 1e-4); const x = (dx * d) / far; const y = (dy * d) / far;
+  const knee = Math.atan2(y, x) + Math.acos(clamp((LEG.thigh ** 2 + d * d - LEG.shin ** 2) / (2 * LEG.thigh * d), -1, 1));
+  const kx = LEG.thigh * Math.cos(knee); const ky = LEG.thigh * Math.sin(knee);
+  return [Math.atan2(kx, -ky), Math.atan2(x - kx, -(y - ky))];
+}
 /**
  * A walking leg part of the way through its cycle (0 to 1), after the walk in Walk Base: a planted foot keeps its place
  * on the ground, the other swings through, and the knee is found from where the foot is. Angles are from straight down,
@@ -405,22 +471,26 @@ export function legPose(u, step = STEP) {
 
 // ---- the whole ----
 /** The street as it is found: already under way, not filling up from nothing. */
-function fill(m, world, pace) {
-  m.filled = true;
+function fill(m, world, pace, focus) {
+  m.filled = true; m.lady = resident(world, focus);
   for (const lane of [0, 1]) {
-    const n = laneTarget(world, pace); const gap = (WIDTH + ENDS * 2) / Math.max(1, n);
+    const n = laneTarget(world, pace * m.day.traffic); const gap = (WIDTH + ENDS * 2) / Math.max(1, n);
     for (let i = 0; i < n; i++) m.vehicles.push(Object.assign(vehicle(m, lane, -ENDS + gap * i + between(m, 0, Math.max(0, gap - 6))), { v: 2 }));
   }
-  for (let i = walkerTarget(world, pace); i > 0; i--) m.walkers.push(walker(m, one(m, world.built) + between(m, -1.5, 2.5), { fade: 1, gone: between(m, 0, 5) }));
+  for (let i = walkerTarget(world, pace * m.day.people); i > 0; i--) m.walkers.push(walker(m, one(m, world.built) + between(m, -1.5, 2.5), { fade: 1, gone: between(m, 0, 5) }));
+  // (the first of those in chairs starts where you are looking)
+  for (let i = 0; i < chairTarget(world, pace * m.day.people); i++) m.walkers.push(walker(m, i ? one(m, world.built) + between(m, -1.5, 2.5) : m.lady.home + between(m, 1.5, 3), { fade: 1, gone: between(m, 0, 5), chair: 'power' }));
   const targets = birdTargets(world, pace);
   for (const kind of BIRD_KINDS) for (let i = 0; i < targets[kind]; i++) m.birds.push(bird(m, world, kind, world.built.length ? one(m, world.built) : between(m, 4, WIDTH - 4)));
 }
 
-/** Moves everything on by dt seconds, at a pace from PACES. */
-export function step(m, dt, world, pace = 1) {
-  if (!m.filled) fill(m, world, pace || 1);
+/** Moves everything on by dt seconds, at a pace from PACES, as the street is at that hour. focus: where along the
+ *  street you are looking when it first comes to life. */
+export function step(m, dt, world, pace = 1, hour = null, focus = null) {
+  if (hour !== null) m.day = streetAt(hour);
+  if (!m.filled) fill(m, world, pace || 1, focus);
   // (the first building on an empty street brings its own people and birds along, at their own speed)
   if (!(dt > 0) || !(pace > 0)) return;
   m.t += dt;
-  traffic(m, dt, world, pace); people(m, dt, world, pace); birds(m, dt, world, pace); works(m, dt, world);
+  traffic(m, dt, world, pace); people(m, dt, world, pace); ladysDay(m, dt); birds(m, dt, world, pace); works(m, dt, world);
 }

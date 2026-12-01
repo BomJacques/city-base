@@ -154,31 +154,37 @@ const trading = (at) => !!at && (!!at.thing || at.section?.look.trade !== undefi
 export function openShop(city, dressed, kind, wx, wy, layer = 0) {
   const trade = tradeOf(kind); if (trade < 0 && !isAction(kind)) return { changes: [], label: '' };
   const at = shopAt(city, dressed, wx, wy, layer);
+  // (whether a trade keeps its shutters down at this hour, left to itself)
+  const late = (t) => !!dressed.closed?.has(t);
+  /** Opens a shut shop of your own, holding it open if the hour would shut it. */
+  const opened = (thing, t) => { const after = { ...thing }; if (late(t)) after.shut = false; else delete after.shut; return { changes: [setStreet(city, after.id, after)], label: late(t) ? 'Open late' : 'Open' }; };
   if (isAction(kind)) {
     if (!trading(at)) return { changes: [], label: kind === 'shop-name' ? 'Tap a shop to name its sign' : 'Tap a shop to shut or open it' };
     if (kind === 'shop-name') return { changes: [], label: '', ask: at };
     if (at.thing) {
-      const after = { ...at.thing }; if (after.shut) delete after.shut; else after.shut = true;
-      return { changes: [setStreet(city, after.id, after)], label: after.shut ? 'Shut' : 'Open' };
+      const t = tradeOf(at.thing.kind);
+      if (at.thing.shut ?? late(t)) return opened(at.thing, t);
+      return { changes: [setStreet(city, at.thing.id, { ...at.thing, shut: true })], label: 'Shut' };
     }
-    const pref = { ...city.prefs.get(at.id), trade: at.section.look.trade };
-    if (at.section.look.shut) delete pref.shut; else pref.shut = 1;
-    return { changes: setPref(city, at.id, pref), label: pref.shut ? 'Shut' : 'Open' };
+    const t = at.section.look.trade; const pref = { ...city.prefs.get(at.id), trade: t }; const was = at.section.look.shut;
+    if (!was) pref.shut = 1; else if (late(t)) pref.shut = 0; else delete pref.shut;
+    return { changes: setPref(city, at.id, pref), label: !was ? 'Shut' : late(t) ? 'Open late' : 'Open' };
   }
+  const asleep = late(trade) ? `${kindName(kind)}: shut at this hour. Tap again to open it` : kindName(kind);
   if (at?.thing) {
-    if (at.thing.kind === kind) return turnThing(city, at.thing.id);
+    if (at.thing.kind === kind) return at.thing.shut ?? late(trade) ? opened(at.thing, trade) : turnThing(city, at.thing.id);
     // (another trade takes down the old name)
     const after = { ...at.thing, kind }; delete after.name; delete after.shut;
-    return { changes: [setStreet(city, after.id, after)], label: kindName(kind) };
+    return { changes: [setStreet(city, after.id, after)], label: asleep };
   }
-  if (at?.drawn) return { changes: addThing(city, kind, wx, layer), label: kindName(kind) };
+  if (at?.drawn) return { changes: addThing(city, kind, wx, layer), label: asleep };
   if (!at) return { changes: [], label: wy < -0.6 ? '' : 'Shops go on the ground floor of a building' };
   const { section } = at; const pref = { ...city.prefs.get(at.id) }; const changes = [];
-  let label = kindName(kind);
-  if (section.look.trade !== trade) delete pref.name;
+  const same = section.look.trade === trade; let label = same ? kindName(kind) : asleep;
+  if (!same) delete pref.name;
   else if (!section.look.shut) { pref.ground = FRONTS[(FRONTS.indexOf(section.look.shop) + 1) % FRONTS.length]; label = PIECE_NAMES[pref.ground]; }
-  else label = 'Open';
-  delete pref.shut;
+  else label = late(trade) ? 'Open late' : 'Open';
+  if (same && section.look.shut && late(trade)) pref.shut = 0; else if (!(same && pref.shut === 0)) delete pref.shut;
   pref.trade = trade;
   // bays that had their own front follow the shop again
   for (const c of section.cells) if (c.y === 0 && c.set.window !== undefined) changes.push(...setDetail(city, c.x, c.y, 'window', null, layer));

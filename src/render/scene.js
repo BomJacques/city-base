@@ -5,11 +5,10 @@ import { WIDTH } from '../core/city.js';
 import { reveal, siteParts, siteState, supportGrow, popIn, popOut } from '../core/sequence.js';
 import { unit } from '../core/random.js';
 import { RISE, SCALE, HAZE, GHOST, layerCamera } from '../core/layers.js';
+import { SKY_AT, daylight, MORNING } from '../core/daylight.js';
 import { rgb } from './gl.js';
 
-// the morning sky, by height above the street in blocks
-const SKY = [[-2, '#f0d8ae'], [1.2, '#ecd9b4'], [3.4, '#cdd4c3'], [6.5, '#a4c2c8'], [12, '#82abc1'], [24, '#6894b3'], [55, '#456c93']];
-const AIR = '#9dbccd'; // the colour the distance turns
+const MOONLIGHT = { r: 226, g: 232, b: 255 };
 const TREES = ['tree-jacaranda', 'tree-frangipani', 'tree-jacaranda', 'tree-palm'];
 const RANK = { upright: 0, brace: 1, beam: 2, ladder: 4, plank: 5, rail: 6, foot: 7, cap: 7, joint: 8, cloth: 9 };
 
@@ -56,7 +55,9 @@ export function drawScene(r, scene, now) {
   }
   const solid = (x, y, w, h, colour, alpha) => r.fade(X(x), Y(y + h), w * z, h * z, rgb(colour), rgb(colour), alpha);
 
-  // ---- sky ----
+  // ---- sky, coloured for the hour (and so not dimmed by it) ----
+  const day = scene.day ?? daylight(MORNING); const SKY = SKY_AT.map((high, i) => [high, day.sky[i]]);
+  r.light();
   const [ceiling, deepest] = SKY.at(-1);
   if (top > ceiling) r.fade(0, 0, view.w, Y(ceiling) + 0.5, rgb(deepest), rgb(deepest));
   for (let i = 0; i + 1 < SKY.length; i++) {
@@ -64,15 +65,30 @@ export function drawScene(r, scene, now) {
     if (high < bottom || low > top) continue;
     r.fade(0, Y(high), view.w, (high - low) * z + 0.5, rgb(b), rgb(a));
   }
+  // stars and the moon, which hardly move
+  if (day.stars > 0.01) {
+    const p = places.glow;
+    for (let i = 0; i < 110; i++) {
+      const sx = ((((unit('starx', i) * 1.3 * view.w - cam.x * 1.6) % (view.w * 1.3)) + view.w * 1.3) % (view.w * 1.3)) - view.w * 0.15; const sy = unit('stary', i) * view.h * 0.62;
+      const size = 1.4 + unit('stars', i) ** 3 * 4; r.glow(sx - size, sy - size, sx + size, sy + size, p.u0, p.v0, p.u1, p.v1, MOONLIGHT, day.stars * (0.35 + unit('starb', i) * 0.65));
+    }
+    const q = places.moon; const size = Math.max(54, Math.min(view.w, view.h) * 0.13); const mx = view.w * 0.76 - (cam.x - WIDTH / 2) * 0.6; const my = view.h * 0.17;
+    const x0 = mx - size / 2; const y0 = my - size / 2;
+    r.glow(x0 + size * q.l, y0 + size * q.t, x0 + size * q.r, y0 + size * q.b, q.u0, q.v0, q.u1, q.v1, MOONLIGHT, day.stars * 0.92);
+  }
   // flat clouds, further off than the street
+  const cloudy = rgb(day.cloud);
   for (let i = 0; i < 22; i++) {
     const w = 3.2 + unit('cloudw', i) * 4; const x = i * 7.3 - 22 + unit('cloudx', i) * 5 + (cam.x - WIDTH / 2) * 0.55; const y = 7 + unit('cloudy', i) * 30;
-    if (seen(x, y, w, w / 4)) sprite('cloud', x, y, w, w / 4, undefined, 0.4 + unit('clouda', i) * 0.3);
+    if (seen(x, y, w, w / 4)) sprite('cloud', x, y, w, w / 4, cloudy, 0.4 + unit('clouda', i) * 0.3);
   }
-  r.fade(0, Y(1.7), view.w, 1.7 * z, rgb('#f4dfba'), rgb('#f4dfba'), 0, 0.45);
+  r.fade(0, Y(1.7), view.w, 1.7 * z, rgb(day.glow), rgb(day.glow), 0, day.glowing);
 
   // ---- the distance ----
-  scene.distance?.(r, cam, view, Y(0), rgb);
+  r.light(day.far);
+  scene.distance?.(r, cam, view, Y(0), rgb, day, scene.time);
+  r.light(day.light);
+  const night = scene.night?.on ? scene.night : null;
 
   // ---- street ----
   const from = Math.floor(left) - 1; const to = Math.ceil(right) + 1;
@@ -99,7 +115,7 @@ export function drawScene(r, scene, now) {
 
   // ---- the layers, back to front ----
   const movers = scene.movers; movers?.begin({ r, X, Y, z: cam.zoom, seen, sprite });
-  const air = rgb(AIR); const active = scene.active;
+  const air = rgb(day.air); const active = scene.active;
   for (let n = scene.far; n >= 0; n--) {
     const layer = scene.layers[n]; const solidity = n < active ? GHOST : 1;
     // the one being worked on is hazed only half as much, so that the work can be seen
@@ -107,6 +123,7 @@ export function drawScene(r, scene, now) {
     from_(cam);
     if (n > 0) hill(n);
     from_(layerCamera(cam, n));
+    night?.begin({ r, X, Y, z, cell: scene.cellXY });
     // ---- supports that stay ----
     for (const s of layer.supports) {
       if (s.x1 < left || s.x0 > right || s.y < bottom - 1) continue;
@@ -156,7 +173,7 @@ export function drawScene(r, scene, now) {
         const came = scene.fresh.size ? scene.fresh.get(it.id) : undefined;
         if (came !== undefined) { const p = popIn(now - came); if (p) popped(it, p); continue; }
         if (born === undefined) {
-          if (!it.shade) { sprite(it.piece, it.x, it.y, it.w, it.h, tint, 1, 1, it.flip); continue; }
+          if (!it.shade) { sprite(it.piece, it.x, it.y, it.w, it.h, tint, 1, 1, it.flip); night?.item(it); continue; }
           const p = places[it.piece]; const x0 = X(it.x); const x1 = X(it.x + it.w); const y0 = Y(it.y + it.h); const y1 = Y(it.y);
           r.shaded(x0, y0, x1, y0, x1, y1, x0, y1, p.u0, p.v0, p.u1, p.v1, tint, it.shade); continue;
         }
@@ -194,6 +211,7 @@ export function drawScene(r, scene, now) {
   from_(layerCamera(cam, active));
 
   // ---- where the finger or pointer is ----
+  r.light();
   const mark = scene.mark;
   if (mark) {
     const { x, y, w, h, colour, fill } = mark; const t = Math.max(2 / z, 0.025);

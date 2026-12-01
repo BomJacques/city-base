@@ -6,8 +6,9 @@ layout(location=0) in vec2 a_pos; layout(location=1) in vec2 a_uv; layout(locati
 uniform vec2 u_size; out vec2 v_uv; out vec4 v_col;
 void main() { v_uv = a_uv; v_col = a_col; gl_Position = vec4(a_pos.x / u_size.x * 2.0 - 1.0, 1.0 - a_pos.y / u_size.y * 2.0, 0.0, 1.0); }`;
 const FRAG = `#version 300 es
-precision mediump float; in vec2 v_uv; in vec4 v_col; uniform sampler2D u_tex; uniform vec4 u_haze; uniform float u_fade; out vec4 colour;
-void main() { vec4 c = texture(u_tex, v_uv, -0.35) * v_col; c.rgb = mix(c.rgb, u_haze.rgb * c.a, u_haze.a); colour = c * u_fade; }`;
+precision mediump float; in vec2 v_uv; in vec4 v_col; uniform sampler2D u_tex; uniform vec4 u_haze; uniform float u_fade; uniform vec3 u_light; out vec4 colour;
+// (a corner with no solidity at all is light itself: it is added to what is there, and the hour does not dim it)
+void main() { vec4 c = texture(u_tex, v_uv, -0.35) * v_col; if (v_col.a > 0.0) c.rgb *= u_light; c.rgb = mix(c.rgb, u_haze.rgb * c.a, u_haze.a); colour = c * u_fade; }`;
 
 const WHITE = { r: 255, g: 255, b: 255 };
 const seen = new Map();
@@ -21,13 +22,13 @@ export function createRenderer(canvas, makeAtlas, onRestore, makeMoving) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
   if (!gl) return null;
   const buffer = new ArrayBuffer(BATCH * 4 * 20); const floats = new Float32Array(buffer); const ints = new Uint32Array(buffer);
-  let program; let sizeAt; let hazeAt; let fadeAt; let vbo; let atlas; let sheet; let moving = null; let moveSheet = null; let current = null; let n = 0; let drawn = 0; let lost = false;
+  let program; let sizeAt; let hazeAt; let fadeAt; let lightAt; let vbo; let atlas; let sheet; let moving = null; let moveSheet = null; let current = null; let n = 0; let drawn = 0; let lost = false;
 
   function setup() {
     const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
     program = gl.createProgram(); gl.attachShader(program, shader(gl.VERTEX_SHADER, VERT)); gl.attachShader(program, shader(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
-    gl.useProgram(program); sizeAt = gl.getUniformLocation(program, 'u_size'); hazeAt = gl.getUniformLocation(program, 'u_haze'); fadeAt = gl.getUniformLocation(program, 'u_fade');
+    gl.useProgram(program); sizeAt = gl.getUniformLocation(program, 'u_size'); hazeAt = gl.getUniformLocation(program, 'u_haze'); fadeAt = gl.getUniformLocation(program, 'u_fade'); lightAt = gl.getUniformLocation(program, 'u_light');
     gl.bindVertexArray(gl.createVertexArray());
     vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, buffer.byteLength, gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 20, 0);
@@ -78,13 +79,21 @@ export function createRenderer(canvas, makeAtlas, onRestore, makeMoving) {
     begin(w, h, ratio) {
       const W = Math.round(w * ratio); const H = Math.round(h * ratio);
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-      gl.viewport(0, 0, W, H); gl.uniform2f(sizeAt, w, h); gl.uniform4f(hazeAt, 0, 0, 0, 0); gl.uniform1f(fadeAt, 1); gl.clearColor(0.14, 0.14, 0.18, 1); gl.clear(gl.COLOR_BUFFER_BIT); n = 0; drawn = 0;
+      gl.viewport(0, 0, W, H); gl.uniform2f(sizeAt, w, h); gl.uniform4f(hazeAt, 0, 0, 0, 0); gl.uniform1f(fadeAt, 1); gl.uniform3f(lightAt, 1, 1, 1); gl.clearColor(0.14, 0.14, 0.18, 1); gl.clear(gl.COLOR_BUFFER_BIT); n = 0; drawn = 0;
     },
     /** Four corners: top left, top right, bottom right, bottom left, and the part of the atlas to stretch over them. */
     quad(x0, y0, x1, y1, x2, y2, x3, y3, u0, v0, u1, v1, tint = WHITE, alpha = 1) {
       if (n === BATCH) flush();
       const i = n * 20; const col = pack(tint, alpha);
       vertex(i, x0, y0, u0, v0, col); vertex(i + 5, x1, y1, u1, v0, col); vertex(i + 10, x2, y2, u1, v1, col); vertex(i + 15, x3, y3, u0, v1, col); n++;
+    },
+    /** What is drawn next is seen by light of this colour: [r, g, b], 1 for full daylight. */
+    light(colour = [1, 1, 1]) { flush(); gl.uniform3f(lightAt, colour[0], colour[1], colour[2]); },
+    /** Adds light: a part of the sheet over a rectangle, in a colour, added to what is already there. */
+    glow(x0, y0, x1, y1, u0, v0, u1, v1, tint = WHITE, strength = 1) {
+      if (n === BATCH) flush();
+      const k = Math.max(0, Math.min(1, strength)); const col = (((tint.b * k) << 16) | ((tint.g * k) << 8) | (tint.r * k)) >>> 0;
+      const i = n * 20; vertex(i, x0, y0, u0, v0, col); vertex(i + 5, x1, y0, u1, v0, col); vertex(i + 10, x1, y1, u1, v1, col); vertex(i + 15, x0, y1, u0, v1, col); n++;
     },
     /** A solid quad with its own lightness at each corner (top left, top right, bottom right, bottom left). */
     shaded(x0, y0, x1, y1, x2, y2, x3, y3, u0, v0, u1, v1, tint, shade) {

@@ -5,14 +5,20 @@ import { unit } from '../core/random.js';
 import { drawStreet } from './street.js';
 import { drawWalls } from './walls.js';
 import { drawMoving } from './moving.js';
+import { drawLights } from './lights.js';
 
 const FRAME = '#ece4cf'; const FRAME_SHADE = '#bfb49c'; const INK = '#1b2231';
 const shadow = (a) => `rgba(24, 28, 56, ${a})`;
 const light = (a) => `rgba(255, 244, 214, ${a})`;
 
-function painter(c) {
+/** lit: paint only the light that would come out of the piece at night: its glass, less whatever stands in front. */
+function painter(c, lit = false) {
   const g = {
     c,
+    /** The fill for a pane of glass; paneDone() follows it. */
+    paneFill(fill, y, h) { if (!lit) return fill; c.globalCompositeOperation = 'source-over'; return g.grad(0, y, 0, y + h, ['#ffffff', '#f2e6d2', '#d8c4a8']); },
+    paneDone() { if (lit) c.globalCompositeOperation = 'destination-out'; },
+    pane(x, y, w, h, fill) { g.rect(x, y, w, h, g.paneFill(fill, y, h)); g.paneDone(); },
     rect(x, y, w, h, fill) { c.fillStyle = fill; c.fillRect(x, y, w, h); },
     poly(points, fill) { c.fillStyle = fill; c.beginPath(); points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); },
     line(x0, y0, x1, y1, colour, width = 0.008) { c.strokeStyle = colour; c.lineWidth = width; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); },
@@ -22,7 +28,8 @@ function painter(c) {
     fleck(name, n, x, y, w, h, colour, size = 0.008) { for (let i = 0; i < n; i++) g.rect(x + unit(name, i, 'x') * (w - size), y + unit(name, i, 'y') * (h - size), size, size * (0.5 + unit(name, i, 's')), colour); },
     /** A pane of glass: dark above, paler below, with a slanting reflection. */
     glass(x, y, w, h, seed = 0) {
-      g.rect(x, y, w, h, g.grad(x, y, x, y + h, ['#22344a', '#38566a', '#6d8c91']));
+      g.pane(x, y, w, h, g.grad(x, y, x, y + h, ['#22344a', '#38566a', '#6d8c91']));
+      if (lit) return;
       c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
       const at = x + w * (0.15 + 0.5 * unit('glint', seed, x));
       g.poly([[at, y], [at + w * 0.2, y], [at - w * 0.15, y + h], [at - w * 0.35, y + h]], 'rgba(214, 232, 230, 0.16)');
@@ -159,7 +166,7 @@ const DRAW = {
   'win-louvre'(g) {
     g.rect(0.285, 0.235, 0.48, 0.52, shadow(0.34)); g.rect(0.25, 0.2, 0.48, 0.52, '#c5cacb');
     g.rect(0.27, 0.22, 0.44, 0.48, '#1f2c3d');
-    for (let i = 0; i < 8; i++) { const y = 0.222 + i * 0.06; for (const x of [0.275, 0.498]) { g.rect(x, y, 0.207, 0.043, g.grad(x, y, x, y + 0.043, ['#9cb8bb', '#4a6a7b'])); g.rect(x, y, 0.207, 0.007, '#d4e2df'); } }
+    for (let i = 0; i < 8; i++) { const y = 0.222 + i * 0.06; for (const x of [0.275, 0.498]) { g.pane(x, y, 0.207, 0.043, g.grad(x, y, x, y + 0.043, ['#9cb8bb', '#4a6a7b'])); g.rect(x, y, 0.207, 0.007, '#d4e2df'); } }
     g.rect(0.482, 0.2, 0.016, 0.52, '#c5cacb'); g.sill(0.21, 0.72, 0.56, '#e4ddca');
   },
   'win-pair'(g) {
@@ -205,7 +212,7 @@ const DRAW = {
     g.rect(0.18, 0, 0.68, 1, shadow(0.25)); g.rect(0.16, 0, 0.66, 1, '#e4ddca'); g.rect(0.2, 0, 0.58, 1, '#2a3346');
     for (let row = 0; row < 8; row++) for (let i = 0; i < 4; i++) {
       const x = 0.215 + i * 0.14; const y = row * 0.125 + 0.012; const u = unit('block', row, i);
-      g.rect(x, y, 0.12, 0.101, u < 0.2 ? '#6f9597' : u > 0.82 ? '#a8c2bd' : '#86aaa9'); g.rect(x, y, 0.12, 0.016, '#c9dcd6'); g.rect(x + 0.104, y, 0.016, 0.101, '#52737c');
+      g.pane(x, y, 0.12, 0.101, u < 0.2 ? '#6f9597' : u > 0.82 ? '#a8c2bd' : '#86aaa9'); g.rect(x, y, 0.12, 0.016, '#c9dcd6'); g.rect(x + 0.104, y, 0.016, 0.101, '#52737c');
     }
     g.rect(0.2, 0, 0.026, 1, shadow(0.35)); g.rect(0.16, 0, 0.012, 1, light(0.6));
   },
@@ -366,7 +373,7 @@ const DRAW = {
   'over-brick'(g) {
     g.rect(0.02, 0.07, 0.96, 0.9, '#e2d8bd'); for (let y = 0.09; y < 0.96; y += 0.052) g.rect(0.02, y, 0.96, 0.009, '#bdb091');
     g.rect(0.06, 0.22, 0.9, 0.45, shadow(0.25)); g.rect(0.05, 0.2, 0.9, 0.45, '#f1e9d2');
-    for (let i = 0; i < 3; i++) { const x = 0.075 + i * 0.29; g.rect(x, 0.225, 0.27, 0.4, '#243044'); for (let y = 0.23; y < 0.6; y += 0.058) g.rect(x + 0.008, y, 0.254, 0.04, g.grad(0, y, 0, y + 0.04, ['#9cb8bb', '#4a6a7b'])); }
+    for (let i = 0; i < 3; i++) { const x = 0.075 + i * 0.29; g.rect(x, 0.225, 0.27, 0.4, '#243044'); for (let y = 0.23; y < 0.6; y += 0.058) g.pane(x + 0.008, y, 0.254, 0.04, g.grad(0, y, 0, y + 0.04, ['#9cb8bb', '#4a6a7b'])); }
     g.rect(0.02, 0.06, 0.96, 0.05, '#8a3d3c'); g.rect(0.02, 0.06, 0.96, 0.012, '#c07668'); g.rect(0.02, 0.65, 0.96, 0.035, '#f6f0dc'); g.rect(0.02, 0.685, 0.96, 0.02, shadow(0.35)); g.rect(0.02, 0.06, 0.014, 0.91, light(0.5)); g.rect(0.955, 0.06, 0.025, 0.91, shadow(0.35));
   },
   'over-flats'(g) {
@@ -561,7 +568,7 @@ const DRAW = {
   },
   'gnd-colonnade'(g) {
     g.rect(0, 0.06, 1, 0.94, g.grad(0, 0.06, 0, 1, ['#141a28', '#2a3144', '#554a46'])); g.rect(0, 0.06, 1, 0.07, '#b9b6ae'); g.rect(0, 0.13, 1, 0.03, shadow(0.6));
-    g.rect(0.12, 0.42, 0.76, 0.5, 'rgba(100, 140, 156, 0.28)'); for (const x of [0.38, 0.62]) g.rect(x, 0.42, 0.012, 0.5, 'rgba(190, 206, 210, 0.4)'); g.rect(0.12, 0.42, 0.76, 0.012, 'rgba(190, 206, 210, 0.5)'); g.disc(0.5, 0.24, 0.035, '#f4d690'); g.disc(0.5, 0.26, 0.1, 'rgba(244, 214, 144, 0.14)');
+    g.pane(0.12, 0.42, 0.76, 0.5, 'rgba(100, 140, 156, 0.28)'); for (const x of [0.38, 0.62]) g.rect(x, 0.42, 0.012, 0.5, 'rgba(190, 206, 210, 0.4)'); g.rect(0.12, 0.42, 0.76, 0.012, 'rgba(190, 206, 210, 0.5)'); g.disc(0.5, 0.24, 0.035, '#f4d690'); g.disc(0.5, 0.26, 0.1, 'rgba(244, 214, 144, 0.14)');
     for (const x of [0.02, 0.84]) { g.rect(x, 0.13, 0.14, 0.87, '#c9c6bc'); g.rect(x, 0.13, 0.035, 0.87, '#ece9de'); g.rect(x + 0.11, 0.13, 0.03, 0.87, '#8f8c86'); g.rect(x - 0.012, 0.93, 0.164, 0.07, '#a9a69e'); }
     g.rect(0, 0.97, 1, 0.03, '#9d968a');
   },
@@ -598,7 +605,7 @@ const DRAW = {
   'gnd-shop'(g) {
     g.rect(0.045, 0.3, 0.93, 0.7, shadow(0.3));
     g.rect(0.05, 0.28, 0.9, 0.06, '#d8cbaa'); g.rect(0.07, 0.34, 0.86, 0.49, FRAME);
-    g.rect(0.095, 0.365, 0.81, 0.44, g.grad(0, 0.365, 0, 0.8, ['#161d2b', '#2d3140', '#4a3f3c']));
+    g.pane(0.095, 0.365, 0.81, 0.44, g.grad(0, 0.365, 0, 0.8, ['#161d2b', '#2d3140', '#4a3f3c']));
     g.disc(0.33, 0.47, 0.13, 'rgba(240, 196, 120, 0.16)'); g.disc(0.33, 0.47, 0.03, '#efcf8c'); g.line(0.33, 0.365, 0.33, 0.44, INK);
     g.poly([[0.55, 0.365], [0.7, 0.365], [0.45, 0.805], [0.3, 0.805]], 'rgba(210, 228, 230, 0.12)');
     g.rect(0.49, 0.34, 0.018, 0.49, FRAME); g.rect(0.07, 0.43, 0.86, 0.016, FRAME);
@@ -615,7 +622,7 @@ const DRAW = {
   },
   'gnd-shop-split'(g) {
     g.rect(0.05, 0.28, 0.9, 0.06, '#d8cbaa');
-    g.rect(0.075, 0.355, 0.55, 0.5, shadow(0.3)); g.rect(0.06, 0.34, 0.54, 0.49, FRAME); g.rect(0.082, 0.362, 0.496, 0.446, g.grad(0, 0.36, 0, 0.8, ['#171e2c', '#313446', '#4d433f']));
+    g.rect(0.075, 0.355, 0.55, 0.5, shadow(0.3)); g.rect(0.06, 0.34, 0.54, 0.49, FRAME); g.pane(0.082, 0.362, 0.496, 0.446, g.grad(0, 0.36, 0, 0.8, ['#171e2c', '#313446', '#4d433f']));
     for (const [x, w, h, f] of [[0.12, 0.11, 0.2, '#6d5962'], [0.26, 0.07, 0.13, '#8b7a50'], [0.37, 0.15, 0.09, '#50666b']]) { g.rect(x, 0.808 - h, w, h, f); g.rect(x, 0.808 - h, w, 0.012, light(0.35)); }
     g.poly([[0.34, 0.362], [0.45, 0.362], [0.22, 0.808], [0.11, 0.808]], 'rgba(210, 228, 230, 0.13)'); g.rect(0.06, 0.44, 0.54, 0.014, FRAME);
     g.rect(0.06, 0.83, 0.54, 0.17, '#8a3f3d'); for (let x = 0.06; x < 0.59; x += 0.09) g.rect(x + 0.004, 0.846, 0.081, 0.13, '#a4504a');
@@ -624,7 +631,7 @@ const DRAW = {
   'gnd-flat-door'(g) {
     g.rect(0.3, 0.29, 0.49, 0.07, shadow(0.34)); g.rect(0.25, 0.22, 0.5, 0.065, '#e4ddca'); g.rect(0.25, 0.27, 0.5, 0.018, FRAME_SHADE);
     g.rect(0.33, 0.33, 0.34, 0.65, '#e4ddca'); g.rect(0.355, 0.355, 0.29, 0.625, '#74503c'); g.rect(0.355, 0.355, 0.29, 0.07, shadow(0.4));
-    g.rect(0.4, 0.46, 0.2, 0.2, '#45606e'); g.rect(0.49, 0.46, 0.012, 0.2, '#74503c'); g.disc(0.6, 0.72, 0.016, '#e0bd6c');
+    g.pane(0.4, 0.46, 0.2, 0.2, '#45606e'); g.rect(0.49, 0.46, 0.012, 0.2, '#74503c'); g.disc(0.6, 0.72, 0.016, '#e0bd6c');
     for (let r = 0; r < 4; r++) for (let q = 0; q < 2; q++) { const x = 0.06 + q * 0.105; const y = 0.45 + r * 0.13; g.rect(x, y, 0.095, 0.115, '#e4ddca'); g.disc(x + 0.047, y + 0.057, 0.034, '#2a3044'); g.rect(x + 0.043, y + 0.015, 0.009, 0.085, '#e4ddca'); }
     for (let r = 0; r < 3; r++) for (let q = 0; q < 2; q++) { g.rect(0.73 + q * 0.11, 0.5 + r * 0.075, 0.095, 0.062, '#8f9a9c'); g.rect(0.745 + q * 0.11, 0.52 + r * 0.075, 0.062, 0.008, INK); }
     g.rect(0.27, 0.97, 0.46, 0.03, '#bdb4a2');
@@ -644,15 +651,15 @@ const DRAW = {
   },
   'gnd-lobby'(g) {
     g.rect(0.02, 0.08, 0.96, 0.92, '#2b3344');
-    g.rect(0.045, 0.105, 0.91, 0.855, g.grad(0, 0.1, 0, 0.96, ['#1c2a3d', '#3a4e5c', '#7d6a50']));
-    g.rect(0.13, 0.2, 0.74, 0.028, '#f0d59a'); g.rect(0.13, 0.228, 0.74, 0.05, 'rgba(240, 213, 154, 0.2)');
+    g.pane(0.045, 0.105, 0.91, 0.855, g.grad(0, 0.1, 0, 0.96, ['#1c2a3d', '#3a4e5c', '#7d6a50']));
+    g.pane(0.13, 0.2, 0.74, 0.028, '#f0d59a'); g.rect(0.13, 0.228, 0.74, 0.05, 'rgba(240, 213, 154, 0.2)');
     g.rect(0.12, 0.7, 0.3, 0.14, '#51384a'); g.rect(0.12, 0.7, 0.3, 0.016, '#b08a62'); g.rect(0.7, 0.55, 0.035, 0.34, '#28384a'); g.disc(0.717, 0.53, 0.07, '#35584c');
     g.poly([[0.5, 0.105], [0.7, 0.105], [0.36, 0.96], [0.16, 0.96]], 'rgba(206, 228, 232, 0.14)');
     for (const x of [0.02, 0.325, 0.65, 0.955]) g.rect(x, 0.08, 0.025, 0.92, '#c6cdcd');
     g.rect(0.02, 0.36, 0.96, 0.016, '#c6cdcd'); g.rect(0, 0.96, 1, 0.04, '#9d968a'); g.rect(0, 0.96, 1, 0.01, '#d4ccb9');
   },
   'gnd-office-door'(g) {
-    g.rect(0.05, 0.1, 0.9, 0.9, '#2b3344'); g.rect(0.075, 0.12, 0.85, 0.85, g.grad(0, 0.12, 0, 0.97, ['#1c2a3d', '#40525e', '#7d6a50']));
+    g.rect(0.05, 0.1, 0.9, 0.9, '#2b3344'); g.pane(0.075, 0.12, 0.85, 0.85, g.grad(0, 0.12, 0, 0.97, ['#1c2a3d', '#40525e', '#7d6a50']));
     for (const x of [0.05, 0.255, 0.49, 0.725, 0.93]) g.rect(x, 0.1, 0.02, 0.9, '#c6cdcd');
     g.rect(0.14, 0.31, 0.79, 0.055, shadow(0.5)); g.rect(0.1, 0.22, 0.8, 0.09, '#39465b'); g.rect(0.1, 0.22, 0.8, 0.018, '#8c9cae'); g.rect(0.1, 0.292, 0.8, 0.018, '#d6a95c');
     g.rect(0.44, 0.58, 0.012, 0.2, '#e6d3a0'); g.rect(0.565, 0.58, 0.012, 0.2, '#e6d3a0');
@@ -661,7 +668,7 @@ const DRAW = {
 
   'gnd-shop-blind'(g) {
     g.rect(0.05, 0.28, 0.9, 0.06, '#d8cbaa'); g.rect(0.075, 0.355, 0.88, 0.62, shadow(0.3)); g.rect(0.06, 0.34, 0.88, 0.62, '#6a4534');
-    g.rect(0.095, 0.375, 0.81, 0.45, g.grad(0, 0.37, 0, 0.82, ['#161d2b', '#33303f', '#54453c']));
+    g.pane(0.095, 0.375, 0.81, 0.45, g.grad(0, 0.37, 0, 0.82, ['#161d2b', '#33303f', '#54453c']));
     for (const [x, w, h, f] of [[0.15, 0.2, 0.13, '#80606a'], [0.4, 0.14, 0.2, '#5b7478'], [0.6, 0.22, 0.1, '#8f7c52']]) { g.rect(x, 0.825 - h, w, h, f); g.disc(x + w / 2, 0.825 - h - 0.02, 0.03, f); }
     for (let i = 0; i < 9; i++) g.rect(0.095 + i * 0.09, 0.375, 0.09, 0.19, i % 2 ? '#e8dcbc' : '#a9553f');
     for (let i = 0; i < 9; i++) g.disc(0.14 + i * 0.09, 0.565, 0.045, i % 2 ? '#e8dcbc' : '#a9553f');
@@ -879,8 +886,9 @@ drawStreet(DRAW, { words, board, shadow, light, FRAME, FRAME_SHADE, INK, SERIF }
 drawWalls(DRAW, { shadow, light, INK });
 // people, birds, wheels, lamps and the building site (last, since it turns some of the vehicles round)
 drawMoving(DRAW, { words, INK });
+drawLights(DRAW);
 
 export const DRAWN = Object.keys(DRAW);
 
 /** Paints one piece at the origin of a 2D context already scaled to blocks. */
-export function paintPiece(ctx, name) { ctx.save(); ctx.lineCap = 'butt'; DRAW[name](painter(ctx)); ctx.restore(); }
+export function paintPiece(ctx, name, lit = false) { ctx.save(); ctx.lineCap = 'butt'; if (lit) ctx.globalCompositeOperation = 'destination-out'; DRAW[name](painter(ctx, lit)); ctx.restore(); }

@@ -91,9 +91,10 @@ export function plan(b) {
 }
 
 // ---- painting one building ----
-/** Paints a building into a context, k pixels to a floor, with the world point (ox, oy) at its top left. */
-export function paintBuilding(c, b, k, ox, oy, others, stumps = true) {
-  if (b.family === 'sketch') return paintSketched(c, b, k, ox, oy, others, stumps);
+/** Paints a building into a context, k pixels to a floor, with the world point (ox, oy) at its top left. note, if
+ *  given, is told where each window and front goes. */
+export function paintBuilding(c, b, k, ox, oy, others, stumps = true, note = null) {
+  if (b.family === 'sketch') return paintSketched(c, b, k, ox, oy, others, stumps, note);
   const s = DRAWN_STYLES[b.style]; const wall = s.colours[b.colour]; const p = plan(b);
   const X = (x) => (x - ox) * k; const Y = (y) => (oy - y) * k;
   const rect = (x, y, w, h, colour) => { c.fillStyle = colour; c.fillRect(X(x), Y(y + h), w * k, h * k); };
@@ -188,7 +189,7 @@ export function paintBuilding(c, b, k, ox, oy, others, stumps = true) {
 
   for (const d of p.details) {
     if (d.name === 'finial') { const mx = d.x + d.w / 2; line(mx, d.y, mx, d.y + d.h * 0.8, '#3a4450', 0.07); disc(mx, d.y + d.h * 0.22, 0.14, '#c9a45c'); disc(mx - 0.04, d.y + d.h * 0.22 + 0.04, 0.05, '#f2dca0'); disc(mx, d.y + d.h * 0.55, 0.075, '#c9a45c'); disc(mx, d.y + d.h * 0.86, 0.05, '#c9a45c'); continue; }
-    c.drawImage(piece(d.name, d.h * k), X(d.x), Y(d.y + d.h), d.w * k, d.h * k);
+    c.drawImage(piece(d.name, d.h * k), X(d.x), Y(d.y + d.h), d.w * k, d.h * k); note?.(d.name, d.x, d.y, d.w, d.h);
   }
   const roofColour = s.roofs?.[b.colour] ?? '#6f4a52';
   for (const r of p.runs) {

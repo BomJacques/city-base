@@ -136,12 +136,31 @@ export function paintScene(id) {
   return c;
 }
 
+// where lights show in each distant scene after dark: [across, down, size, colour] in the scene's own units
+const scatter = (name, n, x0, x1, y0, y1, size, colour) => Array.from({ length: n }, (_, i) => [x0 + unit(name, i, 'x') * (x1 - x0), y0 + unit(name, i, 'y') * (y1 - y0), size * (0.7 + unit(name, i, 's') * 0.6), colour]);
+const AMBER = { r: 255, g: 196, b: 112 }; const PALE = { r: 220, g: 232, b: 255 }; const BEACON = { r: 255, g: 74, b: 52 }; const FLAME = { r: 255, g: 150, b: 60 };
+const LIGHTS = {
+  suburb: scatter('suburbl', 26, 0.4, 19.6, 0.85, 1.75, 0.16, AMBER),
+  mountains: scatter('farml', 5, 3, 19, 6.9, 7.4, 0.12, AMBER),
+  masts: [...[[6.8, 0.44], [10.2, -0.46], [13.1, 1.34]].map(([x, y]) => [x, y, 0.5, BEACON]), ...scatter('mastl', 12, 3, 17, 5.6, 6.5, 0.13, AMBER)],
+  bridge: [...Array.from({ length: 22 }, (_, i) => [1.6 + i * 0.9, 3.18, 0.2, AMBER]), [7.2, 1.0, 0.34, BEACON], [14.8, 1.0, 0.34, BEACON], ...scatter('bankl', 10, 2, 20, 3.5, 3.9, 0.12, PALE)],
+  islands: scatter('isle', 6, 2, 16, 1.5, 1.65, 0.12, AMBER),
+  refinery: [...scatter('works', 24, 2.4, 13.6, 2.2, 4.8, 0.15, PALE), [8.9, 0.1, 1.1, FLAME], [13.98, 1.62, 0.3, BEACON]],
+  towers: [...scatter('towerl', 90, 2.8, 15.8, 2.4, 8.2, 0.13, AMBER), [9.3, 0.28, 0.32, BEACON]],
+};
+
 export function createDistance() {
   const held = new Map();
+  /** The lights of one scene standing at a rectangle on the screen, s screen units to its unit. */
+  const lit = (r, id, x, y, s, strength) => {
+    const p = r.places.glow;
+    for (const [lx, ly, size, colour] of LIGHTS[id] ?? []) { const cx = x + lx * s; const cy = y + ly * s; const half = Math.max(1.4, size * s); r.glow(cx - half, cy - half, cx + half, cy + half, p.u0, p.v0, p.u1, p.v1, colour, strength); }
+  };
   const texture = (r, id) => { if (!held.has(id)) held.set(id, r.upload(paintScene(id))); return held.get(id); };
   return {
     /** Draws what is far off. streetY: where the street is on the screen. fade, solid: drawing colours of the renderer. */
-    draw(r, cam, view, streetY, rgb) {
+    draw(r, cam, view, streetY, rgb, day) {
+      const lamps = day?.lamps ?? 0;
       const base = horizon(cam, view, streetY); const s = farScale(cam, view);
       // the low country between the horizon and the street
       const foot = Math.min(view.h, streetY);
@@ -149,11 +168,11 @@ export function createDistance() {
       // the far range, repeated, sliding slowest of all
       const wide = RIDGE.w * s; const from = -(((cam.x * s * 0.45) % wide) + wide) % wide;
       if (base + RIDGE.sink * s > 0 && base - RIDGE.h * s < view.h) for (let x = from; x < view.w; x += wide) r.picture(texture(r, 'ridge'), x, base + (RIDGE.sink - RIDGE.h) * s, wide + 0.5, RIDGE.h * s);
-      for (const q of inSight(cam, view, streetY)) r.picture(texture(r, q.id), q.x, q.y, q.w, q.h);
+      for (const q of inSight(cam, view, streetY)) { r.picture(texture(r, q.id), q.x, q.y, q.w, q.h); if (lamps > 0.05) lit(r, q.id, q.x, q.y, q.w / SCENES.find((o) => o.id === q.id).w, lamps * 0.85); }
       // the suburbs, part way down the low country, sliding a little faster than what is behind them
       const gap = streetY - base; if (gap < 44) return;
       const tall = Math.min(SUBURB.h * s, gap * 1.1); const across = SUBURB.w * (tall / SUBURB.h); const top = base + gap * 0.42 - tall * 0.45;
-      if (top < view.h && top + tall > 0) for (let x = -(((cam.x * s * 1.35) % across) + across) % across; x < view.w; x += across) r.picture(texture(r, 'suburb'), x, top, across + 0.5, tall);
+      if (top < view.h && top + tall > 0) for (let x = -(((cam.x * s * 1.35) % across) + across) % across; x < view.w; x += across) { r.picture(texture(r, 'suburb'), x, top, across + 0.5, tall); if (lamps > 0.05) lit(r, 'suburb', x, top, tall / SUBURB.h, lamps * 0.8); }
     },
     /** The graphics chip lost everything: start again. */
     reset() { held.clear(); },

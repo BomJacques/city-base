@@ -1,5 +1,5 @@
 // Puts every piece on one picture for the graphics chip, and says where each one is.
-import { PIECES } from '../core/pieces.js';
+import { PIECES, LIT } from '../core/pieces.js';
 import { paintPiece } from './standin.js';
 
 const MARGIN = 10; // clear space round each piece, so that neighbours do not bleed in when drawn small
@@ -8,7 +8,7 @@ const MARGIN = 10; // clear space round each piece, so that neighbours do not bl
 function paintAlone(name, p, res) {
   const w = Math.max(4, Math.round(p.w * res * (p.scale ?? 1))); const h = Math.max(4, Math.round(p.h * res * (p.scale ?? 1)));
   const one = document.createElement('canvas'); one.width = w; one.height = h;
-  const o = one.getContext('2d', { willReadFrequently: !p.tile }); o.scale(w / p.w, h / p.h); paintPiece(o, name);
+  const o = one.getContext('2d', { willReadFrequently: !p.tile }); o.scale(w / p.w, h / p.h); paintPiece(o, p.lit ?? name, !!p.lit);
   let box = { x0: 0, y0: 0, x1: w, y1: h };
   if (!p.tile && name !== 'cloud' && name !== 'dust') {
     const px = o.getImageData(0, 0, w, h).data; let x0 = w; let y0 = h; let x1 = 0; let y1 = 0;
@@ -27,13 +27,14 @@ export function arrange(list, size, order = ORDERS[0]) {
   list.sort((a, b) => order(a, b) || a.name.localeCompare(b.name));
   const line = [{ x: 0, y: 0, w: size }]; // how high each stretch across the sheet is filled
   for (const q of list) {
-    const w = q.w + MARGIN * 2; const h = q.h + MARGIN * 2; let best = null;
+    // (soft pieces, such as the night's lights, need less room round them)
+    const clear = q.p?.margin ?? MARGIN; const w = q.w + clear * 2; const h = q.h + clear * 2; let best = null;
     for (let i = 0; i < line.length && line[i].x + w <= size; i++) {
       let y = 0; for (let j = i; j < line.length && line[j].x < line[i].x + w; j++) y = Math.max(y, line[j].y);
       if (y + h <= size && (!best || y < best.y)) best = { i, x: line[i].x, y };
     }
     if (!best) return false;
-    q.x = best.x + MARGIN; q.y = best.y + MARGIN;
+    q.x = best.x + clear; q.y = best.y + clear;
     const end = best.x + w; let j = best.i; while (j < line.length && line[j].x < end) j++;
     const last = line[j - 1]; const rest = last.x + last.w > end ? [{ x: end, y: last.y, w: last.x + last.w - end }] : [];
     line.splice(best.i, j - best.i, { x: best.x, y: best.y + h, w }, ...rest);
@@ -48,7 +49,8 @@ export const buildMoving = (maxSize = 4096) => sheetOf(Math.min(2048, maxSize), 
 function sheetOf(size, moving) {
   let res = 384; let list;
   for (;;) {
-    list = Object.entries(PIECES).filter(([, p]) => !!p.move === moving).map(([name, p]) => paintAlone(name, p, res));
+    const night = moving ? [] : LIT.map((name) => [`lit-${name}`, { w: PIECES[name].w, h: PIECES[name].h, scale: 0.2, lit: name, margin: 4 }]);
+    list = [...Object.entries(PIECES).filter(([, p]) => !!p.move === moving), ...night].map(([name, p]) => paintAlone(name, p, res));
     if (ORDERS.some((order) => arrange(list, size, order)) || res <= 64) break;
     for (const q of list) { q.one.width = 0; q.one.height = 0; }
     res -= 32;

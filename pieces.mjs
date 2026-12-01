@@ -25,6 +25,7 @@ const GROUPS = [
   ['Awnings', /^(awning|post$|tie$)/],
   ['Scaffolding', /(-member$|-joint$|-foot$|^timber-cap|^plank$|^rail$|^ladder$|^cloth$)/],
   ['Street, sky and weather', /^(footpath|kerb|road|cloud|streaks|grime|patch|dust)/],
+  ['Light after dark', /^(glow|beam$|moon$)/],
 ];
 const SAMPLE = { brick: '#b4674c', flats: '#cf957b', office: '#9aa3a8', other: '#c3ad8a', awning: '#8a3d3c' };
 const tintFor = (n) => /awning|hood-canvas/.test(n) ? SAMPLE.awning : /brick/.test(n) ? SAMPLE.brick : /flats|core-top/.test(n) ? SAMPLE.flats : /office|mast|fin|podium/.test(n) ? SAMPLE.office : SAMPLE.other;

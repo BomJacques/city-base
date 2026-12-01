@@ -23,8 +23,10 @@ export function createDrawnLayer(renderer, over, legs = () => true) {
   function paint(canvas, city, b, k) {
     const f = frameOf(plan(b)); const fine = Math.min(k, LARGEST / Math.max(f.w, f.h));
     canvas.width = Math.ceil(f.w * fine); canvas.height = Math.ceil(f.h * fine);
-    paintBuilding(canvas.getContext('2d'), b, fine, f.ox, f.oy, under(city, b), legs(b));
-    return { k: fine, ...f };
+    // (where its windows are, for lighting them at night)
+    const windows = [];
+    paintBuilding(canvas.getContext('2d'), b, fine, f.ox, f.oy, under(city, b), legs(b), (name, x, y, w, h) => windows.push({ name, x, y, w, h }));
+    return { k: fine, ...f, windows };
   }
   const seen = (f, cam, view) => {
     const x = view.w / 2 + (f.ox - cam.x) * cam.zoom; const y = view.h / 2 - (f.oy - cam.y) * cam.zoom;
@@ -56,7 +58,7 @@ export function createDrawnLayer(renderer, over, legs = () => true) {
     start() { frameNo++; sharpened = 0; },
     /** Draws one layer's buildings, as its camera sees them. True while something is still springing up or waiting to
      *  be sharpened. */
-    draw(r, city, layer, cam, view, ratio, now, settled) {
+    draw(r, city, layer, cam, view, ratio, now, settled, night) {
       let more = false;
       const want = cam.zoom * ratio;
       for (const b of drawnList(city, layer)) {
@@ -75,6 +77,7 @@ export function createDrawnLayer(renderer, over, legs = () => true) {
         if (age < 0.32) { const t = age / 0.32 - 1; grow = 0.82 + 0.18 * (1 + 2.7 * t * t * t + 1.7 * t * t); more = true; }
         const tall = pic.h * cam.zoom * grow; const foot = view.h / 2 - (pic.oy - pic.h - cam.y) * cam.zoom;
         r.picture(pic.tex, view.w / 2 + (pic.ox - cam.x) * cam.zoom, foot - tall, pic.w * cam.zoom, tall);
+        if (night?.on && grow === 1) night.drawn(pic.windows, b, (x, y) => [view.w / 2 + (x - cam.x) * cam.zoom, view.h / 2 - (y - cam.y) * cam.zoom]);
       }
       return more;
     },

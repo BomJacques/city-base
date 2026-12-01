@@ -31,7 +31,7 @@ export function capture(city, dressed, x, y, layer = 0) {
     if (!index.has(spot.section)) {
       const pref = {};
       for (const [name, from] of Object.entries(LOOK)) if (section.look[from] !== undefined) pref[name] = section.look[from];
-      if (section.look.shut) pref.shut = 1;
+      if (section.look.hand !== undefined) pref.shut = section.look.hand;
       index.set(spot.section, sections.length); sections.push({ style: c.style, pref });
     }
     const set = { extra: spot.extra, pipe: spot.pipe };

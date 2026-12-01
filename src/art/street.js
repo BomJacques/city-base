@@ -9,7 +9,7 @@ export function drawStreet(DRAW, { words, board, shadow, light, FRAME, FRAME_SHA
   const oval = (g, x, y, rx, ry, fill, turn = 0) => { const c = g.c; c.fillStyle = fill; c.beginPath(); c.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2); c.fill(); };
   /** A rectangle with an arched head. */
   const arched = (g, x, y, w, h, fill) => { const c = g.c; c.fillStyle = fill; c.beginPath(); c.moveTo(x, y + h); c.lineTo(x, y + w * 0.28); c.quadraticCurveTo(x + w / 2, y - w * 0.18, x + w, y + w * 0.28); c.lineTo(x + w, y + h); c.closePath(); c.fill(); };
-  const dim = (g, x, y, w, h) => g.rect(x, y, w, h, g.grad(0, y, 0, y + h, ['#161d2b', '#2d3140', '#4a3f3c']));
+  const dim = (g, x, y, w, h) => g.pane(x, y, w, h, g.grad(0, y, 0, y + h, ['#161d2b', '#2d3140', '#4a3f3c']));
   const glint = (g, x, y, w, h) => g.poly([[x + w * 0.6, y], [x + w * 0.8, y], [x + w * 0.35, y + h], [x + w * 0.15, y + h]], 'rgba(210, 228, 230, 0.12)');
   const head = (g) => g.rect(0.05, 0.28, 0.9, 0.06, '#d8cbaa');
   const door = (g, x, y, w, h, wood = '#6e4336') => { g.rect(x, y, w, h, '#171b28'); g.rect(x + 0.02, y + 0.03, w - 0.04, h - 0.03, wood); g.rect(x + 0.05, y + 0.08, w - 0.1, h * 0.42, '#47606e'); g.disc(x + w - 0.06, y + h * 0.66, 0.012, '#e0bd6c'); };
@@ -17,7 +17,7 @@ export function drawStreet(DRAW, { words, board, shadow, light, FRAME, FRAME_SHA
   // ---- more shop fronts (1 x 1: the bay's ground floor, from y 0.28 down) ----
   DRAW['gnd-shop-arch'] = (g) => {
     g.rect(0.04, 0.27, 0.92, 0.73, '#d8c9a8'); g.rect(0.04, 0.27, 0.92, 0.025, '#efe3c4');
-    arched(g, 0.1, 0.31, 0.8, 0.55, '#4f6b58'); arched(g, 0.13, 0.345, 0.74, 0.5, '#1d2535'); g.rect(0.13, 0.62, 0.74, 0.22, 'rgba(110, 88, 70, 0.35)'); glint(g, 0.13, 0.42, 0.74, 0.42);
+    arched(g, 0.1, 0.31, 0.8, 0.55, '#4f6b58'); arched(g, 0.13, 0.345, 0.74, 0.5, g.paneFill('#1d2535', 0.345, 0.5)); g.paneDone(); g.rect(0.13, 0.62, 0.74, 0.22, 'rgba(110, 88, 70, 0.35)'); glint(g, 0.13, 0.42, 0.74, 0.42);
     g.rect(0.13, 0.45, 0.74, 0.016, '#4f6b58'); for (const x of [0.37, 0.615]) g.rect(x, 0.36, 0.016, 0.1, '#4f6b58'); g.rect(0.492, 0.45, 0.016, 0.39, '#4f6b58');
     g.rect(0.08, 0.84, 0.84, 0.04, '#efe3c4'); g.rect(0.1, 0.88, 0.8, 0.12, '#4f6b58'); for (const x of [0.14, 0.52]) g.rect(x, 0.9, 0.34, 0.07, '#678a72');
   };
@@ -38,15 +38,15 @@ export function drawStreet(DRAW, { words, board, shadow, light, FRAME, FRAME_SHA
   DRAW['gnd-shop-deco'] = (g) => {
     g.rect(0.03, 0.27, 0.94, 0.73, '#20262f'); g.rect(0.03, 0.3, 0.94, 0.018, '#d5dcdc'); g.rect(0.03, 0.33, 0.94, 0.01, '#d5dcdc');
     const c = g.c; c.fillStyle = '#c9d1d1'; c.beginPath(); c.moveTo(0.07, 0.84); c.lineTo(0.07, 0.37); c.lineTo(0.56, 0.37); c.quadraticCurveTo(0.68, 0.37, 0.68, 0.5); c.lineTo(0.68, 0.84); c.fill();
-    c.fillStyle = g.grad(0, 0.39, 0, 0.82, ['#16202f', '#334250', '#5a4c46']); c.beginPath(); c.moveTo(0.09, 0.82); c.lineTo(0.09, 0.39); c.lineTo(0.555, 0.39); c.quadraticCurveTo(0.66, 0.39, 0.66, 0.51); c.lineTo(0.66, 0.82); c.fill();
+    c.fillStyle = g.paneFill(g.grad(0, 0.39, 0, 0.82, ['#16202f', '#334250', '#5a4c46']), 0.39, 0.43); c.beginPath(); c.moveTo(0.09, 0.82); c.lineTo(0.09, 0.39); c.lineTo(0.555, 0.39); c.quadraticCurveTo(0.66, 0.39, 0.66, 0.51); c.lineTo(0.66, 0.82); c.fill(); g.paneDone();
     glint(g, 0.09, 0.39, 0.55, 0.43); g.poly([[0.6, 0.41], [0.63, 0.45], [0.63, 0.8], [0.6, 0.8]], 'rgba(230, 244, 244, 0.28)');
     for (const y of [0.87, 0.9, 0.93]) g.rect(0.06, y, 0.64, 0.01, '#8c989c');
     door(g, 0.73, 0.38, 0.2, 0.6, '#35554f'); g.rect(0.71, 0.36, 0.24, 0.016, '#d5dcdc'); g.rect(0.03, 0.975, 0.94, 0.025, '#a9a294');
   };
   DRAW['gnd-shop-doors'] = (g) => {
     head(g); g.rect(0.14, 0.34, 0.72, 0.66, '#d8cbaa'); g.rect(0.17, 0.365, 0.66, 0.635, '#2a1e1c');
-    arc(g, 0.5, 0.52, 0.14, Math.PI, 0, '#c9a46a', 0.014); g.rect(0.19, 0.385, 0.62, 0.14, 'rgba(120, 160, 170, 0.35)'); for (const a of [-0.9, 0, 0.9]) g.line(0.5, 0.52, 0.5 + Math.sin(a) * 0.14, 0.52 - Math.cos(a) * 0.14, '#c9a46a', 0.01);
-    for (const x of [0.19, 0.51]) { g.rect(x, 0.545, 0.3, 0.435, '#7a4a38'); g.rect(x, 0.545, 0.3, 0.014, '#b07a58'); g.rect(x + 0.045, 0.585, 0.21, 0.2, '#41596a'); g.rect(x + 0.145, 0.585, 0.012, 0.2, '#7a4a38'); g.rect(x + 0.045, 0.825, 0.21, 0.11, '#935c44'); }
+    arc(g, 0.5, 0.52, 0.14, Math.PI, 0, '#c9a46a', 0.014); g.pane(0.19, 0.385, 0.62, 0.14, 'rgba(120, 160, 170, 0.35)'); for (const a of [-0.9, 0, 0.9]) g.line(0.5, 0.52, 0.5 + Math.sin(a) * 0.14, 0.52 - Math.cos(a) * 0.14, '#c9a46a', 0.01);
+    for (const x of [0.19, 0.51]) { g.rect(x, 0.545, 0.3, 0.435, '#7a4a38'); g.rect(x, 0.545, 0.3, 0.014, '#b07a58'); g.pane(x + 0.045, 0.585, 0.21, 0.2, '#41596a'); g.rect(x + 0.145, 0.585, 0.012, 0.2, '#7a4a38'); g.rect(x + 0.045, 0.825, 0.21, 0.11, '#935c44'); }
     g.disc(0.475, 0.8, 0.014, '#e0bd6c'); g.disc(0.525, 0.8, 0.014, '#e0bd6c'); g.rect(0.1, 0.975, 0.8, 0.025, '#bdb4a2');
   };
   DRAW['gnd-shop-grille'] = (g) => {
@@ -72,7 +72,7 @@ export function drawStreet(DRAW, { words, board, shadow, light, FRAME, FRAME_SHA
   DRAW['gnd-office-stone'] = (g) => {
     g.rect(0, 0.06, 1, 0.94, '#a9a294'); for (let r = 0; r < 7; r++) for (let x = (r % 2) * 0.16 - 0.16; x < 1; x += 0.32) g.rect(x + 0.004, 0.068 + r * 0.134, 0.31, 0.124, unit('stone', r, x) < 0.5 ? '#bcb5a6' : '#b4ad9e');
     arched(g, 0.2, 0.2, 0.6, 0.76, '#e0d8c6'); arched(g, 0.25, 0.26, 0.5, 0.7, '#171b28');
-    for (const x of [0.27, 0.505]) { g.rect(x, 0.45, 0.225, 0.51, '#6b5434'); g.rect(x + 0.04, 0.5, 0.145, 0.3, '#8a7048'); g.rect(x + 0.07, 0.54, 0.085, 0.18, '#42586a'); }
+    for (const x of [0.27, 0.505]) { g.rect(x, 0.45, 0.225, 0.51, '#6b5434'); g.rect(x + 0.04, 0.5, 0.145, 0.3, '#8a7048'); g.pane(x + 0.07, 0.54, 0.085, 0.18, '#42586a'); }
     g.disc(0.475, 0.74, 0.016, '#f0d476'); g.disc(0.525, 0.74, 0.016, '#f0d476'); g.rect(0.13, 0.955, 0.74, 0.045, '#8f887a'); g.rect(0, 0.06, 1, 0.04, '#d9d2c0');
   };
 
@@ -267,8 +267,8 @@ export function drawStreet(DRAW, { words, board, shadow, light, FRAME, FRAME_SHA
     g.rect(0.08, 1.35, 3.84, 0.045, shadow(0.3)); g.poly([[0.04, 1.2], [0.04, 0.16], [0.14, 0.06], [3.8, 0.06], [3.93, 0.18], [3.97, 0.62], [3.97, 1.2]], '#f2efe6');
     // white with slanting blue and orange stripes, as the council's buses had
     for (const [x, w, f] of [[0.5, 0.34, '#2f5f9a'], [0.9, 0.16, '#e0832f'], [1.12, 0.07, '#2f5f9a']]) g.poly([[x, 1.2], [x + 0.42, 0.72], [x + 0.42 + w, 0.72], [x + w, 1.2]], f);
-    g.rect(0.04, 1.02, 3.93, 0.025, '#2f5f9a'); g.rect(0.04, 1.14, 3.93, 0.06, '#9a9aa4'); for (let x = 0.18; x < 2.95; x += 0.4) { g.rect(x, 0.32, 0.34, 0.36, '#2e4256'); g.rect(x, 0.32, 0.34, 0.07, '#4a6478'); }
-    for (const x of [3.04, 3.34]) { g.rect(x, 0.32, 0.26, 0.82, '#2e4256'); g.rect(x + 0.12, 0.32, 0.016, 0.82, '#aab6bc'); }
+    g.rect(0.04, 1.02, 3.93, 0.025, '#2f5f9a'); g.rect(0.04, 1.14, 3.93, 0.06, '#9a9aa4'); for (let x = 0.18; x < 2.95; x += 0.4) { g.pane(x, 0.32, 0.34, 0.36, '#2e4256'); g.rect(x, 0.32, 0.34, 0.07, '#4a6478'); }
+    for (const x of [3.04, 3.34]) { g.pane(x, 0.32, 0.26, 0.82, '#2e4256'); g.rect(x + 0.12, 0.32, 0.016, 0.82, '#aab6bc'); }
     g.poly([[3.66, 0.32], [3.84, 0.32], [3.9, 0.7], [3.66, 0.7]], '#2e4256'); g.rect(2.9, 0.1, 0.9, 0.17, '#1d1f28'); words(g, '412 CITY', 3.35, 0.19, 0.11, '#f4d66a', 0.82, 800); g.rect(0.05, 0.9, 0.06, 0.14, '#b23a30'); g.rect(3.9, 0.94, 0.07, 0.09, '#f4e2a0');
     wheel(g, 0.68, 1.2, 0.18); wheel(g, 3.12, 1.2, 0.18);
   };

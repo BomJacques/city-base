@@ -12,6 +12,10 @@ export const PIECES = {
   'p-head': M(0.14, 0.16, 0.062, 0.145, { tint: true }), 'p-hair-short': M(0.14, 0.16, 0.062, 0.145, { tint: true }), 'p-hair-long': M(0.14, 0.16, 0.062, 0.145, { tint: true }), 'p-hair-bun': M(0.14, 0.16, 0.062, 0.145, { tint: true }),
   'p-hat-sun': M(0.14, 0.16, 0.062, 0.145), 'p-hat-cap': M(0.14, 0.16, 0.062, 0.145), 'p-hat-hard': M(0.14, 0.16, 0.062, 0.145), 'p-helmet': M(0.14, 0.16, 0.062, 0.145, { tint: true }), 'p-vest': M(0.13, 0.23, 0.064, 0.205),
   'p-bag': M(0.1, 0.13, 0.05, 0.004), 'p-hammer': M(0.05, 0.11, 0.025, 0.09), 'p-driver': M(0.2, 0.2, 0.1, 0.2),
+  'p-hair-set': M(0.14, 0.16, 0.062, 0.145, { tint: true }),
+  // ---- wheelchairs: each pinned on the ground under the sitter's hips ----
+  'wc-frame': M(0.4, 0.4, 0.14, 0.4), 'wc-wheel': M(0.27, 0.27, 0.135, 0.135), 'wc-caster': M(0.08, 0.08, 0.04, 0.04),
+  'pc-base': M(0.44, 0.22, 0.18, 0.22, { tint: true }), 'pc-seat': M(0.24, 0.5, 0.11, 0.5), 'pc-arm': M(0.22, 0.1, 0.06, 0.05), 'pc-wheel': M(0.18, 0.18, 0.09, 0.09),
   // ---- wheels, bus doors and crossing lamps; vehicles seen from their other side ----
   'wheel-spin': M(0.15, 0.15, 0.075, 0.075), 'ride-bicycle': M(0.8, 0.43, 0.4, 0.43, { tint: true, scale: 0.7 }), 'car-bus-back': M(4, 1.4, 2, 1.4, { scale: 0.34 }), 'car-taxi-back': M(2, 0.84, 1, 0.84, { scale: 0.45 }),
   'bus-doorway': M(0.56, 0.82, 0, 0.82, { scale: 0.45 }), 'bus-leaf': M(0.28, 0.82, 0, 0.82, { scale: 0.45 }), 'lamp-amber': M(0.15, 0.15, 0.075, 0.075, { scale: 0.5 }), 'lamp-green': M(0.15, 0.15, 0.075, 0.075, { scale: 0.5 }), 'lamp-off': M(0.15, 0.15, 0.075, 0.075, { scale: 0.5 }),
@@ -36,11 +40,11 @@ export const PIECES = {
   // windows
   'win-sash': P(1, 1), 'win-arch': P(1, 1), 'win-shutter': P(1, 1), 'win-slider': P(1, 1), 'win-louvre': P(1, 1), 'win-pair': P(1, 1),
   'win-ribbon': P(1, 1), 'win-grid': P(1, 1), 'win-slot': P(1, 1),
-  'win-tall': P(1, 1), 'win-balcony': P(1, 1), 'win-stair': P(1, 1), 'win-plant': P(1, 1), 'win-core': P(1, 1),
+  'win-tall': P(1, 1), 'win-balcony': P(1, 1), 'win-stair': P(1, 1), 'win-plant': P(1, 1, { scale: 0.75 }), 'win-core': P(1, 1),
   'win-triple': P(1, 1), 'win-french': P(1, 1), 'win-round': P(1, 1), 'win-small': P(1, 1), 'win-wide': P(1, 1), 'win-awning': P(1, 1),
   'win-punched': P(1, 1), 'win-curtain': P(1, 1), 'win-fins': P(1, 1), 'win-deco': P(1, 1),
   // blank bays with a little interest (coloured by the game)
-  'panel-recess': P(1, 1, { tint: true }), 'panel-breeze': P(1, 1, { tint: true }), 'panel-slats': P(1, 1, { tint: true }),
+  'panel-recess': P(1, 1, { tint: true }), 'panel-breeze': P(1, 1, { tint: true, scale: 0.75 }), 'panel-slats': P(1, 1, { tint: true, scale: 0.75 }),
   // balconies and things round a window
   'balc-lace': P(1, 0.52, { tile: 'x' }), 'balc-timber': P(1, 0.52, { tile: 'x' }), 'balc-steel': P(1, 0.52, { tile: 'x' }), 'balc-solid': P(1, 0.52, { tint: true, tile: 'x' }), 'balc-planter': P(1, 0.52, { tile: 'x' }),
   'window-box': P(0.62, 0.2), 'hood-canvas': P(0.78, 0.24, { tint: true }),
@@ -54,18 +58,18 @@ export const PIECES = {
   'wash-clothes': P(1, 1, { scale: 0.62, tile: 'x' }), 'wash-sheets': P(1, 1, { scale: 0.62, tile: 'x' }), 'wash-bunting': P(1, 1, { scale: 0.62, tile: 'x' }),
   'lamp-hang': P(0.32, 0.48), 'lamp-lantern': P(0.26, 0.52),
   'garden-green': P(1, 0.7, { scale: 0.75, tile: 'x' }), 'garden-pergola': P(1, 0.95, { scale: 0.75, tile: 'x' }),
-  'roof-umbrella': P(0.92, 0.9), 'roof-chairs': P(0.92, 0.6), 'roof-plants': P(0.92, 0.66),
+  'roof-umbrella': P(0.92, 0.9, { scale: 0.7 }), 'roof-chairs': P(0.92, 0.6), 'roof-plants': P(0.92, 0.66),
   'aerial-yagi': P(0.54, 0.95), 'aerial-dish': P(0.6, 0.62), 'aerial-vane': P(0.44, 0.72),
   'alley-dark': P(0.28, 1), 'alley-bin': P(0.18, 0.3), 'alley-lamp': P(0.16, 0.2), 'alley-walk': P(0.44, 0.56, { scale: 0.75 }), 'alley-washing': P(0.34, 0.3, { scale: 0.75 }),
   'street-bin': P(0.36, 0.56), 'street-bench': P(0.8, 0.42), 'street-postbox': P(0.34, 0.62), 'street-phone': P(0.52, 0.96), 'street-aframe': P(0.34, 0.42),
   'tree-poinciana': P(2.4, 1.9, { scale: 0.45 }), 'tree-fig': P(2.5, 2.7, { scale: 0.4 }),
-  'tree-jacaranda': P(1.9, 2.3, { scale: 0.6 }), 'tree-palm': P(1.4, 2.7, { scale: 0.6 }), 'tree-frangipani': P(1.4, 1.5, { scale: 0.6 }), 'street-lamp': P(0.5, 2.1, { scale: 0.7 }),
+  'tree-jacaranda': P(1.9, 2.3, { scale: 0.54 }), 'tree-palm': P(1.4, 2.7, { scale: 0.54 }), 'tree-frangipani': P(1.4, 1.5, { scale: 0.6 }), 'street-lamp': P(0.5, 2.1, { scale: 0.7 }),
   // floors that bridge a gap or hang out from a wall
   'bridge-brick': P(1, 1, { scale: 0.86 }), 'bridge-flats': P(1, 1, { scale: 0.86 }), 'bridge-office': P(1, 1, { scale: 0.86 }), 'over-brick': P(1, 1, { scale: 0.86 }), 'over-flats': P(1, 1, { scale: 0.86 }), 'over-office': P(1, 1, { scale: 0.86 }),
   // ground floor
-  'gnd-shop': P(1, 1), 'gnd-door': P(1, 1), 'gnd-shop-split': P(1, 1), 'gnd-flat-door': P(1, 1), 'gnd-carport': P(1, 1), 'gnd-flat-window': P(1, 1),
+  'gnd-shop': P(1, 1), 'gnd-door': P(1, 1), 'gnd-shop-split': P(1, 1), 'gnd-flat-door': P(1, 1), 'gnd-carport': P(1, 1, { scale: 0.75 }), 'gnd-flat-window': P(1, 1),
   'gnd-lobby': P(1, 1), 'gnd-office-door': P(1, 1), 'gnd-shop-blind': P(1, 1), 'gnd-shop-tiled': P(1, 1), 'gnd-podium': P(1, 1),
-  'gnd-shop-roller': P(1, 1), 'gnd-garage': P(1, 1), 'gnd-colonnade': P(1, 1),
+  'gnd-shop-roller': P(1, 1), 'gnd-garage': P(1, 1, { scale: 0.75 }), 'gnd-colonnade': P(1, 1),
   'gnd-shop-arch': P(1, 1, { scale: 0.62 }), 'gnd-shop-recess': P(1, 1, { scale: 0.62 }), 'gnd-shop-strips': P(1, 1, { scale: 0.62 }), 'gnd-shop-deco': P(1, 1, { scale: 0.62 }), 'gnd-shop-doors': P(1, 1, { scale: 0.62 }), 'gnd-shop-grille': P(1, 1, { scale: 0.62 }),
   'gnd-flat-fence': P(1, 1, { scale: 0.62 }), 'gnd-flat-under': P(1, 1, { scale: 0.62 }), 'gnd-office-stone': P(1, 1, { scale: 0.62 }),
   // what is in each shop's window
@@ -121,4 +125,14 @@ export const PIECES = {
   // street and sky
   footpath: P(1, 0.42, { tile: 'x' }), kerb: P(1, 0.14, { tile: 'x' }), road: P(2, 1.5, { scale: 0.5, tile: 'x' }), cloud: P(4, 1, { scale: 0.25 }),
   dust: P(0.5, 0.5, { scale: 0.5 }), white: P(0.1, 0.1, { tile: 'xy' }),
+  // light after dark: a soft glow, the same in dots, a headlamp's beam and the moon
+  glow: P(1, 1, { scale: 0.14 }), 'glow-dots': P(1, 1, { scale: 0.28 }), beam: P(2.2, 0.6, { scale: 0.1 }), moon: P(1, 1, { scale: 0.24 }),
 };
+/** Pieces with glass: each also gets a picture of the light that comes out of it at night, named 'lit-' and its name. */
+export const LIT = [
+  'win-sash', 'win-arch', 'win-shutter', 'win-slider', 'win-louvre', 'win-pair', 'win-ribbon', 'win-grid', 'win-slot', 'win-tall', 'win-balcony', 'win-stair', 'win-core', 'win-roofdoor',
+  'win-triple', 'win-french', 'win-round', 'win-small', 'win-wide', 'win-awning', 'win-punched', 'win-curtain', 'win-fins', 'win-deco',
+  'gnd-shop', 'gnd-door', 'gnd-shop-split', 'gnd-flat-door', 'gnd-flat-window', 'gnd-lobby', 'gnd-office-door', 'gnd-shop-blind', 'gnd-shop-tiled', 'gnd-podium', 'gnd-colonnade',
+  'gnd-shop-arch', 'gnd-shop-recess', 'gnd-shop-strips', 'gnd-shop-deco', 'gnd-shop-doors', 'gnd-office-stone', 'gnd-corner-door',
+  'bridge-office', 'bridge-brick', 'over-office', 'over-brick', 'over-flats', 'sky-glass', 'sky-timber', 'sky-concrete', 'car-bus',
+];

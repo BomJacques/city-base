@@ -1,19 +1,25 @@
 // Draws everything that moves, at the right depth among the pieces of the front street. Where it all is, and what it is
 // doing, comes from core/motion.js; this only poses and places the pieces.
 import { PIECES } from '../core/pieces.js';
-import { LANES, LEG, appearance, legPose, folk, crew, lamp, ROWS } from '../core/motion.js';
+import { LANES, LEG, appearance, legPose, legTo, pushStroke, STROKE, folk, crew, lamp, ROWS } from '../core/motion.js';
 import { PAINTS, painted } from '../core/street.js';
 import { rgb } from './gl.js';
 
 const SKIN = ['#f0c9a8', '#e2ab84', '#bd8560', '#8d5f40', '#f8dcc6'];
-const HAIR = ['#4a362c', '#7a5535', '#d8a860', '#2c2830', '#c4c0bc', '#b0532f'];
-const SHIRT = ['#c05a4e', '#5f8fb4', '#eaddb6', '#6f9470', '#8f98a8', '#d4a948', '#85505a', '#e0906c', '#f4f1e8'];
-const TROUSER = ['#47526a', '#6a584c', '#8c8274', '#3a4054', '#9a8862', '#586b60'];
+// (the last of each of these three is the lady in blue's own, which nobody else is given)
+const HAIR = ['#4a362c', '#7a5535', '#d8a860', '#2c2830', '#c4c0bc', '#b0532f', '#fbfaf6'];
+const SHIRT = ['#c05a4e', '#5f8fb4', '#eaddb6', '#6f9470', '#8f98a8', '#d4a948', '#85505a', '#e0906c', '#f4f1e8', '#3f7fd0'];
+const TROUSER = ['#47526a', '#6a584c', '#8c8274', '#3a4054', '#9a8862', '#586b60', '#355fae'];
+const LADY = { skin: 0, hair: 6, shirt: 9, legs: 6, skirt: false, style: 'set', hat: null, bag: false, tall: 1 };
+const SHELLS = ['#c0483e', '#4673b8', '#4f8a64', '#7a589a', '#d09a34']; // powered chairs
 /** The far arm and leg are in shadow. */
 const shades = new Map(); const dim = (hex) => { let c = shades.get(hex); if (!c) { const { r, g, b } = rgb(hex); shades.set(hex, c = { r: r * 0.7, g: g * 0.7, b: b * 0.74 }); } return c; };
 const looks = new Map(); const lookOf = (seed) => { let a = looks.get(seed); if (!a) { if (looks.size > 3000) looks.clear(); looks.set(seed, a = appearance(seed)); } return a; };
 
 const SOLE = 0.014; // how far a shoe reaches below the ankle
+const HEAD = { r: 255, g: 240, b: 205 }; const TAIL = { r: 255, g: 62, b: 44 }; const WINDOW = { r: 255, g: 214, b: 142 };
+const SIGNAL = { red: TAIL, amber: { r: 255, g: 180, b: 50 }, green: { r: 80, g: 230, b: 150 } };
+const SHADED = { r: 150, g: 152, b: 165 }; // the far wheel of a chair
 const CHEST = 0.165; const NECK = 0.182; const ARM = 0.092; const STAND = (LEG.thigh + LEG.shin) * 0.975;
 /** Wheels of each vehicle, from the top left of its piece facing right: [x, ...], y, and radius. */
 const WHEELS = { 'car-sedan': [[0.4, 1.62], 0.6, 0.135], 'car-ute': [[0.4, 1.67], 0.62, 0.135], 'car-wagon': [[0.4, 1.57], 0.64, 0.135], 'car-van': [[0.42, 1.68], 0.84, 0.135], 'car-taxi': [[0.4, 1.62], 0.72, 0.135], 'car-bus': [[0.68, 3.12], 1.2, 0.18], 'car-bike': [[0.18, 0.72], 0.45, 0.125] };
@@ -23,7 +29,24 @@ const SEATS = { 'car-sedan': [1.2, 0.345], 'car-ute': [1.42, 0.36], 'car-wagon':
 export function createMovers() {
   let r; let X; let Y; let z; let seen; let sprite;
   let m = null; let world = null; let pace = 1;
-  let out = new Map(); let site = { men: [], hoists: [] }; let lampAt = [];
+  let out = new Map(); let site = { men: [], hoists: [] }; let lampAt = []; let dark = 0;
+  /** Adds light from the main sheet: a headlamp, a lit window, a beacon. */
+  function shine(name, x, y, w, h, tint, strength, flip = false) {
+    const p = r.places[name]; const x0 = X(x + w * (flip ? 1 - p.r : p.l)); const x1 = X(x + w * (flip ? 1 - p.l : p.r));
+    r.glow(x0, Y(y + h * (1 - p.t)), x1, Y(y + h * (1 - p.b)), flip ? p.u1 : p.u0, p.v0, flip ? p.u0 : p.u1, p.v1, tint, strength);
+  }
+  const halo = (x, y, size, tint, strength) => shine('glow', x - size / 2, y - size / 2, size, size, tint, strength);
+  /** A vehicle's lamps, and a bus lit up inside. */
+  function lamps(v) {
+    const { dir, y } = LANES[v.lane]; const front = v.x + dir * (v.w / 2 - 0.05); const back = v.x - dir * (v.w / 2 - 0.05);
+    const high = v.kind === 'car-bus' ? 0.4 : v.kind === 'bicycle' ? 0.3 : v.kind === 'car-bike' ? 0.34 : 0.27;
+    const strong = v.kind === 'bicycle' ? dark * 0.5 : dark;
+    r.moving(false);
+    if (v.kind === 'car-bus') shine('lit-car-bus', v.x - v.w / 2, y, v.w, PIECES['car-bus'].h, WINDOW, dark * 0.75, dir < 0);
+    shine('beam', dir > 0 ? front : front - 2.2, y + high - 0.4, 2.2, 0.6, HEAD, strong * 0.5, dir < 0);
+    halo(front, y + high, 0.34, HEAD, strong); halo(back, y + high, 0.28, TAIL, strong * 0.85);
+    r.moving(true);
+  }
 
   /** A moving piece pinned at (wx, wy), turned (clockwise on the screen) and mirrored about its pivot. */
   function part(name, wx, wy, angle = 0, flip = false, tint = undefined, alpha = 1, size = 1, tall = 1, wide = 1) {
@@ -35,8 +58,10 @@ export function createMovers() {
   /** A cable or rope from one point to another. */
   const rope = (ax, ay, bx, by, alpha = 1) => part('crane-line', ax, ay, Math.atan2(ax - bx, ay - by), false, undefined, alpha, 1, Math.hypot(bx - ax, by - ay));
 
-  /** A person, feet at (x, y). pose: walk, stand, look, lean, wave, drink, water, hammer, sit, pedal or ride. */
-  function person(x, y, dir, who, pose, { phase = 0, t = 0, alpha = 1, size = 1, worker = false, helmet = false, pedal = null } = {}) {
+  /** A person, feet at (x, y). pose: walk, stand, look, lean, wave, drink, water, hammer, sit, pedal, ride or seated.
+   *  seat, for seated: { hip, lean, tilt, near, far, armNear, armFar, glance, frame(), side(), arm() }, the last three
+   *  drawing the chair behind them, beside them and under their near arm. */
+  function person(x, y, dir, who, pose, { phase = 0, t = 0, alpha = 1, size = 1, worker = false, helmet = false, pedal = null, seat = null } = {}) {
     const s = size * who.tall; const flip = dir < 0;
     const skin = SKIN[who.skin]; const shirt = worker ? '#5f6f8a' : SHIRT[who.shirt]; const legs = worker ? '#6a5f4c' : TROUSER[who.legs]; const bare = who.skirt && !worker;
     const walking = pose === 'walk'; const near = walking ? legPose(phase) : null; const far = walking ? legPose(phase + 0.5) : null;
@@ -53,8 +78,9 @@ export function createMovers() {
     else if (pose === 'sit') { hip = 0.17; lean = -0.1; legNear = [1.42, 0.06]; legFar = [1.3, -0.12]; armNear = [0.25, 1.25]; armFar = [0.2, 1.1]; }
     else if (pose === 'pedal') { hip = pedal.hip; lean = 0.55; legNear = pedal.near; legFar = pedal.far; armNear = [0.85, 1.25]; armFar = [0.75, 1.15]; tilt = -0.3; }
     else if (pose === 'ride') { hip = 0.17; lean = 0.42; legNear = [1.25, 0.15]; legFar = [1.1, 0.05]; armNear = [0.8, 1.35]; armFar = [0.75, 1.25]; tilt = -0.2; }
+    else if (seat) ({ hip, lean, tilt, near: legNear, far: legFar, armNear, armFar } = seat);
     // (standing and walking, the soles rest on the ground)
-    const lift = pose === 'pedal' || pose === 'ride' || pose === 'sit' ? 0 : SOLE;
+    const lift = pose === 'pedal' || pose === 'ride' || pose === 'sit' || seat ? 0 : SOLE;
     const at = (f, u) => [x + dir * f * s, y + (u + lift) * s];
     const down = ([f, u], angle, length) => [f + Math.sin(angle) * length, u - Math.cos(angle) * length];
     const limb = (name, point, angle, tint) => { const [px, py] = at(...point); part(name, px, py, -dir * angle, flip, tint, alpha, s); };
@@ -65,17 +91,21 @@ export function createMovers() {
       const from = [0, hip]; const knee = down(from, angles[0], LEG.thigh); const colour = bare ? skin : legs;
       limb('p-thigh', from, angles[0], shade ? dim(colour) : colour); limb(bare ? 'p-shin-bare' : 'p-shin', knee, angles[1], shade ? dim(colour) : colour);
     };
-    arm(armFar, true); leg(legFar, true); leg(legNear, false);
+    seat?.frame();
+    arm(armFar, true); leg(legFar, true); if (!seat) leg(legNear, false);
     const [hx, hy] = at(0, hip);
     if (bare) part('p-skirt', hx, hy + 0.012 * s, -dir * (legNear[0] + legFar[0]) * 0.35, flip, shirt === SHIRT[who.shirt] ? TROUSER[(who.legs + 2) % TROUSER.length] : shirt, alpha, s);
     part('p-torso', hx, hy, dir * lean, flip, shirt, alpha, s);
     if (worker) part('p-vest', hx, hy, dir * lean, flip, undefined, alpha, s);
-    const [nx, ny] = at(trunk[0] * NECK, hip + trunk[1] * NECK); const turn = dir * (lean * 0.35 + tilt);
-    part('p-head', nx, ny, turn, flip, skin, alpha, s);
-    part(`p-hair-${worker || helmet ? 'short' : who.style}`, nx, ny, turn, flip, HAIR[who.hair], alpha, s);
-    const hat = worker ? 'hard' : helmet ? null : who.hat; if (hat) part(`p-hat-${hat}`, nx, ny, turn, flip, undefined, alpha, s);
+    // (the head can be turned to look back over a shoulder)
+    const way = seat?.glance ? -dir : dir; const turned = way < 0;
+    const [nx, ny] = at(trunk[0] * NECK, hip + trunk[1] * NECK); const turn = way * (lean * 0.35 + tilt);
+    part('p-head', nx, ny, turn, turned, skin, alpha, s);
+    part(`p-hair-${worker || helmet ? 'short' : who.style}`, nx, ny, turn, turned, HAIR[who.hair], alpha, s);
+    const hat = worker ? 'hard' : helmet ? null : who.hat; if (hat) part(`p-hat-${hat}`, nx, ny, turn, turned, undefined, alpha, s);
     // riders wear a helmet of their own colour
-    if (helmet) part('p-helmet', nx, ny, turn, flip, SHIRT[(who.shirt + 4) % SHIRT.length], alpha, s);
+    if (helmet) part('p-helmet', nx, ny, turn, turned, SHIRT[(who.shirt + 4) % SHIRT.length], alpha, s);
+    if (seat) { seat.side(); leg(legNear, false); seat.arm?.(); }
     const hand = arm(armNear, false);
     const [px, py] = at(...hand);
     if (pose === 'hammer') part('p-hammer', px, py, dir * (armNear[1] - 0.9), flip, undefined, alpha, s);
@@ -96,6 +126,7 @@ export function createMovers() {
         const kx = 0.14 * Math.cos(knee); const ky = 0.14 * Math.sin(knee); return [Math.atan2(kx, -ky), Math.atan2(dx - kx, -(dy - ky))];
       };
       person(v.x + dir * back, y, dir, lookOf(v.seed), 'pedal', { helmet: true, pedal: { hip, near: bend(turn), far: bend(turn + Math.PI) }, size: 1 });
+      if (dark > 0.02) lamps(v);
       return;
     }
     const name = dir < 0 && v.kind === 'car-bus' ? 'car-bus-back' : dir < 0 && v.kind === 'car-taxi' ? 'car-taxi-back' : v.kind;
@@ -110,9 +141,36 @@ export function createMovers() {
       part('bus-doorway', x0, foot, 0, false, undefined, Math.min(1, v.door * 3));
       part('bus-leaf', x0, foot, 0, false, undefined, 1, 1, 1, k); part('bus-leaf', x0 + 0.56 - 0.28 * k, foot, 0, false, undefined, 1, 1, 1, k);
     }
+    if (dark > 0.02) lamps(v);
   }
+  // ---- wheelchairs ----
+  /** The lady in blue, who faces one way and rolls the other, pushing with the near foot; the far one rests. */
+  function lady(a) {
+    const face = -a.dir; const flip = face < 0; const stroke = pushStroke(a.phase); const hip = 0.2;
+    const at = (f) => a.x + face * f; const roll = (a.dir * a.rolled) / 0.12;
+    const effort = a.state === 'go' && stroke.pushing ? Math.sin((Math.PI * a.phase) / STROKE.push) : 0;
+    person(a.x, a.y, face, LADY, 'seated', { seat: {
+      hip, lean: 0.03 + 0.1 * effort, tilt: a.state === 'look' ? -0.35 : 0.06, glance: a.glance,
+      near: legTo(stroke.foot, SOLE + stroke.lift - hip), far: legTo(0.2, 0.075 + SOLE - hip), armNear: [0.12, 1.15 + 0.1 * effort], armFar: [0.08, 1.05],
+      frame: () => { part('wc-wheel', at(-0.062), a.y + 0.132, roll, false, SHADED); part('wc-frame', a.x, a.y, 0, flip); },
+      side: () => { part('wc-caster', at(0.132), a.y + 0.037, roll * 3); part('wc-wheel', at(-0.04), a.y + 0.123, roll); },
+    } });
+  }
+  function powered(p, alpha) {
+    const face = p.dir; const flip = face < 0; const hip = 0.215; const at = (f) => p.x + face * f; const roll = (face * p.gone) / 0.085;
+    const shell = SHELLS[p.id % SHELLS.length]; const looking = p.state === 'look';
+    const foot = legTo(0.2, 0.052 + SOLE - hip); const who = lookOf(p.look);
+    person(p.x, p.y, face, who, 'seated', { alpha, size: 1 / who.tall, t: m.t + p.id, seat: {
+      hip, lean: -0.05, tilt: looking ? -0.35 : 0.02, near: foot, far: legTo(0.19, 0.056 + SOLE - hip), armNear: [0.22, 1.35], armFar: [0.15, 1.2],
+      frame: () => { part('pc-wheel', at(-0.03), p.y + 0.095, roll, false, SHADED, alpha); part('pc-base', p.x, p.y, 0, flip, shell, alpha); part('pc-seat', p.x, p.y, 0, flip, undefined, alpha); },
+      side: () => { part('wc-caster', at(-0.125), p.y + 0.037, roll * 2, false, undefined, alpha); part('wc-caster', at(0.14), p.y + 0.037, roll * 2, false, undefined, alpha); part('pc-wheel', at(0.005), p.y + 0.085, roll, false, undefined, alpha); },
+      arm: () => part('pc-arm', at(0.0), p.y + 0.258, 0, flip, undefined, alpha),
+    } });
+  }
+
   const AFOOT = new Set(['walk', 'board', 'cross', 'leave']);
   function pedestrian(p) {
+    if (p.chair) return powered(p, Math.max(0, Math.min(1, p.fade)));
     // nearer the road, a little bigger
     const size = 1 + Math.max(0, ROWS[1] - p.y) * 0.075;
     person(p.x, p.y, p.dir, lookOf(p.look), AFOOT.has(p.state) ? 'walk' : p.state === 'look' ? 'look' : 'stand', { phase: p.phase, t: m.t + p.id, alpha: Math.max(0, Math.min(1, p.fade)), size });
@@ -159,12 +217,13 @@ export function createMovers() {
     part('crane-hook', along, hook, 0, false, undefined, alpha);
     // loaded on the way down to the roof; empty coming back
     if (Math.cos(c.t * 0.55) < 0.25) part('crane-load', along, hook - 0.16, 0, false, undefined, alpha);
+    if (dark > 0.02) { r.moving(false); if (c.t % 2.2 < 1.2) halo(c.x, peak - 0.04, 0.55, TAIL, dark * alpha); halo(c.x + dir * 0.18, deck - 0.2, 1.1, WINDOW, dark * alpha * 0.4); r.moving(true); }
   }
 
   return {
     /** Before a frame: what there is, and which part of the street is on screen. */
-    set(motion, world_, pace_, left, right) {
-      m = motion; world = world_; pace = pace_;
+    set(motion, world_, pace_, left, right, lamps_ = 0) {
+      m = motion; world = world_; pace = pace_; dark = Math.max(0, Math.min(1, (lamps_ - 0.15) / 0.7));
       out = new Map(); for (const q of folk(m, world, pace, left, right)) out.set(q.id, q);
       site = crew(m, world);
       lampAt = world.crossings.filter((c) => c.lights);
@@ -182,9 +241,10 @@ export function createMovers() {
     /** Just after a set of traffic lights is drawn: the lamp that is lit now. */
     lights(it) {
       const mid = it.x + it.w / 2; const c = lampAt.find((q) => Math.abs(q.x - mid) < 2.3); if (!c) return;
-      const colour = lamp(c.x, m.t); if (colour === 'red') return;
-      const up = (v) => it.y + it.h * (1 - v / 1.75); const k = it.w / 0.3;
-      r.moving(true); part('lamp-off', mid, up(0.17), 0, false, undefined, 1, k); part(`lamp-${colour}`, mid, up(colour === 'amber' ? 0.33 : 0.49), 0, false, undefined, 1, k); r.moving(false);
+      const colour = lamp(c.x, m.t);
+      const up = (v) => it.y + it.h * (1 - v / 1.75); const k = it.w / 0.3; const where = colour === 'red' ? 0.17 : colour === 'amber' ? 0.33 : 0.49;
+      if (colour !== 'red') { r.moving(true); part('lamp-off', mid, up(0.17), 0, false, undefined, 1, k); part(`lamp-${colour}`, mid, up(where), 0, false, undefined, 1, k); r.moving(false); }
+      if (dark > 0.02) halo(mid, up(where), 0.65 * k, SIGNAL[colour], dark * 0.85);
     },
     /** Behind the buildings of the front street. */
     cranes() {
@@ -209,11 +269,12 @@ export function createMovers() {
     footpath() {
       if (z < 9) return;
       const list = [];
-      for (const p of m.walkers) if (p.y > -0.6 && seen(p.x - 0.4, p.y, 0.8, 0.8)) list.push([p.y, p, false]);
-      for (const b of m.birds) if (b.state === 'sit' && b.on === 'ground' && seen(b.x - 0.3, b.y, 0.6, 0.6)) list.push([b.y, b, true]);
+      for (const p of m.walkers) if (p.y > -0.6 && seen(p.x - 0.4, p.y, 0.8, 0.8)) list.push([p.y, p, pedestrian]);
+      for (const b of m.birds) if (b.state === 'sit' && b.on === 'ground' && seen(b.x - 0.3, b.y, 0.6, 0.6)) list.push([b.y, b, bird]);
+      if (m.lady && seen(m.lady.x - 0.4, m.lady.y, 0.8, 0.8)) list.push([m.lady.y, m.lady, lady]);
       if (!list.length) return;
       list.sort((a, b) => b[0] - a[0]);
-      r.moving(true); for (const [, q, isBird] of list) if (isBird) bird(q); else pedestrian(q); r.moving(false);
+      r.moving(true); for (const [, q, draw] of list) draw(q); r.moving(false);
     },
     /** On the road: both lanes, and whoever is crossing, the further ones first. */
     road() {

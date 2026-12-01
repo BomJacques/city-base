@@ -26,11 +26,11 @@ const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); return `#${[16
 const overlap = (A, B) => A.flatMap(([a, b]) => B.map(([p, q]) => [Math.max(a, p), Math.min(b, q)]).filter(([m, n]) => n > m));
 
 /** Paints one into a context, k pixels to a floor, with the world point (ox, oy) at its top left. */
-export function paintSketched(c, b, k, ox, oy, others, stumps = true) {
+export function paintSketched(c, b, k, ox, oy, others, stumps = true, note = null) {
   const s = SKETCH_STYLES[b.style]; const wall = s.colours[b.colour]; const parts = b.parts; const pts = parts[0];
   const X = (x) => (x - ox) * k; const Y = (y) => (oy - y) * k;
   const shape = new Path2D(); pts.forEach(([x, y], i) => (i ? shape.lineTo(X(x), Y(y)) : shape.moveTo(X(x), Y(y)))); shape.closePath();
-  const put = (name, x, y, w, h, tint) => c.drawImage(piece(name, tint), X(x), Y(y + h), w * k, h * k);
+  const put = (name, x, y, w, h, tint) => { c.drawImage(piece(name, tint), X(x), Y(y + h), w * k, h * k); note?.(name, x, y, w, h); };
   const room = (floor, low = 0.2, high = 0.82) => [low, 0.5, high].map((at) => across(parts, floor + at)).reduce(overlap);
   const { x0, y0, x1, y1 } = box(pts);
 
