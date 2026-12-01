@@ -16,6 +16,8 @@ export const LOTS = {
   'house-modern': ['house', 'Modern 60s', 4.4, 1.5, 4, [CREAM_BRICK, OFF, BROWN_BRICK, SKY]],
   'house-brick': ['house', 'Brick 70s', 4.8, 1.55, 4, [BROWN_BRICK, CREAM_BRICK, RED_BRICK]],
   'house-upstairs': ['house', 'Upstairs 70s', 4.0, 2.35, 6, [BROWN_BRICK, RED_BRICK, CREAM_BRICK]],
+  'house-queenslander': ['house', 'Queenslander', 4.2, 2.4, 6, [CREAM, SAGE, SKY, OFF, PRIMROSE]],
+  'house-duplex': ['house', 'Duplex 70s', 4.6, 1.6, 6, [BROWN_BRICK, CREAM_BRICK, RED_BRICK]],
   'park-swings': ['park', 'Swings', 1.5, 0.82, 0],
   'park-slide': ['park', 'Slippery dip', 1.35, 0.85, 0],
   'park-rocket': ['park', 'Rocket', 0.75, 1.35, 0],
@@ -32,6 +34,9 @@ export const isLot = (kind) => Object.hasOwn(LOTS, kind);
 export const lotColours = (kind) => LOTS[kind]?.[5] ?? null;
 export const lotHolds = (kind) => LOTS[kind]?.[4] ?? 0;
 export const lotWide = (kind) => LOTS[kind]?.[2] ?? 0;
+/** Vehicles standing at a house, drawn from the vehicles' own pictures: [piece, from the left, up from the ground, wide],
+ *  in blocks, for the house the way it is drawn. */
+export const PARKED = { 'house-modern': [['car-sedan', 3.08, 0.01, 1.16]] };
 export const isPark = (kind) => LOTS[kind]?.[0] === 'park';
 /** The name of the piece drawn over a lot's walls, and the lot such a piece belongs to. */
 export const trimOf = (kind) => `${kind}-trim`;

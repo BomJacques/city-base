@@ -23,7 +23,7 @@ test('every lot is on the Street tool, in its own row, with a short name and its
     assert.equal(!!PIECES[trimOf(kind)], !!lotColours(kind), `${kind}: coloured things are in two pictures`);
     if (lotColours(kind)) assert.equal(lotOfTrim(trimOf(kind)), kind);
   }
-  assert.equal(Object.values(LOTS).filter(([g]) => g === 'house').length, 7);
+  assert.equal(Object.values(LOTS).filter(([g]) => g === 'house').length, 9);
   assert.equal(lotOfTrim('house-timber'), null);
 });
 

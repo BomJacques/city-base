@@ -7,11 +7,11 @@ const PANELS = ['panel-recess', 'panel-breeze', 'panel-slats'];
 const ROOFS = ['#b5563b', '#7d5240', '#8d979c', '#4f7d62', '#9c4438'];
 const TIMBER = ['#efe3bf', '#bcd8c0', '#afcbdd', '#e3b7a8', '#f1eee2'];
 const BRICKS = ['#dcbf8a', '#ab5844', '#8a5c46', '#c49058', '#9d5549'];
-const HOUSE_WINDOWS = ['win-pair', 'win-slider', 'win-shutter', 'win-sash', 'win-small', 'win-triple'];
-const HOUSE_GROUND = ['gnd-house-door', 'gnd-house-under', 'gnd-house-stair', 'gnd-garage', ...HOUSE_WINDOWS];
+const HOUSE_WINDOWS = ['win-pair', 'win-slider', 'win-shutter', 'win-sash', 'win-small', 'win-triple', 'win-wide'];
+const HOUSE_GROUND = ['gnd-house-door', 'gnd-house-under', 'gnd-house-stair', 'gnd-garage', 'gnd-carport', ...HOUSE_WINDOWS];
 const house = {
   like: 'flats', own: true, pitched: true, door: 'gnd-house-door', accents: ROOFS,
-  windows: [...HOUSE_WINDOWS, 'win-house-door', ...PANELS], mains: HOUSE_WINDOWS, ground: HOUSE_GROUND, shops: HOUSE_WINDOWS, tops: ['tile', 'iron'],
+  windows: [...HOUSE_WINDOWS, 'win-house-door', ...PANELS], mains: HOUSE_WINDOWS, ground: HOUSE_GROUND, shops: HOUSE_WINDOWS, tops: ['tile', 'iron', 'gable'],
   extras: { aircon: 0.04, vent: 0.02 },
 };
 
@@ -25,6 +25,12 @@ export const GROWN = {
       { name: 'Iron cottage', finish: 'board', window: 'win-sash', pattern: 'all', top: 'iron', balcony: 'tin', fence: 'fence-picket' },
       { name: 'Shutters', finish: 'board', window: 'win-shutter', pattern: 'all', top: 'tile', fence: 'fence-picket' },
       { name: 'Two-storey brick', finish: 'brick', walls: BRICKS, window: 'win-slider', pattern: 'all', top: 'iron', fence: 'fence-brick', garage: true },
+      { name: 'Fibro cottage', finish: 'fibro', window: 'win-sash', pattern: 'all', top: 'iron', fence: 'fence-wire', verandah: true },
+      { name: 'Queenslander', finish: 'board', window: 'win-triple', pattern: 'all', top: 'iron', highset: true, balcony: 'verandah', fence: 'fence-picket' },
+      { name: 'Verandah cottage', finish: 'board', window: 'win-shutter', pattern: 'all', top: 'tile', fence: 'fence-picket', verandah: true },
+      { name: 'Flat roof 60s', finish: 'brick', walls: BRICKS, window: 'win-slider', pattern: 'all', top: 'gable', fence: 'fence-hedge', carport: true },
+      { name: 'Hedge and render', finish: 'render', window: 'win-pair', pattern: 'all', top: 'gable', fence: 'fence-hedge' },
+      { name: 'Brick 70s carport', finish: 'brick', walls: BRICKS, window: 'win-wide', pattern: 'all', top: 'tile', fence: 'fence-brick', carport: true },
     ],
   },
   surgery: {
@@ -32,18 +38,22 @@ export const GROWN = {
     designs: [
       { name: 'Consulting rooms', finish: 'board', window: 'win-sash', pattern: 'all', top: 'tile', fence: 'fence-picket' },
       { name: 'Brick rooms', finish: 'brick', walls: BRICKS, window: 'win-pair', pattern: 'all', top: 'iron', fence: 'fence-brick' },
+      { name: 'Verandah rooms', finish: 'board', window: 'win-shutter', pattern: 'all', top: 'tile', fence: 'fence-picket', verandah: true },
+      { name: 'Fibro rooms', finish: 'fibro', window: 'win-sash', pattern: 'all', top: 'iron', fence: 'fence-wire' },
     ],
   },
   units: {
     like: 'flats', name: 'Units', walls: ['#dcbf8a', '#ab5844', '#c9b49a', '#8a5c46', '#d9d4c4'], accents: ['#6e8f9c', '#9a5a46', '#58705a', '#b9a77c', '#4a5a72'], wingWidth: [3, 5],
-    windows: ['win-slider', 'win-louvre', 'win-pair', 'win-awning', 'win-small', 'win-balcony', 'win-stair', 'win-roofdoor', ...PANELS],
-    mains: ['win-slider', 'win-louvre', 'win-pair', 'win-awning', 'win-small'],
+    windows: ['win-slider', 'win-louvre', 'win-pair', 'win-awning', 'win-small', 'win-wide', 'win-balcony', 'win-stair', 'win-roofdoor', ...PANELS],
+    mains: ['win-slider', 'win-louvre', 'win-pair', 'win-awning', 'win-small', 'win-wide'],
     ground: ['gnd-flat-door', 'gnd-carport', 'gnd-garage', 'gnd-flat-under', 'gnd-flat-window'], shops: ['gnd-carport', 'gnd-garage', 'gnd-flat-under'], tops: ['coping', 'eave', 'breeze'],
     designs: [
       { name: 'Brick six-pack', finish: 'brick', window: 'win-slider', pattern: 'sidewall', spine: 'accent', top: 'eave', balcony: 'steel' },
       { name: 'Breeze stair', finish: 'brick', window: 'win-slider', pattern: 'spine', spine: 'panel-breeze', top: 'eave' },
       { name: 'Cream brick', finish: 'brick', window: 'win-pair', pattern: 'all', top: 'coping', balcony: 'alternate', bands: true },
       { name: 'Rendered units', finish: 'render', window: 'win-louvre', pattern: 'ends', column: 'balcony', top: 'eave', balcony: 'steel' },
+      { name: 'Garage six-pack', finish: 'brick', window: 'win-slider', pattern: 'all', top: 'coping', balcony: 'steel', bands: true },
+      { name: 'Planter balconies', finish: 'render', window: 'win-wide', pattern: 'sidewall', spine: 'accent', top: 'eave', balcony: 'planters' },
     ],
     extras: { aircon: 0.18, vent: 0.05 },
   },
@@ -57,6 +67,8 @@ export const GROWN = {
       { name: 'Coloured panels', finish: 'render', window: 'win-wide', pattern: 'spine', spine: 'accent', top: 'coping', balcony: 'alternate', bands: true },
       { name: 'Brick and slab', finish: 'brick', window: 'win-slider', pattern: 'pairs', top: 'sunroom', balcony: 'steel', bands: true },
       { name: 'Sun slats', finish: 'render', window: 'win-pair', pattern: 'spine', spine: 'panel-slats', top: 'eave', balcony: 'alternate' },
+      { name: 'Slab and balconies', finish: 'brick', window: 'win-wide', pattern: 'ends', column: 'stair', top: 'coping', balcony: 'steel' },
+      { name: 'Planters and glass', finish: 'render', window: 'win-wide', pattern: 'all', top: 'sunroom', balcony: 'planters' },
     ],
     extras: { aircon: 0.08, vent: 0.02 },
   },

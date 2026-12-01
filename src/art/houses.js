@@ -102,12 +102,11 @@ export function drawHouses(DRAW, { words, shadow, FRAME, INK, SERIF }) {
     lawn(g, 4.4, H); wall(g, 0, 1.6, H, 0.17, '#a4503c', '#d9d2c0'); wall(g, 2.55, 3.7, H, 0.17, '#a4503c', '#d9d2c0'); g.rect(3.74, H - 0.03, 0.66, 0.03, '#c9c4b6'); shrub(g, 0.24, H - 0.17, 0.1, '#f4f0e4'); shrub(g, 2.5, H - 0.02, 0.13, '#e46a8a'); letterbox(g, 1.66, H, '#3f8a82');
   });
 
-  // ---- 1960s long flat-roofed house with screen blocks and a carport (4.4 x 1.5) ----
+  // ---- 1960s long flat-roofed house with screen blocks and a carport (4.4 x 1.5); its car is a vehicle of its own ----
   lot('house-modern', (g) => { bricks(g, 0.18, 0.62, 2.85, 0.82, 2); }, (g) => {
     const H = 1.5;
     // the carport at the right, with a car's width of shade under it
     g.rect(3.03, 0.6, 1.25, 0.86, 'rgba(24, 28, 56, 0.28)'); for (const x of [3.42, 4.2]) g.rect(x, 0.56, 0.055, 0.9, '#e9e4d8');
-    g.poly([[3.32, 1.2], [3.46, 0.96], [3.9, 0.96], [4.04, 1.2]], '#c9a14a'); g.poly([[3.4, 1.19], [3.5, 1.01], [3.66, 1.01], [3.66, 1.19]], '#2e4256'); g.poly([[3.71, 1.19], [3.71, 1.01], [3.87, 1.01], [3.96, 1.19]], '#2e4256'); g.rect(3.1, 1.19, 1.08, 0.18, '#c9a14a'); g.rect(3.1, 1.3, 1.08, 0.07, '#9a7a36'); g.rect(3.1, 1.22, 0.04, 0.06, '#b23a30'); for (const x of [3.32, 3.96]) { g.disc(x, 1.38, 0.1, '#1b1d28'); g.disc(x, 1.38, 0.045, '#9aa3aa'); }
     sheet(g, 0.0, 4.38, 0.64, 0.46, CHARCOAL, 0.12); g.rect(0.0, 0.62, 4.38, 0.055, '#efe9da');
     g.window(0.36, 0.76, 1.22, 0.58, { frame: '#e9e4d8', across: 3, down: 0, seed: 1 });
     // a wall of patterned blocks to breathe through
@@ -142,6 +141,39 @@ export function drawHouses(DRAW, { words, shadow, FRAME, INK, SERIF }) {
     g.rect(0.42, 1.68, 1.1, 0.64, '#4a4448'); g.rect(0.45, 1.71, 1.04, 0.61, '#e6e0d0'); for (let y = 1.8; y < 2.3; y += 0.1) g.rect(0.45, y, 1.04, 0.012, '#b3ad9e'); g.rect(0.94, 2.14, 0.07, 0.03, '#8a8e96');
     door(g, 1.86, 2.32, 0.64, '#7b7a3a'); slider(g, 2.76, 1.72, 0.62, 0.32, 9);
     lawn(g, 4.0, H); wall(g, 2.5, 3.5, H, 0.16, '#7a503b', '#c9b89a'); g.rect(0.4, H - 0.03, 1.18, 0.03, '#c9c4b6'); shrub(g, 3.74, H - 0.02, 0.19, '#c04a8a'); letterbox(g, 2.28, H, '#c9453f');
+  });
+
+  // ---- a Queenslander: high-set, iron lace verandah right across, stairs up the front (4.2 x 2.4) ----
+  lot('house-queenslander', (g) => { boards(g, 0.3, 0.86, 3.6, 0.92); }, (g) => {
+    const H = 2.4; const deck = 1.78; const post = '#efe8d8';
+    stumps(g, 0.34, 3.86, deck, H, 8); battens(g, 0.34, 1.8, deck + 0.04, H - 0.02); battens(g, 2.7, 3.86, deck + 0.04, H - 0.02);
+    hip(g, 0.1, 4.1, 0.8, 0.12, 0.85, IRON); aerial(g, 3.2, 0.0, 0.14); g.rect(2.4, 0.5, 0.18, 0.28, '#8a4a3a'); g.rect(2.37, 0.48, 0.24, 0.035, '#c9bfae');
+    // the windows and the door set back under the verandah
+    for (const x of [0.58, 1.38, 3.0]) { g.window(x, 1.02, 0.5, 0.58, { across: 1, down: 1, seed: x * 3 }); hood(g, x - 0.05, 0.86, 0.6, '#9c4438'); }
+    g.rect(2.2, 1.0, 0.5, 0.78, FRAME); g.rect(2.24, 1.04, 0.42, 0.74, '#2f4666'); g.glass(2.3, 1.12, 0.3, 0.34, 5); g.disc(2.6, 1.5, 0.016, '#e0bd6c');
+    // the verandah: a roof, a lace frieze, posts and a rail that stops at the stairs
+    g.rect(0.12, 0.84, 3.96, 0.09, shadow(0.34)); g.poly([[0.04, 0.82], [4.16, 0.82], [4.2, 0.94], [0.0, 0.94]], '#8d979c'); g.rect(0.04, 0.82, 4.12, 0.025, '#d9dde0');
+    for (let x = 0.12; x < 4.1; x += 0.14) { g.disc(x, 1.0, 0.05, post); g.disc(x, 1.0, 0.02, 'rgba(24, 28, 56, 0.4)'); } g.rect(0.1, 0.96, 4.0, 0.025, post);
+    for (const x of [0.12, 1.1, 2.1, 2.62, 3.4, 4.02]) g.rect(x, 0.98, 0.05, deck - 0.98, post);
+    for (const [a, b] of [[0.14, 2.1], [2.64, 4.04]]) { g.rect(a, 1.5, b - a, 0.03, post); for (let x = a + 0.05; x < b - 0.02; x += 0.09) g.rect(x, 1.53, 0.016, deck - 1.53, post); }
+    g.rect(0.05, deck, 4.1, 0.07, '#e9e2d0'); g.rect(0.05, deck, 4.1, 0.018, '#ffffff');
+    stairs(g, 2.38, deck + 0.04, 1.86, H - 0.02);
+    lawn(g, 4.2, H); pickets(g, 0.0, 1.5, H, 0.26); pickets(g, 2.7, 4.2, H, 0.26); shrub(g, 1.9, H - 0.02, 0.15, '#e46a8a'); shrub(g, 3.95, H - 0.02, 0.17); letterbox(g, 1.6, H);
+    g.line(0.28, H, 0.34, 1.0, '#8a6a4c', 0.05); for (const [dx, dy, c] of [[-0.2, 0.08, LEAF], [0.24, 0.07, LEAF], [-0.12, -0.12, LEAF_B], [0.14, -0.13, LEAF_B]]) g.poly([[0.31, 0.98], [0.31 + dx * 0.55, 1.02 + dy * 0.55 - 0.06], [0.31 + dx, 1.02 + dy], [0.31 + dx * 0.5, 1.02 + dy * 0.5 + 0.015], [0.31, 1.06]], c);
+  });
+
+  // ---- a 1970s brick duplex: two front doors, a garage at each end, one low roof (4.6 x 1.6) ----
+  lot('house-duplex', (g) => { bricks(g, 0.16, 0.64, 4.28, 0.92, 6); }, (g) => {
+    const H = 1.6; sheet(g, 0.0, 4.6, 0.7, 0.36, '#aeb6ba', 0.22); aerial(g, 1.4, 0.0, 0.2); aerial(g, 3.2, 0.0, 0.2);
+    g.rect(0.16, 0.7, 4.28, 0.06, '#efe9da');
+    for (const [gx, d, win] of [[0.28, 1.34, 1.78], [3.32, 2.7, 2.28]]) {
+      // a garage door, an entry with its slim window, and a wide window
+      g.rect(gx - 0.03, 0.88, 1.12, 0.69, '#4a4448'); g.rect(gx, 0.91, 1.06, 0.66, '#e6e0d0'); for (let y = 1.0; y < 1.55; y += 0.1) g.rect(gx, y, 1.06, 0.012, '#b3ad9e'); g.rect(gx + 0.46, 1.38, 0.14, 0.03, '#8a8e96');
+    }
+    for (const x of [1.5, 2.86]) { door(g, x, 1.57, 0.62, x < 2 ? '#2f9a96' : '#c9453f'); g.glass(x + 0.34, 0.97, 0.09, 0.6, x); slider(g, x - 0.18 + (x < 2 ? 0.6 : -0.78), 1.0, 0.62, 0.36, x * 2); }
+    g.rect(2.28, 0.64, 0.05, 0.93, '#8a5c46');
+    lawn(g, 4.6, H); wall(g, 1.4, 2.0, H, 0.15, '#8a5c46', '#c9b89a'); wall(g, 2.6, 3.2, H, 0.15, '#8a5c46', '#c9b89a'); g.rect(0.2, H - 0.035, 1.1, 0.03, '#c9c4b6'); g.rect(3.3, H - 0.035, 1.1, 0.03, '#c9c4b6');
+    letterbox(g, 1.3, H, '#4f6f9a'); letterbox(g, 3.2, H, '#c9453f'); shrub(g, 2.3, H - 0.02, 0.12, '#f4f0e4'); shrub(g, 4.4, H - 0.02, 0.15, '#e0832f');
   });
 
   // ---- park things ----

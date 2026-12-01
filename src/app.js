@@ -26,6 +26,10 @@ import { PIECES } from './core/pieces.js';
 import { paintPiece } from './art/standin.js';
 import { buildAtlas, buildMoving } from './art/atlas.js';
 import { createSigns } from './art/signs.js';
+import { createAudio } from './audio.js';
+import { soundMix } from './core/soundmix.js';
+import { makeBackup, readBackup } from './core/backup.js';
+import { planesAt } from './core/planes.js';
 import { createRenderer, rgb } from './render/gl.js';
 import { drawScene } from './render/scene.js';
 import { attachInput } from './input.js';
@@ -113,7 +117,9 @@ app.innerHTML = `
     <button class="ib" data-testid="zoom-fit" aria-label="Show everything built">${ICONS.fit}</button>
   </div>
   <p class="hint" data-testid="hint"></p>
-  <button class="leave" data-testid="leave" hidden>Exit full screen</button>
+  <div class="fullbar" data-testid="fullbar" hidden>
+    <button data-testid="photo-full">Photo</button><button data-testid="record-full" data-film="1">Record</button><button data-testid="sound-full">Sound</button><button data-testid="leave">Exit full screen</button>
+  </div>
   <div class="enters" data-testid="enters"></div>
   <p class="people" data-testid="people" aria-live="off"><span>Population</span> <b data-testid="people-count">0</b></p>
   <button class="back" data-testid="back-main" hidden>&#9664; Back to Main Street</button>
@@ -126,6 +132,16 @@ app.innerHTML = `
   <div class="menu" data-testid="menu-panel" hidden>
     <fieldset class="eyes"><legend>Eye gaze</legend><div class="seg">${GAZE_MODES.map(([v, n]) => `<button data-gaze="${v}" data-testid="gaze-${v}">${n}</button>`).join('')}</div><p>For a Tobii or other eye gaze device: big buttons and no dragging. <span data-testid="gaze-seen"></span></p></fieldset>
     <fieldset class="eyes hold"><legend>How long to hold</legend><div class="seg">${Object.keys(HOLDS).map((v) => `<button data-hold="${v}" data-testid="hold-${v}">${v[0].toUpperCase()}${v.slice(1)} (${HOLDS[v] / 1000} s)</button>`).join('')}</div></fieldset>
+    <fieldset><legend>Sound</legend><div class="seg"><button data-sound="on" data-testid="sound-on">On</button><button data-sound="off" data-testid="sound-off">Off</button></div><p>Traffic, birds, crickets and the sounds of building, made as it plays. Films carry it.</p></fieldset>
+    <fieldset class="share"><legend>Keep and share</legend>
+      <button class="row" data-testid="photo">Take a photo of the view</button>
+      <button class="row" data-testid="record">Record a short film</button>
+      <button class="row by-hand" data-testid="save-file">Save the city as a file</button>
+      <button class="row by-hand" data-testid="load-file">Load a city file</button>
+      <button class="row by-hand" data-testid="bring-back" hidden>Bring back the street I replaced</button>
+      <input type="file" accept=".json,application/json" hidden data-testid="file-in">
+      <p>A photo or a film goes to Photos or Files on an iPad. A city file keeps everything, to load again here or on another device.</p>
+    </fieldset>
     <fieldset><legend>Movement</legend><div class="seg">${PACE_CHOICES.map(([v, n]) => `<button data-pace="${v}" data-testid="pace-${v}">${n}</button>`).join('')}</div><p>Traffic, people, birds, and workers where you build. Still holds everything where it is.</p></fieldset>
     <fieldset class="by-hand"><legend>Camera blur: rows behind</legend><div class="seg">${BLUR_CHOICES.map(([v, n]) => `<button data-blur="${v}" data-testid="blur-${v}">${n}</button>`).join('')}</div></fieldset>
     <fieldset class="by-hand"><legend>Camera blur: sky and distance</legend><div class="seg">${BLUR_CHOICES.map(([v, n]) => `<button data-blurfar="${v}" data-testid="blurfar-${v}">${n}</button>`).join('')}</div><p>The row you are working on stays sharp.</p></fieldset>
@@ -166,7 +182,7 @@ const el = (id) => $(`[data-testid="${id}"]`);
 const canvas = el('view'); const stage = $('.stage');
 
 // ---- what is kept ----
-const ui = { tool: 'build', style: 'home', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', blur: 'off', blurFar: 'off', hour: MORNING, group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
+const ui = { tool: 'build', style: 'home', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', blur: 'off', blurFar: 'off', hour: MORNING, sound: 'on', group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
 let resting = false; // eye gaze: nothing but Wake can be chosen
 const pages = {}; // eye gaze: which page of each row of the palette is showing
 const gazing = () => ui.gaze !== 'off';
@@ -198,6 +214,7 @@ function load() {
     if (Object.hasOwn(BACK_BLUR, data.ui?.blur)) ui.blur = data.ui.blur;
     if (Object.hasOwn(FAR_BLUR, data.ui?.blurFar)) ui.blurFar = data.ui.blurFar;
     if (Number.isFinite(data.ui?.hour) && data.ui.hour >= 0 && data.ui.hour < 24) ui.hour = data.ui.hour;
+    if (data.ui?.sound === 'on' || data.ui?.sound === 'off') ui.sound = data.ui.sound;
     if (GROUPS.some((g) => g.id === data.ui?.group)) ui.group = data.ui.group;
     for (const g of GROUPS) { const k = data.ui?.picks?.[g.id]; if (isKind(k) && groupOf(k) === g.id) ui.picks[g.id] = k; }
   } catch {
@@ -324,6 +341,7 @@ function notice(changes) {
 function edit(changes) {
   if (!changes.length) return false;
   const was = grownCells; history.add(changes); changed(changes);
+  audio.pop(changes.some((c) => c.after && !c.before) ? 'build' : 'erase');
   // (say so when a growing building turns into the next kind)
   for (const c of changes) {
     if (c.pref || c.street || c.drawn || c.before || !c.after || !FAMILIES[c.after.style]) continue;
@@ -778,6 +796,8 @@ function buttons() {
   for (const b of $$('[data-gaze]')) b.setAttribute('aria-pressed', b.dataset.gaze === ui.gaze);
   for (const b of $$('[data-hold]')) b.setAttribute('aria-pressed', b.dataset.hold === ui.hold);
   for (const b of $$('[data-pace]')) b.setAttribute('aria-pressed', b.dataset.pace === ui.pace);
+  for (const b of $$('[data-sound]')) b.setAttribute('aria-pressed', b.dataset.sound === ui.sound);
+  el('sound-full').textContent = ui.sound === 'on' ? 'Sound on' : 'Sound off';
   for (const b of $$('[data-blur]')) b.setAttribute('aria-pressed', b.dataset.blur === ui.blur);
   for (const b of $$('[data-blurfar]')) b.setAttribute('aria-pressed', b.dataset.blurfar === ui.blurFar);
   $('.hold').hidden = ui.gaze !== 'dwell';
@@ -877,9 +897,9 @@ document.addEventListener('pointerdown', (e) => { if (armed && !el('reset').cont
 let full = false; let fading = 0;
 const browserFull = () => document.fullscreenElement ?? document.webkitFullscreenElement;
 /** Shows the way out for a few seconds. */
-function offerExit() { const b = el('leave'); b.classList.remove('faded'); clearTimeout(fading); fading = setTimeout(() => b.classList.add('faded'), 4000); }
+function offerExit() { const b = el('fullbar'); b.classList.remove('faded'); clearTimeout(fading); fading = setTimeout(() => b.classList.add('faded'), 4000); }
 function fillScreen(on) {
-  if (on === full) return; full = on; app.classList.toggle('full', on); el('leave').hidden = !on; mark = null; flash = null;
+  if (on === full) return; full = on; app.classList.toggle('full', on); el('fullbar').hidden = !on; mark = null; flash = null;
   if (on) {
     closeMenu(); closeName(); showDay(false); offerExit(); toast('Drag to look around. Tap for the way out.', 3.2);
     // (the browser's own frame goes too, where the browser allows it: not every phone does)
@@ -895,6 +915,65 @@ el('fill').addEventListener('click', () => fillScreen(true));
 el('leave').addEventListener('click', () => fillScreen(false));
 // (leaving the browser's full screen by its own button, a swipe or Escape leaves this one too)
 for (const name of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(name, () => { if (full && !browserFull()) fillScreen(false); });
+// ---- sound, a photo, a short film, and the city as a file ----
+const audio = createAudio(); let photo = false; let film = null; let heardAt = 0;
+const when = () => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; };
+/** Gives a file to the person: through the share sheet on a touch screen (to Photos or Files), as a download elsewhere. */
+async function giveFile(blob, name, what) {
+  const file = new File([blob], name, { type: blob.type });
+  try { if ('ontouchstart' in window && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Longland St' }); toast(`${what} shared`, 2); return; } }
+  catch (e) { if (e?.name === 'AbortError') return; }
+  const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000); toast(`${what} saved as ${name}`, 3.4);
+}
+/** The sounds of the moment, from what is in sight. */
+function hear() {
+  if (!audio.running) return;
+  const reach = view.w / cam.zoom / 2 + 2; const near = (x) => Math.abs(x - cam.x) < reach;
+  audio.levels = soundMix({ hour: ui.hour, pace: PACES[ui.pace] ?? 0, vehicles: motion.vehicles.filter((v) => near(v.x)).length + motion.trucks.filter((t) => near(t.x)).length * 2, working: around ? crew(motion, around).men.filter((m) => near(m.x)).length : 0, plane: planesAt(motion.t).some((p) => p.x > 0.04 && p.x < 0.96), day });
+}
+for (const name of ['pointerdown', 'keydown', 'touchend', 'click']) window.addEventListener(name, () => audio.start(), { capture: true, passive: true });
+for (const b of $$('[data-sound]')) b.addEventListener('click', () => { ui.sound = b.dataset.sound; audio.on = ui.sound === 'on'; audio.start(); buttons(); saveSoon(); });
+el('sound-full').addEventListener('click', () => { ui.sound = ui.sound === 'on' ? 'off' : 'on'; audio.on = ui.sound === 'on'; audio.start(); buttons(); saveSoon(); offerExit(); });
+function takePhoto() { if (photo) return; closeMenu(); photo = true; mark = null; flash = null; request(); }
+el('photo').addEventListener('click', takePhoto); el('photo-full').addEventListener('click', () => { takePhoto(); offerExit(); });
+/** The words on the film buttons: how long it has run, or what they do. */
+function labelFilm() {
+  const secs = film ? Math.floor(clock() - film.since) : 0; const stop = `Stop ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  el('record').textContent = film ? stop : 'Record a short film'; el('record-full').textContent = film ? stop : 'Record';
+}
+function stopFilm() { if (!film) return; clearTimeout(film.end); clearInterval(film.tick); try { film.rec.stop(); } catch { film = null; labelFilm(); } }
+function recordFilm() {
+  if (film) { stopFilm(); return; }
+  if (!canvas.captureStream || !window.MediaRecorder) { toast('This browser cannot record a film', 3.2); return; }
+  closeMenu(); audio.start();
+  const type = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((t) => MediaRecorder.isTypeSupported?.(t));
+  const video = canvas.captureStream(30); for (const t of audio.stream()?.getAudioTracks() ?? []) video.addTrack(t);
+  let rec; try { rec = new MediaRecorder(video, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 8e6 }); } catch { toast('This browser cannot record a film', 3.2); return; }
+  const parts = []; rec.ondataavailable = (e) => { if (e.data?.size) parts.push(e.data); };
+  rec.onstop = () => { const kind = rec.mimeType || type || 'video/webm'; const blob = new Blob(parts, { type: kind }); film = null; labelFilm(); if (blob.size) giveFile(blob, `longland-st-${when()}.${kind.includes('mp4') ? 'mp4' : 'webm'}`, 'Film'); };
+  rec.start(500); film = { rec, since: clock(), end: setTimeout(stopFilm, 60000), tick: setInterval(labelFilm, 500) }; labelFilm(); request(); toast('Recording for up to a minute. Press Stop to finish', 3.2);
+}
+el('record').addEventListener('click', recordFilm); el('record-full').addEventListener('click', () => { recordFilm(); offerExit(); });
+// the city as a file, and a file as the city (what it replaces is kept, once, to bring back)
+const hasReplaced = () => { try { return !!localStorage.getItem(`${STORE}.replaced`); } catch { return false; } };
+const showReplaced = () => { el('bring-back').hidden = !hasReplaced(); };
+function replaceCity(got, said) {
+  try { if (hasBuilt(root)) localStorage.setItem(`${STORE}.replaced`, JSON.stringify({ city: toData(root), saved })); } catch { /* nothing to keep it in */ }
+  closeMenu(); root = got.city; away = null; kept.clear(); if (got.buildings.length) { saved = got.buildings; keepSaved(); renderSaved(); }
+  goTo(root, createHistory(), null, 0); showReplaced(); toast(said, 3.6);
+}
+el('save-file').addEventListener('click', () => { closeMenu(); giveFile(new Blob([JSON.stringify(makeBackup(root, saved))], { type: 'application/json' }), `longland-st-city-${when()}.json`, 'City'); });
+el('load-file').addEventListener('click', () => el('file-in').click());
+el('file-in').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
+  const got = readBackup(await file.text()); if (got.error) { toast(got.error, 3.4); return; }
+  replaceCity(got, 'City loaded. What was here before is kept in the menu');
+});
+el('bring-back').addEventListener('click', () => {
+  try { const was = JSON.parse(localStorage.getItem(`${STORE}.replaced`)); const got = readBackup(JSON.stringify({ kind: 'longland-st-city', version: 1, city: was.city, buildings: was.saved })); if (got.error) toast(got.error, 3); else replaceCity(got, 'The street you replaced is back'); }
+  catch { toast('Nothing to bring back'); }
+});
 // ---- eye gaze ----
 function setGaze(mode) {
   if (!GAZE_MODES.some(([m]) => m === mode)) return;
@@ -953,7 +1032,7 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => { if (e.code === 'Space') space = false; });
 window.addEventListener('pagehide', save);
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else request(); });
+document.addEventListener('visibilitychange', () => { audio.hide(document.hidden); if (document.hidden) save(); else request(); });
 
 /** One piece painted on its own, at so many pixels to a block. */
 function pieceCanvas(name, unit, tint) {
@@ -1057,7 +1136,8 @@ function frame() {
   leaving = leaving.filter((g) => now - g.born < POP_OUT);
   if (flash && now > flash.until) flash = null;
 
-  const ratio = Math.min(2, window.devicePixelRatio || 1);
+  // (a photo is drawn at up to three times the screen's pixels, if the graphics chip allows)
+  const ratio = photo ? Math.max(1, Math.min(3, 4096 / Math.max(view.w, view.h), Math.sqrt(12e6 / (view.w * view.h)))) : Math.min(2, window.devicePixelRatio || 1);
   // while a line is being drawn and nothing else moves, the street stays as it is and only the line is repainted
   if (art.drawing && !sceneDue && !moves(now)) { art.ink(city, cam, view, ratio); requestInk(); return; }
   sceneDue = false;
@@ -1078,12 +1158,15 @@ function frame() {
     siteMaterial: city.settings.support === 'auto' ? 'steel' : city.settings.support, works, pictures, lotXY,
     above: (k) => { const c = city.cells.get(k); return c && key(c.layer, c.x, c.y + 1); },
     cellXY: (k) => (city.cells.has(k) ? grownCells.get(k) ?? city.cells.get(k) : undefined),
-    mark: flash?.mark ?? (mark ? markFor(mark.sx, mark.sy) : null),
+    mark: photo ? null : flash?.mark ?? (mark ? markFor(mark.sx, mark.sy) : null),
     drawn: (r, n) => { if (art.draw(r, city, n, layerCamera(cam, n), view, ratio, now, settled, night)) sharpening = true; },
     sign: signs.draw, distance: distance.draw,
   }, now);
   art.finish();
   drawn = renderer.end(); frames++;
+  // (the picture is taken now, before the frame is shown: the chip does not keep it)
+  if (photo) { photo = false; canvas.toBlob((blob) => { if (blob) giveFile(blob, `longland-st-${when()}.png`, 'Photo'); }, 'image/png'); request(); }
+  if (now - heardAt > 0.2) { heardAt = now; hear(); }
   if (pictures.end(renderer)) request();
   placeDoors();
   markLevel();
@@ -1097,7 +1180,7 @@ function frame() {
   lastFrame = now;
   // one more frame after the last thing moves, so that it is drawn finished
   const moving = moves(now);
-  if (moving || wasMoving || ui.speed) request(); else if (art.drawing) requestInk(); else if (pace || playing) idle();
+  if (moving || wasMoving || ui.speed || film) request(); else if (art.drawing) requestInk(); else if (pace || playing) idle();
   wasMoving = moving;
 }
 /** The next picture when only the street's own life is moving: thirty a second is plenty, and kinder to a battery.
@@ -1114,7 +1197,7 @@ function idle() {
 const moves = (now) => born.size > 0 || gone.length > 0 || fresh.size > 0 || leaving.length > 0 || now < growUntil || !!fling || !!tween || !!flash || sharpening;
 
 // ---- start ----
-load();
+load(); audio.on = ui.sound !== 'off';
 const signs = createSigns(); const distance = createDistance(); const pictures = createPictures();
 const renderer = createRenderer(canvas, buildAtlas, () => { art.reset(); signs.reset(); distance.reset(); pictures.reset(); request(); }, buildMoving);
 const art = renderer ? createDrawnLayer(renderer, el('over'), (b) => depths[b.layer ?? 0].stumps.has(b.id)) : null;
@@ -1127,7 +1210,7 @@ if (!renderer) {
   stage.innerHTML = '<p class="cannot">This browser cannot draw the street (it needs WebGL 2). A recent Safari, Chrome, Edge or Firefox will do it.</p>';
 } else {
   day = daylight(ui.hour); closed = closedAt(ui.hour);
-  loadSaved(); thumbnails(); streetThumbnails(); renderSaved(); clockFace(); recompute(false); art.sync(city, clock(), false); buttons(); countPeople(true);
+  loadSaved(); showReplaced(); thumbnails(); streetThumbnails(); renderSaved(); clockFace(); recompute(false); art.sync(city, clock(), false); buttons(); countPeople(true);
   if (!canSave) toast('This browser will not let the city be saved', 4);
   new ResizeObserver(() => {
     const w = stage.clientWidth; const h = stage.clientHeight; if (!w || !h) return;
@@ -1163,6 +1246,7 @@ window.__longland = {
   drawn: () => art.describe(city), drawing: () => art.drawing, preview: () => art.previewing,
   look: (to) => { fling = null; tween = null; look({ ...cam, ...to }); },
   day: () => ({ hour: ui.hour, playing, lamps: day.lamps, closed: closed.size }), setHour: (h) => setHour(h),
+  sound: () => ({ on: audio.on, running: audio.running, levels: soundMix({ hour: ui.hour, pace: PACES[ui.pace] ?? 0, vehicles: motion.vehicles.length, day }) }),
   lots: () => ({ pictures: pictures.count, pixels: pictures.pixels, wrapped: [...works.values()].filter((q) => q.lot !== undefined).length, trucks: motion.trucks.length, cranes: motion.cranes.length }),
   stats: () => ({ frames, drawn, drawMs, res: renderer?.res, error: renderer?.gl.getError() }),
 };

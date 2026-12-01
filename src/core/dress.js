@@ -10,7 +10,7 @@ import { cellAt, key, joined, grown, setDetail, setPref, WIDTH, HEIGHT } from '.
 import { STYLES, EXTRAS, PANELS, BALCONIES, TOP_NAMES, AWNINGS, AWNING_NAMES, LINKS, LINK_NAMES, PIECE_NAMES, TRADES, SIGNS, ADVERTS, DISPLAYS, FRONTS, GLASS, FITS, WEAR_NAMES, likeOf } from './styles.js';
 import { wearOf, servicesOf } from './walls.js';
 import { planInfill } from './infill.js';
-import { isLot, lotColours, trimOf } from './lots.js';
+import { isLot, lotColours, trimOf, PARKED } from './lots.js';
 import { thingsOn, isShop, isKind, isAction, tradeOf, stand, painted, givesWay, cleanName, shutter, STREET_TYPES, SHOP_WIDE, PAINTS } from './street.js';
 import { PIECES } from './pieces.js';
 import { spans } from './scaffold.js';
@@ -131,7 +131,8 @@ function ownWindow(c, w, special, besideRoof) {
   // a house: a door and windows at the ground, or, high-set, a stair up to the door
   if (s.pitched) {
     const raised = w.d.highset && w.top >= 1;
-    if (c.y === 0) return raised ? [c.x === w.door ? 'gnd-house-stair' : 'gnd-house-under', false] : c.x === w.door ? [s.door, false] : [w.d.garage && c.x === w.bays.at(-1) && w.bays.length > 2 ? 'gnd-garage' : w.main, false];
+    const car = w.d.garage ? 'gnd-garage' : w.d.carport ? 'gnd-carport' : null;
+    if (c.y === 0) return raised ? [c.x === w.door ? 'gnd-house-stair' : 'gnd-house-under', false] : c.x === w.door ? [s.door, false] : [car && c.x === w.bays.at(-1) && w.bays.length > 2 ? car : w.main, false];
     return [raised && c.y === 1 && c.x === w.door ? 'win-house-door' : w.main, false];
   }
   if (besideRoof) return [like === 'brick' ? 'win-french' : 'win-roofdoor', false];
@@ -297,7 +298,7 @@ export function dress(asked, layer = 0, closed = null) {
     const stairs = window === 'win-stair';
     const painted = resting && w.d.spine === 'accent' && restAt(w.d.pattern, w.bays.indexOf(x), w.bays.length, y, w.top) === 'spine';
     const wall = podium ? 'wall-podium' : like === 'office' ? 'wall-office' : stairs || painted ? (like === 'brick' ? 'wall-render' : 'wall-flats')
-      : w.d.finish === 'board' ? 'wall-board' : w.d.finish === 'brick' ? (unit('bond', x, y) < 0.5 ? 'wall-brick' : 'wall-brick-b') : like === 'brick' ? 'wall-render' : 'wall-flats';
+      : w.d.finish === 'board' ? 'wall-board' : w.d.finish === 'fibro' ? 'wall-fibro' : w.d.finish === 'brick' ? (unit('bond', x, y) < 0.5 ? 'wall-brick' : 'wall-brick-b') : like === 'brick' ? 'wall-render' : 'wall-flats';
     const colour = stairs ? tone(base, 1.18) : painted ? blend(wallTint, accent, 0.28) : podium ? tone(base, w.tone * 0.8) : like === 'office' && zone(y) ? tone(base, w.tone * 0.91) : wallTint;
     const face = add(wall, x, y, 10, 1, colour);
     face.shade = [light(x, y + 1), light(x + 1, y + 1), light(x + 1, y), light(x, y)];
@@ -418,7 +419,7 @@ export function dress(asked, layer = 0, closed = null) {
       if (kind) add(like === 'office' ? 'top-office' : 'top-flats', x, y + 1, 50, 3, wallTint);
       else if (s.pitched) {
         // a pitched roof over the run of bays: sloped at each end, in the section's roof colour
-        const made = `pitch-${w.parapet === 'iron' ? 'iron' : 'tile'}-${n === 1 ? 'one' : i === 0 || i === n - 1 ? 'end' : 'mid'}`;
+        const made = `pitch-${w.parapet === 'iron' ? 'iron' : w.parapet === 'gable' ? 'gable' : 'tile'}-${n === 1 ? 'one' : i === 0 || i === n - 1 ? 'end' : 'mid'}`;
         const it = add(made, n === 1 ? x - 0.08 : i === 0 ? x - 0.08 : x, y + 0.98, 50, 3, accent);
         if (i === n - 1 && n > 1) it.flip = true;
       } else {
@@ -433,7 +434,9 @@ export function dress(asked, layer = 0, closed = null) {
     }
 
     // ---- a low fence along the front of a house, open at its door ----
-    if (s.pitched && y === 0 && w.d.fence && window !== 'gnd-garage' && window !== s.door && window !== 'gnd-house-stair') add(w.d.fence, x, -0.01, 61, 3);
+    if (s.pitched && y === 0 && w.d.fence && window !== 'gnd-garage' && window !== 'gnd-carport' && window !== s.door && window !== 'gnd-house-stair') add(w.d.fence, x, -0.01, 61, 3);
+    // a verandah along the front, over the windows and the door
+    if (s.pitched && y === 0 && w.d.verandah && window !== 'gnd-garage' && window !== 'gnd-carport' && window !== 'gnd-house-under') add('gnd-house-verandah', x, 0, 60, 3);
 
     // ---- awnings over shops: each section has its own colour and kind ----
     if (trading(c) && w.awning !== 'none') {
@@ -571,6 +574,10 @@ export function dress(asked, layer = 0, closed = null) {
       const colours = lotColours(t.kind); const x = t.x - at_.w / 2;
       place(k, t.kind, x, 0, at_.z, 3, colours ? colours[t.look % colours.length] : null, t.flip).kept = true;
       if (colours) place(k, trimOf(t.kind), x, 0, at_.z + 0.5, 3, null, t.flip).kept = true;
+      for (const [piece, from, up, wide] of PARKED[t.kind] ?? []) {
+        const car = place(k, piece, x + (t.flip ? at_.w - from - wide : from), up, at_.z + 0.6, 3, PAINTS[Math.floor(unit('parked', t.id) * PAINTS.length)], t.flip);
+        car.h = (PIECES[piece].h * wide) / PIECES[piece].w; car.w = wide; car.kept = true;
+      }
       continue;
     }
     if (!isShop(t.kind)) {

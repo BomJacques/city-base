@@ -121,6 +121,8 @@ export const PIECES = {
   'wall-board': P(1, 1, { scale: 0.3, tint: true, tile: 'xy' }),
   'pitch-tile-end': P(1.08, 0.5, { scale: 0.38, tint: true }), 'pitch-tile-mid': P(1, 0.5, { scale: 0.38, tint: true, tile: 'x' }), 'pitch-tile-one': P(1.16, 0.5, { scale: 0.38, tint: true }),
   'pitch-iron-end': P(1.08, 0.46, { scale: 0.38, tint: true }), 'pitch-iron-mid': P(1, 0.46, { scale: 0.38, tint: true, tile: 'x' }), 'pitch-iron-one': P(1.16, 0.46, { scale: 0.38, tint: true }),
+  'wall-fibro': P(1, 1, { tint: true, scale: 0.3, tile: 'xy' }), 'gnd-house-verandah': P(1, 1, { scale: 0.5 }), 'fence-wire': P(1, 0.26, { scale: 0.4, tile: 'x' }), 'fence-hedge': P(1, 0.3, { scale: 0.4, tile: 'x' }),
+  'pitch-gable-end': P(1.08, 0.34, { tint: true, scale: 0.38 }), 'pitch-gable-mid': P(1, 0.34, { tint: true, scale: 0.38, tile: 'x' }), 'pitch-gable-one': P(1.16, 0.34, { tint: true, scale: 0.38 }),
   'gnd-house-door': P(1, 1, { scale: 0.5 }), 'gnd-house-under': P(1, 1, { scale: 0.4 }), 'gnd-house-stair': P(1, 1, { scale: 0.45 }), 'win-house-door': P(1, 1, { scale: 0.45 }),
   'fence-picket': P(1, 0.26, { scale: 0.45, tile: 'x' }), 'fence-brick': P(1, 0.22, { scale: 0.4, tile: 'x' }),
   'sign-surgery': P(0.76, 0.2, { scale: 0.6 }), 'sign-medical': P(1.6, 0.24, { scale: 0.45 }), 'sign-hospital': P(1.8, 0.52, { scale: 0.35 }),

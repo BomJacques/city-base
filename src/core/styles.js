@@ -215,7 +215,7 @@ export const PIECE_NAMES = {
   'gnd-flat-door': 'Flats entry', 'gnd-carport': 'Carport', 'gnd-flat-window': 'Ground floor window', 'gnd-garage': 'Garage door',
   'gnd-shop-arch': 'Arched shopfront', 'gnd-shop-recess': 'Recessed doorway', 'gnd-shop-strips': 'Strip curtain door', 'gnd-shop-deco': 'Curved glass shopfront', 'gnd-shop-doors': 'Timber double doors', 'gnd-shop-grille': 'Closed grille',
   'gnd-flat-fence': 'Brick front fence', 'gnd-flat-under': 'Undercroft', 'gnd-office-stone': 'Stone entrance',
-  'gnd-house-door': 'Front door', 'gnd-house-under': 'Under the house', 'gnd-house-stair': 'Front stairs', 'win-house-door': 'Door at the top of the stairs',
+  'gnd-house-door': 'Front door', 'gnd-house-verandah': 'Verandah', 'gnd-house-under': 'Under the house', 'gnd-house-stair': 'Front stairs', 'win-house-door': 'Door at the top of the stairs',
   'gnd-corner-door': 'Corner door', 'gnd-lobby': 'Lobby glass', 'gnd-office-door': 'Office doors', 'gnd-podium': 'Tall glazing', 'gnd-colonnade': 'Colonnade',
   'bridge-brick': 'Covered walkway', 'bridge-flats': 'Open walkway', 'bridge-office': 'Glass bridge',
   'over-brick': 'Sleepout', 'over-flats': 'Closed-in balcony', 'over-office': 'Glass box',

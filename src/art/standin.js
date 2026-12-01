@@ -75,6 +75,10 @@ const DRAW = {
     g.rect(0, 0, 1, 1, '#f5f3ee'); for (let y = 0.07; y < 1; y += 0.083) { g.rect(0, y, 1, 0.012, '#cfcac4'); g.rect(0, y + 0.012, 1, 0.006, '#ffffff'); }
     g.fleck('board', 40, 0, 0, 1, 1, 'rgba(120, 110, 100, 0.12)', 0.012);
   },
+  'wall-fibro'(g) {
+    g.rect(0, 0, 1, 1, '#f4f2ee'); for (const x of [0.25, 0.75]) { g.rect(x - 0.016, 0, 0.032, 1, '#e4e0da'); g.rect(x - 0.016, 0, 0.006, 1, '#ffffff'); g.rect(x + 0.012, 0, 0.005, 1, '#c9c4bd'); }
+    g.rect(0, 0.5, 1, 0.01, '#cdc9c3'); g.fleck('fibro', 40, 0, 0, 1, 1, 'rgba(120, 112, 104, 0.12)', 0.01);
+  },
   'wall-office'(g) {
     g.rect(0, 0, 1, 1, '#e8e8e6'); g.fleck('agg', 220, 0, 0, 1, 1, 'rgba(90, 90, 100, 0.2)', 0.007);
     g.rect(0, 0.82, 1, 0.18, '#cfcfd2'); g.rect(0, 0.815, 1, 0.012, '#ffffff'); g.rect(0, 0.985, 1, 0.015, '#a9a9b2');
@@ -648,6 +652,15 @@ const DRAW = {
     g.rect(0.27, 0.945, 0.46, 0.025, '#e4ddca'); g.rect(0.23, 0.97, 0.54, 0.03, '#bdb4a2');
     for (const x of [0.25, 0.72]) g.rect(x, 0.28, 0.03, 0.69, '#ece4cf');
   },
+  'gnd-house-verandah'(g) {
+    const post = '#efe8d8';
+    g.rect(0, 0.08, 1, 0.06, '#8d979c'); g.rect(0, 0.08, 1, 0.018, '#d9dde0'); g.rect(0, 0.14, 1, 0.05, shadow(0.34));
+    // iron lace frieze under the roof, and a rail with balusters
+    for (let x = 0.06; x < 1; x += 0.12) { g.disc(x, 0.2, 0.045, post); g.disc(x, 0.2, 0.018, 'rgba(24, 28, 56, 0.4)'); } g.rect(0, 0.17, 1, 0.022, post);
+    g.rect(0, 0.64, 1, 0.025, post); for (let x = 0.07; x < 0.95; x += 0.075) g.rect(x, 0.665, 0.014, 0.275, post);
+    for (const x of [0.0, 0.955]) { g.rect(x, 0.17, 0.045, 0.78, post); g.rect(x, 0.17, 0.014, 0.78, '#ffffff'); }
+    g.rect(0, 0.94, 1, 0.06, '#bdb4a2'); g.rect(0, 0.94, 1, 0.012, '#d9d2c0');
+  },
   'gnd-house-under'(g) {
     g.rect(0, 0.06, 1, 0.94, g.grad(0, 0.06, 0, 1, ['#171b2a', '#2c3040', '#454450'])); g.rect(0, 0, 1, 0.07, '#e9e2d0'); g.rect(0, 0.07, 1, 0.03, shadow(0.5));
     for (const x of [0.02, 0.9]) { g.rect(x, 0.07, 0.08, 0.93, '#8a6a4c'); g.rect(x, 0.07, 0.025, 0.93, '#ab8862'); g.rect(x - 0.012, 0.07, 0.104, 0.03, '#c9cdd0'); }
@@ -734,6 +747,12 @@ const DRAW = {
     g.disc(0.5, 0.29, 0.1, '#ffffff'); g.disc(0.5, 0.29, 0.07, '#6c6674'); for (const y of [0.26, 0.29, 0.32]) g.rect(0.44, y - 0.006, 0.12, 0.012, '#c9c3c8');
     g.rect(0.2, 0.43, 0.6, 0.1, '#f6f2ee'); g.rect(0.2, 0.52, 0.6, 0.012, '#9d969c'); g.rect(0, 0.585, 1, 0.035, '#aaa3a8');
   },
+  // a low roof seen side on, with square ends (a gable or a skillion): iron ribs
+  ...Object.fromEntries([['end', 1.08, 0.04, 0], ['mid', 1, 0, 0], ['one', 1.16, 0.04, 0.04]].map(([name, w, left, right]) => [`pitch-gable-${name}`, (g) => {
+    const top = 0.09; const eave = 0.3; g.rect(0.04, eave, w - 0.08, 0.04, shadow(0.3)); g.poly([[0, eave], [left, top], [w - right, top], [w, eave]], '#e4e6e8');
+    for (let x = 0.05; x < w - 0.02; x += 0.1) g.line(x, top + 0.012, x, eave - 0.01, 'rgba(60, 64, 80, 0.3)', 0.011);
+    g.rect(0, eave - 0.02, w, 0.03, '#ffffff'); g.rect(0, eave + 0.01, w, 0.012, '#b9b2ac'); g.rect(0, top - 0.005, w, 0.02, 'rgba(255, 255, 255, 0.85)');
+  }])),
   // pitched roofs, drawn pale for the game to colour: tiles in courses, iron in ribs
   ...Object.fromEntries(['tile', 'iron'].flatMap((made) => {
     const high = made === 'tile' ? 0.5 : 0.46;
@@ -750,6 +769,8 @@ const DRAW = {
     return [[`pitch-${made}-end`, (g) => roof(g, 1.08, 0.42, 0)], [`pitch-${made}-mid`, (g) => roof(g, 1, 0, 0)], [`pitch-${made}-one`, (g) => roof(g, 1.16, 0.36, 0.36)]];
   })),
   'fence-picket'(g) { for (let x = 0.01; x < 0.99; x += 0.083) g.poly([[x, 0.26], [x, 0.045], [x + 0.022, 0.015], [x + 0.044, 0.045], [x + 0.044, 0.26]], '#f1ecdd'); g.rect(0, 0.09, 1, 0.022, '#d8d0bc'); g.rect(0, 0.19, 1, 0.022, '#d8d0bc'); },
+  'fence-wire'(g) { for (const x of [0.02, 0.52]) g.rect(x, 0.03, 0.022, 0.23, '#d8d4c8'); g.line(0, 0.04, 1, 0.04, '#d8d4c8', 0.016); for (let x = 0; x < 1; x += 0.07) { g.line(x, 0.05, x + 0.07, 0.25, 'rgba(225, 228, 225, 0.6)', 0.005); g.line(x + 0.07, 0.05, x, 0.25, 'rgba(225, 228, 225, 0.6)', 0.005); } },
+  'fence-hedge'(g) { for (let x = 0.04; x < 1.04; x += 0.11) { g.disc(x, 0.19, 0.105, '#4e7a4c'); g.disc(x + 0.02, 0.14, 0.085, '#6f9a5c'); } g.rect(0, 0.2, 1, 0.1, '#4e7a4c'); g.rect(0, 0.27, 1, 0.03, shadow(0.3)); },
   'fence-brick'(g) { g.rect(0, 0.05, 1, 0.17, '#9a5a46'); for (let y = 0.09; y < 0.22; y += 0.045) g.line(0, y, 1, y, shadow(0.2), 0.007); for (let x = 0.12; x < 1; x += 0.25) g.rect(x, 0.09, 0.05, 0.09, '#4a2f26'); g.rect(0, 0.025, 1, 0.032, '#d9d2c0'); },
   'top-flats'(g) { g.rect(0, 0, 1, 0.05, '#ffffff'); g.rect(0, 0.05, 1, 0.09, '#dcd8d6'); g.rect(0, 0.14, 1, 0.02, '#8f8a94'); g.rect(0, 0.05, 0.01, 0.09, '#b9b5ba'); },
   'top-office'(g) { g.rect(0, 0.04, 1, 0.18, '#d4d4d6'); for (let x = 0.02; x < 1; x += 0.125) { g.rect(x, 0.06, 0.05, 0.13, '#efefec'); g.rect(x + 0.05, 0.06, 0.016, 0.13, '#9b9ba6'); } g.rect(0, 0, 1, 0.045, '#ffffff'); g.rect(0, 0.195, 1, 0.025, '#8d8d98'); },

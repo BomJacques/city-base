@@ -614,6 +614,25 @@
      ],
      "tile": "xy",
      "tint": true
+    },
+    {
+     "name": "wall-fibro",
+     "x": 664,
+     "y": 1560,
+     "w": 512,
+     "h": 512,
+     "blocks": [
+      1,
+      1
+     ],
+     "cells": [
+      5,
+      12,
+      5,
+      5
+     ],
+     "tile": "xy",
+     "tint": true
     }
    ],
    "file": "1 Buildings/Walls and edges"
@@ -2174,6 +2193,23 @@
       5,
       5
      ]
+    },
+    {
+     "name": "gnd-house-verandah",
+     "x": 2328,
+     "y": 3096,
+     "w": 512,
+     "h": 512,
+     "blocks": [
+      1,
+      1
+     ],
+     "cells": [
+      18,
+      24,
+      5,
+      5
+     ]
     }
    ],
    "file": "1 Buildings/Ground floors and awnings"
@@ -2979,6 +3015,61 @@
      "cells": [
       21,
       28,
+      6,
+      3
+     ],
+     "tint": true
+    },
+    {
+     "name": "pitch-gable-end",
+     "x": 3480,
+     "y": 3608,
+     "w": 553,
+     "h": 174,
+     "blocks": [
+      1.08,
+      0.34
+     ],
+     "cells": [
+      27,
+      28,
+      5,
+      3
+     ],
+     "tint": true
+    },
+    {
+     "name": "pitch-gable-mid",
+     "x": 24,
+     "y": 3736,
+     "w": 512,
+     "h": 174,
+     "blocks": [
+      1,
+      0.34
+     ],
+     "cells": [
+      0,
+      29,
+      5,
+      3
+     ],
+     "tile": "x",
+     "tint": true
+    },
+    {
+     "name": "pitch-gable-one",
+     "x": 664,
+     "y": 3736,
+     "w": 594,
+     "h": 174,
+     "blocks": [
+      1.16,
+      0.34
+     ],
+     "cells": [
+      5,
+      29,
       6,
       3
      ],
@@ -4129,6 +4220,90 @@
     }
    ],
    "file": "1 Buildings/Houses 3"
+  },
+  {
+   "folder": "1 Buildings",
+   "name": "Houses",
+   "pieces": [
+    {
+     "name": "house-queenslander",
+     "x": 24,
+     "y": 280,
+     "w": 2150,
+     "h": 1229,
+     "blocks": [
+      4.2,
+      2.4
+     ],
+     "cells": [
+      0,
+      2,
+      18,
+      11
+     ],
+     "tint": true
+    },
+    {
+     "name": "house-queenslander-trim",
+     "x": 24,
+     "y": 1688,
+     "w": 2150,
+     "h": 1229,
+     "blocks": [
+      4.2,
+      2.4
+     ],
+     "cells": [
+      0,
+      13,
+      18,
+      11
+     ]
+    },
+    {
+     "name": "house-duplex",
+     "x": 24,
+     "y": 3096,
+     "w": 2355,
+     "h": 819,
+     "blocks": [
+      4.6,
+      1.6
+     ],
+     "cells": [
+      0,
+      24,
+      19,
+      8
+     ],
+     "tint": true
+    }
+   ],
+   "file": "1 Buildings/Houses 4"
+  },
+  {
+   "folder": "1 Buildings",
+   "name": "Houses",
+   "pieces": [
+    {
+     "name": "house-duplex-trim",
+     "x": 24,
+     "y": 280,
+     "w": 2355,
+     "h": 819,
+     "blocks": [
+      4.6,
+      1.6
+     ],
+     "cells": [
+      0,
+      2,
+      19,
+      8
+     ]
+    }
+   ],
+   "file": "1 Buildings/Houses 5"
   },
   {
    "folder": "1 Buildings",
@@ -5471,6 +5646,42 @@
       2
      ],
      "tile": "x"
+    },
+    {
+     "name": "fence-wire",
+     "x": 2584,
+     "y": 2584,
+     "w": 512,
+     "h": 133,
+     "blocks": [
+      1,
+      0.26
+     ],
+     "cells": [
+      20,
+      20,
+      5,
+      2
+     ],
+     "tile": "x"
+    },
+    {
+     "name": "fence-hedge",
+     "x": 3224,
+     "y": 2584,
+     "w": 512,
+     "h": 154,
+     "blocks": [
+      1,
+      0.3
+     ],
+     "cells": [
+      25,
+      20,
+      5,
+      2
+     ],
+     "tile": "x"
     }
    ],
    "file": "3 Street/Street things"
@@ -6073,6 +6284,40 @@
      "pivot": [
       589,
       512
+     ]
+    },
+    {
+     "name": "plane-jet",
+     "x": 1304,
+     "y": 3352,
+     "w": 1331,
+     "h": 435,
+     "blocks": [
+      2.6,
+      0.85
+     ],
+     "cells": [
+      10,
+      26,
+      11,
+      5
+     ]
+    },
+    {
+     "name": "plane-prop",
+     "x": 2712,
+     "y": 3352,
+     "w": 1024,
+     "h": 410,
+     "blocks": [
+      2,
+      0.8
+     ],
+     "cells": [
+      21,
+      26,
+      9,
+      4
      ]
     }
    ],
@@ -8017,40 +8262,6 @@
       8,
       14,
       21,
-      4
-     ]
-    },
-    {
-     "name": "plane-jet",
-     "x": 24,
-     "y": 2328,
-     "w": 1331,
-     "h": 435,
-     "blocks": [
-      2.6,
-      0.85
-     ],
-     "cells": [
-      0,
-      18,
-      11,
-      5
-     ]
-    },
-    {
-     "name": "plane-prop",
-     "x": 1432,
-     "y": 2328,
-     "w": 1024,
-     "h": 410,
-     "blocks": [
-      2,
-      0.8
-     ],
-     "cells": [
-      11,
-      18,
-      9,
       4
      ]
     },

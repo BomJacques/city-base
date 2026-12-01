@@ -22,6 +22,17 @@ The switch at the top chooses the play mode. All three share one street, one und
 
 In Quick: choose Timber, Brick, Render or Glass and one of four colours. In any mode, tap a drawn building for another look; **Erase** takes away whatever you touch. Drawn buildings stand in front of blocks and on block roofs.
 
+## Sound
+
+The street makes its own sound, made as it plays (no sound files): traffic by the cars in sight, birds by day with a magpie at dawn, crickets and now and then a dog at night, wind, the knock of hammers where you build, a plane going over, and a plop as things go down. **Menu, Sound** turns it off (so does **Sound** in full screen). The browser only allows sound after a first tap. **Still** hushes everything that moves.
+
+## Photo, film and keeping your city
+
+**Menu, Keep and share** (and the **Photo** and **Record** buttons in full screen):
+- **Take a photo** saves the view as a picture, up to three times as sharp as the screen, without buttons or outlines. On an iPad it opens the share sheet: **Save Image** puts it in Photos.
+- **Record a short film** records the street, with its sound, for up to a minute; press **Stop** to finish. Where the browser can record in MP4 it does, else WebM.
+- **Save the city as a file** keeps everything built, and your saved buildings, in a `.json` file. **Load a city file** replaces the street with one, and keeps the one it replaced to **Bring back the street I replaced** (once).
+
 ## Full screen
 
 The button with two arrows, at the top, hides every panel, and the browser's own frame where the browser allows it, leaving the street. It is for looking: drag to move, pinch to zoom, nothing is built. Tap for **Exit full screen** (it fades after a few seconds); Escape leaves too. With eye gaze use **Fill the screen** in the menu, which keeps the large controls.
@@ -71,7 +82,7 @@ Five depths, chosen on the strip at the top left (**1** is the front). Everythin
 
 Three more rows in the Street tool. One tap puts down the whole thing, front yard and all.
 
-- **Houses** (7): Timber 50s, Fibro 50s, High-set 40s, Triple 60s, Modern 60s, Brick 70s, Upstairs 70s. Made-up composites of Australian post-war houses (what they draw on is in `RESEARCH-houses.md`).
+- **Houses** (9): Timber 50s, Fibro 50s, High-set 40s, Triple 60s, Modern 60s, Brick 70s, Upstairs 70s, Queenslander, Duplex 70s. Made-up composites of Australian post-war houses (what they draw on is in `RESEARCH-houses.md`).
 - **Parks** (7): swings, slippery dip, rocket climber, shelter shed, picnic table, war memorial, garden bed.
 - **Small buildings** (3): corner shop, church hall, servo.
 - Tap a house or building again (or use **Change**) for another wall colour; after the last colour, houses turn the other way round. Park pieces just turn round.
@@ -170,6 +181,7 @@ The sky has no clouds for now: they are to be painted. The **Sky and light** she
 
 `art/sheets/`, made by `node sheets.mjs <folder with esbuild and playwright>` (the app itself does not need Playwright), holds one layered file (PSD, for Procreate) for each type: buildings (walls and edges, windows, wall details, ground floors and awnings, roofs, balconies and links, wear, **houses**, **small buildings**), shops and signs, street things, trees and **parks**, vehicles, people and wheelchairs, birds, construction, sky and light, distant scenery, and a small **Paint test** to try first. `art/Longland-sheets.zip` is the lot, with `How to paint.txt` and an overview picture.
 
+- Every vehicle is on the **Vehicles and lamps** sheets, planes too. Still elsewhere: wheelchairs with the people, cranes with the construction, boats in the distant scenery, and the bicycle under the high-set house in that house's drawing.
 - 4096 pixels square; one block is 512 pixels. People and birds are drawn four times larger, wall details twice.
 - Layers from the bottom: Backdrop, Stand-ins, **Paint here**, Guide. Hide the others before saving a PNG.
 - `art/sheets/layout.json` says where every piece is. Once there it does not move; new pieces take empty places or new sheets. `--fresh` lays them out again, only for before anything is painted.
