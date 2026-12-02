@@ -348,7 +348,7 @@ function pops(layer, old, now_, came, went) {
 
 /** Starts the little animations for blocks that have appeared or gone. */
 function show(changes) {
-  const first = new Map(); for (const c of changes) if (!c.pref && !c.drawn && !c.street && !first.has(c.key)) first.set(c.key, c.before);
+  const first = new Map(); for (const c of changes) if (!c.pref && !c.drawn && !c.street && !c.inside && !first.has(c.key)) first.set(c.key, c.before); // (what was built down a side street is not a block here)
   for (const [k, before] of first) {
     const after = city.cells.get(k);
     if (after && !before) born.set(k, clock());
@@ -858,7 +858,7 @@ attachInput(canvas, {
 
 // ---- buttons, menu and messages ----
 function buttons() {
-  el('undo').disabled = !history.canUndo; el('redo').disabled = !history.canRedo; el('reset').disabled = !hasBuilt(city);
+  el('undo').disabled = !history.canUndo; el('redo').disabled = !history.canRedo; el('reset').disabled = !hasBuilt(root);
   for (const b of $$('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === ui.tool);
   for (const b of $$('[data-style]')) b.setAttribute('aria-pressed', b.dataset.style === ui.style);
   for (const b of $$('[data-support]')) b.setAttribute('aria-pressed', b.dataset.support === city.settings.support);
@@ -1033,8 +1033,10 @@ let armed = 0;
 function disarm() { clearTimeout(armed); armed = 0; el('reset').textContent = 'Reset'; el('reset').classList.remove('sure'); }
 el('reset').addEventListener('click', () => {
   closeMenu(); closeName();
-  if (!armed) { armed = setTimeout(disarm, 4000); el('reset').textContent = 'Clear all?'; el('reset').classList.add('sure'); return; }
-  disarm(); if (edit(clearAll(city))) toast('All cleared. Undo brings it back', 2.8);
+  if (!armed) { armed = setTimeout(disarm, 6000); el('reset').textContent = 'Clear all?'; el('reset').classList.add('sure'); toast(away ? 'Tap Clear all? again: this wipes the whole city, not only this side street' : 'Tap Clear all? again to wipe the street', 3); return; }
+  // (Reset always wipes the whole city: from down a side street it comes back to the main street first)
+  disarm(); if (away) comeBack();
+  if (edit(clearAll(root))) toast('All cleared. Undo brings it back', 2.8);
 });
 // (tapping anything else calls it off)
 document.addEventListener('pointerdown', (e) => { if (armed && !el('reset').contains(e.target)) disarm(); }, true);
