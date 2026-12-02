@@ -1,6 +1,7 @@
 // The lights that come on after dark, added over the darkened street as each piece is drawn: windows, shop fronts,
 // signs, billboards, lamps and the small lights that flash. When and how many comes from core/daylight.js, colours and
 // choices from core/nightlights.js; this places the light.
+import { PIECES } from '../core/pieces.js';
 import { LIT } from '../core/pieces.js';
 import { litShare } from '../core/daylight.js';
 import { lotOfTrim } from '../core/lots.js';
@@ -17,12 +18,13 @@ const C = (tone) => { let c = tints.get(tone); if (!c) tints.set(tone, c = { r: 
 const LAMP = [255, 192, 110]; const SIGN = [255, 240, 215];
 /** Where each lamp's light is in its piece (from the left and from the top, as shares of it), how far it spreads and
  *  its colour (a street lamp's is sodium or mercury). */
-const LAMPS = { 'street-lamp': [0.72, 0.075, 1.5, null], 'lamp-hang': [0.5, 0.74, 0.9, LAMP], 'lamp-lantern': [0.5, 0.62, 0.75, [255, 112, 72]], 'fit-lamp': [0.5, 0.55, 0.55, [255, 214, 150]], 'alley-lamp': [0.5, 0.6, 0.65, [196, 255, 222]] };
+const LAMPS = { 'light-porch': [0.5, 0.62, 0.62, [255, 196, 120]], 'light-stake': [0.5, 0.2, 0.3, [255, 244, 210]], 'street-lamp': [0.72, 0.075, 1.5, null], 'lamp-hang': [0.5, 0.74, 0.9, LAMP], 'lamp-lantern': [0.5, 0.62, 0.75, [255, 112, 72]], 'fit-lamp': [0.5, 0.55, 0.55, [255, 214, 150]], 'alley-lamp': [0.5, 0.6, 0.65, [196, 255, 222]] };
 /** The board of each kind of sign within its piece: from how far up to how far up, as shares from its foot. */
 const BOARDS = { hoarding: [0.28, 0.98], advert: [0.02, 0.98], sign: [0.06, 0.9] };
 
 /** Lots that keep hours of their own: when they open and shut, and where a roof of their own is lit from underneath
  *  (from the left and the ground, in blocks). */
+const STRING = [[255, 90, 80], [255, 210, 80], [140, 230, 90], [90, 170, 255], [255, 120, 190]];
 const OPEN = { 'place-cornershop': [6.5, 20.5], 'place-servo': [6, 22, [1.07, 0.7]] };
 
 export function createNight() {
@@ -46,7 +48,9 @@ export function createNight() {
     const open = OPEN[kind]; const shop = !!open && hour >= open[0] && hour < open[1];
     const u = (it.u ??= unit('lotlit', it.cell)); const a = shop ? day.lamps * 0.92 : Math.max(0, Math.min(1, (homes * 1.5 - u) * 14)) * 0.82;
     const hue = (it.hue ??= unit('hue', it.cell));
-    if (a > 0.01) pictures.glow(r, it.piece, X(it.x), Y(it.y + it.h), it.w * z, it.h * z, z * r.ratio, C(shop ? shopTone(hue) : windowTone(false, hue)), a, it.flip);
+    // (in some homes the television is on: a cold blue light that flickers)
+    const tv = !shop && unit('tv', it.cell) < 0.3; const flick = tv && moving ? 0.7 + 0.3 * Math.abs(Math.sin(t * 7 + unit('tvp', it.cell) * 6) * Math.sin(t * 1.9)) : 1;
+    if (a > 0.01) pictures.glow(r, it.piece, X(it.x), Y(it.y + it.h), it.w * z, it.h * z, z * r.ratio, C(shop ? shopTone(hue) : tv ? [150, 190, 255] : windowTone(false, hue)), a * flick, it.flip, PIECES[it.piece]?.wide ? it.w : null, it.mess);
     if (shop && open[2] && day.lamps > 0.02) { halo(it.x + open[2][0], it.y + open[2][1], 2.6, 1.5, SIGN, day.lamps * 0.3); halo(it.x + open[2][0], it.y - 0.12, 2.8, 0.7, shopTone(hue), day.lamps * 0.35); }
   }
   /** How lit one window is: each comes on and goes off in its own turn. */
@@ -112,6 +116,16 @@ export function createNight() {
       return;
     }
     if (lamps <= 0.02) return;
+    if (p === 'light-string') {
+      // (fairy lights: coloured bulbs along each swag, twinkling)
+      const n = Math.max(2, Math.round(it.w / 0.6)); const seg = it.w / n;
+      for (let i = 0; i < n; i++) for (let k = 1; k < 6; k++) {
+        const tt = k / 6; const bx = it.x + seg * i + seg * tt; const by = it.y + it.h * (1 - (0.01 + 0.095 * 4 * tt * (1 - tt) * 1.05 + 0.012) / 0.16);
+        const c = STRING[(i * 5 + k) % STRING.length]; const tw = moving ? 0.55 + 0.45 * Math.sin(t * 3 + i * 1.7 + k * 2.3) : 0.8;
+        halo(bx, by, 0.16, 0.16, c, lamps * 0.5 * tw); halo(bx, by, 0.05, 0.05, c, lamps * tw);
+      }
+      return;
+    }
     const lamp = LAMPS[p];
     if (lamp) {
       const x = it.x + it.w * (it.flip ? 1 - lamp[0] : lamp[0]); const y = it.y + it.h * (1 - lamp[1]); const far = lamp[2];

@@ -3,12 +3,25 @@
 //   tint: drawn in greys and coloured by the game    tile: repeats along x, y or both, so its edges are carried into the margin
 //   scale: soft or smooth pieces are held smaller on the graphics chip
 import { LOTS } from './lots.js';
+import { ADDS } from './adds.js';
+
+/** What a messy yard has in it (see core/adds.js and art/suburb.js), and what is added to a house. Each is painted on its own. */
+export const MESS_PIECES = { 'mess-bin': [0.2, 0.34], 'mess-bags': [0.42, 0.24], 'mess-weeds': [0.6, 0.34], 'mess-junk': [0.8, 0.42], 'mess-fridge': [0.3, 0.56], 'mess-car': [1.15, 0.5], 'mess-heap': [0.95, 0.36], 'mess-litter': [0.7, 0.1] };
 const P = (w, h, more = {}) => ({ w, h, ...more });
 //   move: something that moves, kept on a sheet of its own   pivot: where it is pinned to turn, from its top left
 const M = (w, h, px, py, more = {}) => P(w, h, { move: true, pivot: [px, py], ...more });
 export const PIECES = {
   // whole lots (core/lots.js): too big for the sheet of pieces, so each is painted by itself when it is first seen (own)
   ...Object.fromEntries(Object.entries(LOTS).flatMap(([name, [group, , w, h]]) => (group === 'park' ? [[name, P(w, h, { own: true, ...(name === 'park-garden' ? { wide: true } : {}) })]] : [[name, P(w, h, { own: true, tint: true })], [`${name}-trim`, P(w, h, { own: true })]]))),
+  ...Object.fromEntries(Object.entries(ADDS).map(([name, [, , w, h]]) => [name, w ? P(w, h, { own: true }) : P(1, h, { own: true, wide: true })])),
+  // (where two parts of a house meet: a downpipe and flashing, fitted by the game: see dress.js)
+  'add-join': P(0.14, 1.4, { own: true }),
+  // (the lawn, fence and garden in front of a house drawn with the Pen: as wide as the house, by its style)
+  'yard-lawn': P(1, 0.16, { own: true, wide: true }), 'yard-fence': P(1, 0.34, { own: true, wide: true }), 'yard-garden': P(1, 0.5, { own: true, wide: true }),
+  // (flower pots for the verge, drawn in their own look each; and small lights that glow at night)
+  'pot-single': P(0.3, 0.36, { own: true }), 'pot-trio': P(0.95, 0.34, { own: true }), 'pot-barrel': P(0.5, 0.3, { own: true }),
+  'light-porch': P(0.1, 0.15, { own: true }), 'light-string': P(1, 0.16, { own: true, wide: true }), 'light-stake': P(0.07, 0.2, { own: true }), 'fence-shared': P(0.12, 0.62, { own: true }),
+  ...Object.fromEntries(Object.entries(MESS_PIECES).map(([name, [w, h]]) => [name, P(w, h, { own: true })])),
   // ---- people, in jointed pieces ----
   'p-thigh': M(0.075, 0.17, 0.0375, 0.018, { tint: true }), 'p-shin': M(0.11, 0.17, 0.036, 0.014, { tint: true }), 'p-shin-bare': M(0.11, 0.17, 0.036, 0.014, { tint: true }),
   'p-upper': M(0.06, 0.135, 0.03, 0.02, { tint: true }), 'p-fore': M(0.05, 0.135, 0.025, 0.014, { tint: true }), 'p-torso': M(0.13, 0.23, 0.064, 0.205, { tint: true }), 'p-skirt': M(0.17, 0.16, 0.085, 0.018, { tint: true }),
@@ -77,7 +90,7 @@ export const PIECES = {
   'alley-dark': P(0.28, 1), 'alley-bin': P(0.18, 0.3), 'alley-lamp': P(0.16, 0.2), 'alley-walk': P(0.44, 0.56, { scale: 0.75 }), 'alley-washing': P(0.34, 0.3, { scale: 0.75 }),
   'street-bin': P(0.36, 0.56), 'street-bench': P(0.8, 0.42), 'street-postbox': P(0.34, 0.62), 'street-phone': P(0.52, 0.96), 'street-aframe': P(0.34, 0.42),
   'tree-poinciana': P(2.4, 1.9, { scale: 0.45 }), 'tree-fig': P(2.5, 2.7, { scale: 0.4 }),
-  'tree-jacaranda': P(1.9, 2.3, { scale: 0.5 }), 'tree-palm': P(1.4, 2.7, { scale: 0.5 }), 'tree-frangipani': P(1.4, 1.5, { scale: 0.55 }), 'street-lamp': P(0.5, 2.1, { scale: 0.7 }),
+  'tree-melaleuca': P(1.2, 1.5, { scale: 0.55 }), 'tree-jacaranda': P(1.9, 2.3, { scale: 0.5 }), 'tree-palm': P(1.4, 2.7, { scale: 0.5 }), 'tree-frangipani': P(1.4, 1.5, { scale: 0.55 }), 'street-lamp': P(0.5, 2.1, { scale: 0.7 }),
   // floors that bridge a gap or hang out from a wall
   'bridge-brick': P(1, 1, { scale: 0.8 }), 'bridge-flats': P(1, 1, { scale: 0.8 }), 'bridge-office': P(1, 1, { scale: 0.8 }), 'over-brick': P(1, 1, { scale: 0.8 }), 'over-flats': P(1, 1, { scale: 0.8 }), 'over-office': P(1, 1, { scale: 0.8 }),
   // ground floor
@@ -136,7 +149,7 @@ export const PIECES = {
   // along the street
   'power-pole': P(0.6, 3.3, { scale: 0.5 }), 'power-wires': P(1, 0.4, { scale: 0.45 }), 'bus-stop': P(1.1, 1.25, { scale: 0.5 }),
   'car-taxi': P(2, 0.84, { scale: 0.45 }), 'car-van': P(2.1, 0.98, { tint: true, scale: 0.45 }), 'car-bus': P(4, 1.4, { scale: 0.34 }), 'car-bike': P(0.9, 0.6, { tint: true, scale: 0.48 }), 'road-crossing': P(1.5, 1.44, { scale: 0.22 }),
-  'car-sedan': P(2, 0.72, { tint: true, scale: 0.55 }), 'car-ute': P(2.05, 0.74, { tint: true, scale: 0.55 }), 'car-wagon': P(1.95, 0.76, { tint: true, scale: 0.55 }),
+  'car-police': P(2, 0.72, { scale: 0.55 }), 'car-sedan': P(2, 0.72, { tint: true, scale: 0.55 }), 'car-ute': P(2.05, 0.74, { tint: true, scale: 0.55 }), 'car-wagon': P(1.95, 0.76, { tint: true, scale: 0.55 }),
   // wall details
   'aircon-box': P(0.44, 0.3), 'aircon-slim': P(0.52, 0.22), vent: P(0.2, 0.2),
   pipe: P(0.09, 1, { tile: 'y' }), 'pipe-head': P(0.18, 0.17), 'pipe-foot': P(0.18, 0.14),
@@ -146,7 +159,7 @@ export const PIECES = {
   'steel-foot': P(0.24, 0.08), 'timber-foot': P(0.3, 0.13), 'iron-foot': P(0.24, 0.1), 'timber-cap': P(0.28, 0.07),
   plank: P(1, 0.08, { tile: 'x' }), rail: P(1, 0.36, { tile: 'x' }), ladder: P(0.24, 0.5, { tile: 'y' }), cloth: P(1, 1, { scale: 0.6, tile: 'xy' }),
   // street and sky
-  footpath: P(1, 0.42, { tile: 'x' }), kerb: P(1, 0.14, { tile: 'x' }), driveway: P(1.2, 0.56, { scale: 0.5 }), road: P(2, 1.5, { scale: 0.42, tile: 'x' }), cloud: P(4, 1, { own: true }),
+  footpath: P(1, 0.42, { tile: 'x' }), kerb: P(1, 0.14, { tile: 'x' }), driveway: P(1.2, 0.56, { own: true }), road: P(2, 1.5, { scale: 0.42, tile: 'x' }), cloud: P(4, 1, { own: true }),
   // clouds to be painted: places for them on the painting sheets, not yet shown in the sky
   'plane-jet': P(2.6, 0.85, { own: true }), 'plane-prop': P(2, 0.8, { own: true }),
   'cloud-puff': P(3, 1.4, { own: true }), 'cloud-small': P(1.8, 0.6, { own: true }), 'cloud-streak': P(5, 0.6, { own: true }),

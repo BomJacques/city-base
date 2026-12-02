@@ -10,9 +10,12 @@ import { cellAt, key, joined, grown, setDetail, setPref, WIDTH, HEIGHT } from '.
 import { STYLES, EXTRAS, PANELS, BALCONIES, TOP_NAMES, AWNINGS, AWNING_NAMES, LINKS, LINK_NAMES, PIECE_NAMES, TRADES, SIGNS, ADVERTS, DISPLAYS, FRONTS, GLASS, FITS, WEAR_NAMES, likeOf } from './styles.js';
 import { wearOf, servicesOf } from './walls.js';
 import { planInfill } from './infill.js';
-import { isLot, lotColours, trimOf, PARKED, DRIVES, widthOf } from './lots.js';
-import { thingsOn, isShop, isKind, isAction, tradeOf, stand, painted, givesWay, cleanName, shutter, STREET_TYPES, SHOP_WIDE, PAINTS } from './street.js';
-import { PIECES } from './pieces.js';
+import { box as boundsOf } from './shapes.js';
+import { PAINT_STYLES } from './paintstyles.js';
+import { LOTS, isLot, lotColours, trimOf, PARKED, DRIVES, widthOf, bodyWide } from './lots.js';
+import { ADDS, sidePlaces, sidePlacesRight, leftWidth, messOf, grassOf, packLook } from './adds.js';
+import { thingsOn, pieceOf, fenceLines, isShop, isKind, isAction, tradeOf, stand, painted, givesWay, cleanName, shutter, STREET_TYPES, SHOP_WIDE, PAINTS } from './street.js';
+import { PIECES, MESS_PIECES } from './pieces.js';
 import { spans } from './scaffold.js';
 import { surroundings } from './near.js';
 import { findAlleys, alleyThings, ALLEY } from './alleys.js';
@@ -571,19 +574,50 @@ export function dress(asked, layer = 0, closed = null) {
     const add = (piece, px, py, z, w, h, tint = null, flip = false) => { const it = place(k, piece, px, py, z, 3, tint, flip); if (w) it.w = w; if (h) it.h = h; it.front = true; it.kept = true; return it; };
     if (isLot(t.kind)) {
       // a lot stands behind whatever is along the street: its walls in their colour, and the rest over them
-      const colours = lotColours(t.kind); const wide = widthOf(t); const x = t.x - wide / 2;
-      const body = place(k, t.kind, x, 0, at_.z, 3, colours ? colours[t.look % colours.length] : null, t.flip); body.kept = true; body.w = wide;
-      if (colours) place(k, trimOf(t.kind), x, 0, at_.z + 0.5, 3, null, t.flip).kept = true;
+      const colours = lotColours(t.kind); const wide = bodyWide(t); const total = widthOf(t); const left = t.x - total / 2; const x = left + leftWidth(t);
+      const m = messOf(t); const gr = grassOf(t); const look = packLook(m, gr); const tintOf = colours ? blend(colours[t.look % colours.length], '#7d7a70', m * 0.09) : null;
+      const body = place(k, t.kind, x, 0, at_.z, 3, tintOf, t.flip); body.kept = true; body.w = wide; body.mess = look;
+      if (colours) { const trim = place(k, trimOf(t.kind), x, 0, at_.z + 0.5, 3, null, t.flip); trim.kept = true; trim.mess = look; }
       // (the driveway crosses the footpath to the kerb, where the kerb is dropped to let a car over)
-      for (const [from, wide] of DRIVES[t.kind] ?? []) { const d = place(k, 'driveway', x + (t.flip ? at_.w - from - wide : from), -0.56, at_.z + 0.4, 3, null, t.flip); d.w = wide; d.kept = true; }
-      for (const [piece, from, up, wide] of PARKED[t.kind] ?? []) {
-        const car = place(k, piece, x + (t.flip ? at_.w - from - wide : from), up, at_.z + 0.6, 3, PAINTS[Math.floor(unit('parked', t.id) * PAINTS.length)], t.flip);
-        car.h = (PIECES[piece].h * wide) / PIECES[piece].w; car.w = wide; car.kept = true;
+      for (const [from, dw] of DRIVES[t.kind] ?? []) { const d = place(k, 'driveway', x + (t.flip ? wide - from - dw : from), -0.56, at_.z + 0.4, 3, null, t.flip); d.w = dw; d.kept = true; d.mess = look; }
+      for (const [piece, from, up, cw] of PARKED[t.kind] ?? []) {
+        const car = place(k, piece, x + (t.flip ? wide - from - cw : from), up, at_.z + 0.6, 3, PAINTS[Math.floor(unit('parked', t.id) * PAINTS.length)], t.flip);
+        car.h = (PIECES[piece].h * cw) / PIECES[piece].w; car.w = cw; car.kept = true;
       }
+      // what has been added to it: pieces at its sides, a verandah over its front, things in the yard
+      const variantOf = (e, i) => (e && e.v !== undefined ? e.v : Math.floor(unit('addv', t.id, i) * 1000));
+      const parts = [{ x0: x, x1: x + wide, h: LOTS[t.kind][3] * 0.6 }];
+      for (const [piece, from, aw, e] of [...sidePlaces(t), ...sidePlacesRight(t, wide)]) {
+        const a = place(k, piece, left + from, 0, at_.z + 0.2, 3, null, false); a.w = aw; if (e?.h) a.h = e.h; a.mess = packLook(m, gr, variantOf(e, from)); a.kept = true; parts.push({ x0: left + from, x1: left + from + aw, h: e?.h ?? ADDS[piece][3] });
+        if (piece === 'add-carport') { const d = place(k, 'driveway', left + from + (aw - 1.0) / 2, -0.56, at_.z + 0.4, 3, null, false); d.w = 1.0; d.kept = true; d.mess = look; }
+      }
+      for (const a of t.adds ?? []) {
+        if (a.k === 'add-verandah') { const v = place(k, a.k, x, 0, at_.z + 0.7, 3, null, false); v.w = wide; v.mess = packLook(m, gr, variantOf(a, 99)); v.kept = true; }
+        else if (ADDS[a.k][1] === 'yard') { const y = place(k, a.k, x + a.at * (wide - ADDS[a.k][2]), 0, at_.z + 0.35, 3, null, false); y.kept = true; }
+      }
+      // where two parts of the house meet, the game fits a downpipe and flashing
+      parts.sort((p, q) => p.x0 - q.x0);
+      for (let i = 0; i + 1 < parts.length; i++) {
+        const p = parts[i]; const q = parts[i + 1]; if (Math.abs(q.x0 - p.x1) > 0.05) continue;
+        const tall = Math.min(1.4, Math.max(p.h, q.h)); const low = Math.min(p.h, q.h) * 0.65;
+        const j = place(k, 'add-join', p.x1 - 0.07, 0, at_.z + 0.75, 3, null, false); j.w = 0.14; j.mess = packLook(m, gr, Math.round(tall * 10) * 20 + Math.round(low * 10)); j.kept = true;
+      }
+      // mess: more of it the messier the house, each in its own place
+      const scatter = (piece, n, z, up = 0) => { for (let i = 0; i < n; i++) { const p = place(k, piece, left + unit('messx', t.id, piece, i) * (total - MESS_PIECES[piece][0]), up, z, 3, null, unit('messf', t.id, piece, i) < 0.5); p.kept = true; } };
+      if (m >= 1) scatter('mess-bin', m >= 3 ? 2 : 1, at_.z + 0.8);
+      if (m >= 2) { scatter('mess-bags', Math.min(m - 1, 6), at_.z + 0.85); scatter('mess-weeds', Math.min(m - 1, 6), at_.z + 0.75); }
+      if (m >= 3) { scatter('mess-junk', m >= 8 ? 3 : m >= 5 ? 2 : 1, at_.z + 0.82); scatter('mess-fridge', m >= 7 ? 2 : 1, at_.z + 0.78); }
+      if (m >= 4) { scatter('mess-car', m >= 7 ? 2 : 1, at_.z + 0.84); scatter('mess-heap', Math.min(m - 3, 5), at_.z + 0.9); }
+      if (m >= 3) scatter('mess-litter', Math.min(m - 2, 7), 67.5, -0.07);
+      // lights: a porch light by the door, fairy lights along a verandah, little garden lights across the yard (not at a house that has been let go)
+      if (m <= 4) { const pl = place(k, 'light-porch', x + wide * (0.1 + 0.25 * unit('porch', t.id)), 0.7, at_.z + 0.9, 3, null, false); pl.kept = true; }
+      if (m <= 3 && (t.adds ?? []).some((a) => a.k === 'add-verandah')) { const ls = place(k, 'light-string', x, 0.74, at_.z + 0.95, 3, null, false); ls.w = wide; ls.kept = true; }
+      if (m <= 3) for (let i = 0; i < 3; i++) { const st = place(k, 'light-stake', left + total * (0.18 + 0.32 * i + 0.1 * unit('stake', t.id, i)), 0.0, at_.z + 0.88, 3, null, false); st.kept = true; }
       continue;
     }
     if (!isShop(t.kind)) {
-      const it = add(t.kind, t.x - at_.w / 2, at_.y, at_.z, 0, 0, painted(t.kind) ? PAINTS[t.look % PAINTS.length] : null, t.flip);
+      const it = add(pieceOf(t.kind), t.x - at_.w / 2, at_.y, at_.z + (t.tier ?? 0) * 0.4, 0, 0, painted(t.kind) ? PAINTS[t.look % PAINTS.length] : null, t.flip);
+      if (t.kind.startsWith('pot-')) it.mess = packLook(0, 0, Math.floor(unit('pot', t.id) * 1000));
       if (t.kind === 'post-street') { it.sign = `t:${t.id}`; if (t.name) it.words = cleanName(t.name); }
       continue;
     }
@@ -597,6 +631,18 @@ export function dress(asked, layer = 0, closed = null) {
     const colour = STYLES.brick.accents[t.id % STYLES.brick.accents.length];
     add('awning-shade', left, 0.55, 60, SHOP_WIDE); add('awning-flat', left, 0.76, 62, SHOP_WIDE, 0, colour);
     const sign = add(`sign-${trade.id}`, left + 0.05, 0.745, 64, SHOP_WIDE - 0.1); if (t.name) sign.words = cleanName(t.name);
+  }
+
+  // a house painted on, or drawn with the Pen in a house style, has a yard: lawn along its foot, a fence across the front with a gate, a letterbox, a shrub (in front of the drawn house)
+  for (const b of city.drawn.values()) {
+    if ((b.layer ?? 0) !== layer || !(b.family === 'paint' || (b.family === 'sketch' && b.style >= 3))) /* (Pen styles from 3 on are houses: art/sketched.js) */ continue;
+    const q = boundsOf(b.parts.flat()); if (q.y0 > 0.1) continue;
+    const x0 = q.x0 - 0.35; const w = q.x1 - q.x0 + 0.7; const fence = b.family === 'paint' ? { 'wall-brick': 2, 'wall-fibro': 1 }[PAINT_STYLES[b.style]?.wall] ?? 0 : b.style - 3; const look = packLook(0, 0, fence);
+    for (const [piece, h, z] of [['yard-lawn', 0.16, 61], ['yard-garden', 0.5, 61.5], ['yard-fence', 0.34, 62]]) { const e = place(`d:${b.id}`, piece, x0, -0.02, z, 3, null, false); e.w = w; e.h = h; e.mess = look; e.front = true; e.kept = true; }
+  }
+  // the fence two neighbouring houses share, along the boundary: a post and palings, worn as the worse of the two
+  for (const f of fenceLines(city, layer)) {
+    const fm = Math.max(messOf(f.a), messOf(f.b)); const e = place(`f:${f.a.id}.${f.b.id}`, 'fence-shared', f.x - 0.06, 0, 21.5, 3, null, false); e.w = 0.12; e.mess = packLook(fm, 0); e.kept = true;
   }
 
   // wires run from each power pole to the next

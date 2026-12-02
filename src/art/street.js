@@ -253,6 +253,16 @@ export function drawStreet(DRAW, { words, board, shadow, light, FRAME, FRAME_SHA
     for (const [x1, y1, w] of [[0.55, 0.7, 0.07], [1.15, 0.6, 0.08], [1.8, 0.72, 0.06]]) g.line(1.2, 1.35, x1, y1, '#6b5240', w); g.rect(1.13, 1.2, 0.14, 0.7, '#6b5240'); g.rect(1.13, 1.2, 0.045, 0.7, '#94765a');
     crown(g, 'poinleaf', 150, 1.2, 0.66, 1.05, 0.42, ['#3f5f40', '#55784a', '#6f9258'], 0.12); crown(g, 'poinred', 120, 1.2, 0.54, 1.06, 0.36, ['#a8362c', '#d1482f', '#ee7a3c'], 0.085);
   };
+  // a small melaleuca (paperbark): a pale, peeling, leaning trunk, and a loose weeping crown of narrow grey-green leaves with
+  // cream bottlebrush flowers
+  DRAW['tree-melaleuca'] = (g) => {
+    const H = 1.5; g.poly([[0.52, H], [0.56, 0.95], [0.52, 0.55], [0.6, 0.5], [0.64, 0.56], [0.62, 0.95], [0.68, H]], '#d8ceb6');
+    g.rect(0.56, 0.6, 0.012, 0.8, '#fbf6e6'); for (let i = 0; i < 16; i++) g.rect(0.53 + unit('mb', i) * 0.1, 0.6 + unit('mc', i) * 0.8, 0.03, 0.012 + unit('md', i) * 0.015, i % 3 ? '#a79b84' : '#8a7d68');
+    g.line(0.58, 0.6, 0.3, 0.36, '#cfc4ac', 0.03); g.line(0.6, 0.55, 0.9, 0.3, '#cfc4ac', 0.03); g.line(0.6, 0.5, 0.62, 0.2, '#cfc4ac', 0.028);
+    const clumps = [[0.3, 0.38, 0.2], [0.9, 0.34, 0.2], [0.6, 0.2, 0.24], [0.42, 0.5, 0.17], [0.78, 0.5, 0.17], [0.18, 0.55, 0.13], [1.0, 0.52, 0.12]];
+    for (const [x, y, r] of clumps) { for (let i = 0; i < 26; i++) { const a = unit('mx', x, i) * Math.PI * 2; const d = Math.sqrt(unit('my', y, i)) * r; const px = x + Math.cos(a) * d * 1.25; const py = y + Math.sin(a) * d * 0.8; g.line(px, py, px + (unit('mz', x, i) - 0.5) * 0.04, py + 0.1 + unit('mw', y, i) * 0.1, i % 3 ? '#7f9a78' : '#9bb08a', 0.02); } }
+    for (const [x, y] of [[0.32, 0.5], [0.88, 0.46], [0.6, 0.34], [0.45, 0.62], [0.78, 0.6], [0.14, 0.62]]) { g.line(x, y, x + 0.01, y + 0.1, '#efe7c4', 0.026); g.line(x, y, x + 0.01, y + 0.1, '#d8cf9e', 0.01); }
+  };
   DRAW['tree-fig'] = (g) => {
     g.poly([[0.98, 2.7], [1.1, 2.35], [1.08, 1.6], [1.42, 1.6], [1.4, 2.35], [1.55, 2.7], [1.34, 2.55], [1.26, 2.7], [1.16, 2.52]], '#7a6a58'); g.line(1.14, 1.7, 1.14, 2.6, '#9a8a74', 0.05); for (const [x, y] of [[0.65, 1.2], [1.85, 1.2]]) g.line(1.25, 1.75, x, y, '#7a6a58', 0.1);
     for (const x of [0.55, 0.78, 1.8]) g.line(x, 1.4, x + 0.03, 2.05, 'rgba(122, 106, 88, 0.7)', 0.014);

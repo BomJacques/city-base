@@ -1,6 +1,9 @@
 // Longland St: the page, the tools, saving, and the loop that draws.
-import { grown, hasBuilt, insideCity, coversColumn, coversLot, createCity, setDrawn, styleFor, cellAt, key, inside, addBlock, removeBlock, clearAll, setPref, toData, fromData, WIDTH, HEIGHT, LAYERS, SUPPORT_CHOICES, DRAWN_KINDS, SKETCH_KINDS } from './core/city.js';
-import { GROUPS, PAINTS, NAME_LONGEST, isAction, shopAt, nameShop, isKind, isShop, groupOf, tradeOf, painted, stand, box as thingBox, snap, placeAt, lotPlace, lotBlocked, signAt, writeSign, spacing, thingAt, ownAt, addThing, turnThing, moveThing, removeThing, openShop } from './core/street.js';
+import { grown, hasBuilt, insideCity, coversColumn, coversLot, createCity, setDrawn, styleFor, cellAt, key, inside, addBlock, removeBlock, clearAll, setPref, toData, fromData, WIDTH, HEIGHT, LAYERS, SUPPORT_CHOICES, DRAWN_KINDS, SKETCH_KINDS, SKETCH_STYLE_COUNT } from './core/city.js';
+import { isAdd } from './core/adds.js';
+import { paintAt, eraseAt, rowAt, colAt, isPainted, COL, ROWS, PAINT_STYLES } from './core/painted.js';
+import { drawAddition, autoAdd, addToHouse, messHouse, houseAt, isHouseAction, isMessAction } from './core/house.js';
+import { GROUPS, isTree, pieceOf, isYard, yardSpot, PAINTS, NAME_LONGEST, isAction, shopAt, nameShop, isKind, isShop, groupOf, tradeOf, painted, stand, box as thingBox, snap, placeAt, lotPlace, lotBlocked, signAt, writeSign, spacing, thingAt, ownAt, addThing, turnThing, moveThing, removeThing, openShop } from './core/street.js';
 import { isLot, isPark, lotColours, widthOf, trimOf, LOTS } from './core/lots.js';
 import { createPictures } from './art/pictures.js';
 import { BLUR_CHOICES, BACK_BLUR, FAR_BLUR, layerCamera, simplify, used, furthest, RISE, SCALE } from './core/layers.js';
@@ -17,7 +20,7 @@ import { dress, detailAt, cycleDetail, cycleSection, cycleLink } from './core/dr
 import { linkAt } from './core/links.js';
 import { planSupports } from './core/scaffold.js';
 import { createHistory } from './core/history.js';
-import { clampCamera, startCamera, fitCamera, toWorld, toScreen, zoomAt, LEVELS, levelZoom, levelCamera, levelAt } from './core/camera.js';
+import { followBox, zoomToward, boxCentre, clampCamera, startCamera, fitCamera, toWorld, toScreen, zoomAt, LEVELS, levelZoom, levelCamera, levelAt } from './core/camera.js';
 import { sceneAt } from './core/distance.js';
 import { createDistance } from './art/distance.js';
 import { WRAP, wrapState, SITE_TIME, supportDone, POP_IN, POP_OUT } from './core/sequence.js';
@@ -32,6 +35,8 @@ import { drawScene } from './render/scene.js';
 import { attachInput } from './input.js';
 import { createGaze } from './gaze.js';
 import { HOLDS } from './core/dwell.js';
+import { stepBrawl, brawlView, startBrawl } from './core/brawl.js';
+import { homesOf, stepResidents, parkedCars } from './core/residents.js';
 import { PACES, createMotion, worldOf, step as stepMotion, noticed, folk, crew } from './core/motion.js';
 import { createMovers } from './render/moving.js';
 import { createMusic } from './music.js';
@@ -148,7 +153,7 @@ app.innerHTML = `
     <fieldset class="eyes"><legend>Eye gaze</legend><div class="seg">${GAZE_MODES.map(([v, n]) => `<button data-gaze="${v}" data-testid="gaze-${v}">${n}</button>`).join('')}</div><p>For a Tobii or other eye gaze device: big buttons and no dragging. <span data-testid="gaze-seen"></span></p></fieldset>
     <fieldset class="eyes hold"><legend>How long to hold</legend><div class="seg">${Object.keys(HOLDS).map((v) => `<button data-hold="${v}" data-testid="hold-${v}">${v[0].toUpperCase()}${v.slice(1)} (${HOLDS[v] / 1000} s)</button>`).join('')}</div></fieldset>
     <fieldset><legend>Music</legend><div class="seg"><button data-music="on" data-testid="music-on">On</button><button data-music="off" data-testid="music-off">Off</button></div><p>Three songs set the pace of the day: morning to late afternoon, then sunset, then night to the dawn. Press Play on the clock. A whole day takes about ${Math.round(DAY_SECONDS / 60)} minutes with the music, and less without.</p><p class="credit" data-testid="music-credit">All music written and recorded by Bom Jacques. <a href="https://open.spotify.com/artist/550iY30iunGOc2KTG2Cma7" target="_blank" rel="noopener noreferrer" data-testid="spotify">Listen on Spotify</a></p></fieldset>
-    <fieldset><legend>Evolving city</legend><div class="seg">${EVOLVE_NAMES.map(([v, n]) => `<button data-evolve="${v}" data-testid="evolve-${v}">${n}</button>`).join('')}</div><p>Left open, the city builds itself: it starts in the far rows and comes forward, with new buildings, houses and parks, growing wider and taller, tallest towards the middle. It only adds to what it built itself, so what you build is left alone. Delete or add to anything.</p></fieldset>
+    <fieldset><legend>Evolving city</legend><div class="seg">${EVOLVE_NAMES.map(([v, n]) => `<button data-evolve="${v}" data-testid="evolve-${v}">${n}</button>`).join('')}</div><p>Left open, the city builds itself: it starts in the far rows and comes forward, with new buildings, houses and parks, growing wider and taller, tallest towards the middle. It only adds to what it built itself, so what you build is left alone, except that houses get added to, lawns grow, and mess spreads between neighbours. Delete or add to anything.</p></fieldset>
     <fieldset class="share"><legend>Keep and share</legend>
       <button class="row" data-testid="photo">Take a photo of the view</button>
       <button class="row" data-testid="record">Record a short film</button>
@@ -185,8 +190,8 @@ app.innerHTML = `
   <div class="seg drawn quick" role="group" aria-label="Quick building style">${DRAWN_STYLES.map((s, i) => `<button data-look="${i}" data-testid="look-${i}">${s.name}</button>`).join('')}</div>
   <div class="swatches" role="group" aria-label="Colour">${Array.from({ length: DRAWN_KINDS }, (_, i) => `<button data-colour="${i}" data-testid="colour-${i}" aria-label="Colour ${i + 1}"></button>`).join('')}</div>
   <div class="seg tidy" role="group" aria-label="How neat">${Object.keys(TIDY).map((v) => `<button data-tidy="${v}" data-testid="tidy-${v}">${v[0].toUpperCase()}${v.slice(1)}</button>`).join('')}</div>
-  <div class="seg groups" role="group" aria-label="Part of the street">${GROUPS.map((g) => `<button data-group="${g.id}" data-testid="group-${g.id}">${g.name}</button>`).join('')}</div>
-  ${GROUPS.map((g) => `<div class="picks" data-picks="${g.id}" role="group" aria-label="${g.name}">${g.items.map(([kind, name]) => `<button data-pick="${kind}" data-testid="pick-${kind}"><canvas width="128" height="88"></canvas><span>${name}</span></button>`).join('')}<button class="more" data-more="${g.id}" data-testid="more-${g.id}">More &#9654;</button></div>`).join('')}
+  <div class="seg groups" role="group" aria-label="Part of the street">${GROUPS.filter((g) => !g.hidden).map((g) => `<button data-group="${g.id}" data-testid="group-${g.id}">${g.name}</button>`).join('')}</div>
+  ${GROUPS.filter((g) => !g.hidden).map((g) => `<div class="picks" data-picks="${g.id}" role="group" aria-label="${g.name}">${g.items.map(([kind, name]) => `<button data-pick="${kind}" data-testid="pick-${kind}"><canvas width="128" height="88"></canvas><span>${name}</span></button>`).join('')}<button class="more" data-more="${g.id}" data-testid="more-${g.id}">More &#9654;</button></div>`).join('')}
   <p class="tip" data-testid="tip" hidden></p>
   </div>
 </footer>
@@ -198,7 +203,7 @@ const el = (id) => $(`[data-testid="${id}"]`);
 const canvas = el('view'); const stage = $('.stage');
 
 // ---- what is kept ----
-const ui = { tool: 'build', style: 'home', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', blur: 'off', blurFar: 'off', hour: MORNING, music: 'on', evolve: 'off', run: 'run', launchFull: 'off', group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
+const ui = { focus: null, tool: 'build', style: 'home', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', blur: 'off', blurFar: 'off', hour: MORNING, music: 'on', evolve: 'off', run: 'run', launchFull: 'off', group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
 let resting = false; // eye gaze: nothing but Wake can be chosen
 const pages = {}; // eye gaze: which page of each row of the palette is showing
 const gazing = () => ui.gaze !== 'off';
@@ -222,7 +227,7 @@ function load() {
     if (KINDS.some(([k]) => k === data.ui?.change)) ui.change = data.ui.change;
     ui.fingerMoves = !!data.ui?.fingerMoves; ui.penSeen = !!data.ui?.penSeen; ui.speed = !!data.ui?.speed;
     if (MODES.some(([m]) => m === data.ui?.mode)) ui.mode = data.ui.mode;
-    for (const [k, n] of [['look', DRAWN_KINDS], ['colour', DRAWN_KINDS], ['sketch', SKETCH_KINDS]]) if (Number.isInteger(data.ui?.[k]) && data.ui[k] >= 0 && data.ui[k] < n) ui[k] = data.ui[k];
+    for (const [k, n] of [['look', DRAWN_KINDS], ['colour', DRAWN_KINDS], ['sketch', SKETCH_STYLE_COUNT]]) if (Number.isInteger(data.ui?.[k]) && data.ui[k] >= 0 && data.ui[k] < n) ui[k] = data.ui[k];
     if (Object.hasOwn(TIDY, data.ui?.tidy)) ui.tidy = data.ui.tidy;
     if (DEPTHS.includes(data.ui?.layer)) ui.layer = data.ui.layer;
     if (Object.hasOwn(HOLDS, data.ui?.hold)) ui.hold = data.ui.hold;
@@ -234,7 +239,8 @@ function load() {
     if (data.ui?.evolve === 'off' || Object.hasOwn(EVOLVE_PACES, data.ui?.evolve)) ui.evolve = data.ui.evolve;
     if (data.ui?.run === 'run' || data.ui?.run === 'held') ui.run = data.ui.run;
     if (data.ui?.launchFull === 'on' || data.ui?.launchFull === 'off') ui.launchFull = data.ui.launchFull;
-    if (GROUPS.some((g) => g.id === data.ui?.group)) ui.group = data.ui.group;
+    if (GROUPS.some((g) => g.id === data.ui?.group && !g.hidden)) ui.group = data.ui.group;
+    if (Number.isInteger(data.ui?.focus)) ui.focus = data.ui.focus;
     for (const g of GROUPS) { const k = data.ui?.picks?.[g.id]; if (isKind(k) && groupOf(k) === g.id) ui.picks[g.id] = k; }
   } catch {
     // kept to one side rather than written over
@@ -273,7 +279,7 @@ const bare = () => ({ items: [], shown: [], spots: new Map(), sections: new Map(
 const depths = DEPTHS.map(bare); let growUntil = 0; let grownCells = new Map(); // the blocks as the kinds they are now
 const sideDraw = createSides(); let sides = []; // the side streets of the street being built on
 // ---- what moves ----
-let motion = createMotion(1); const movers = createMovers();
+let parkedNow = []; let motion = createMotion(1); const movers = createMovers(); // (parkedNow: residents' cars at their houses)
 let around = null; let steppedAt = 0; let ticking = false;
 // ---- the time of day ----
 const music = createMusic(); const night = createNight(); let playing = false; let day = daylight(MORNING); let closed = closedAt(MORNING);
@@ -360,6 +366,7 @@ function notice(changes) {
 function edit(changes) {
   if (!changes.length) return false;
   const was = grownCells; history.add(changes); changed(changes);
+  { const put = changes.filter((c) => c.street && c.after).at(-1); if (put) focusOn(put.after.id); else { const cell = changes.filter((c) => !c.street && !c.pref && !c.drawn && c.after && Number.isFinite(c.after.x)).at(-1); if (cell && cam && view.w) { const next = followBox(cam, view, { x0: cell.after.x - 1, x1: cell.after.x + 2, y0: Math.max(-0.3, cell.after.y - 0.5), y1: cell.after.y + 2 }); if (next) glide(next); } } }
   // (say so when a growing building turns into the next kind)
   for (const c of changes) {
     if (c.pref || c.street || c.drawn || c.before || !c.after || !FAMILIES[c.after.style]) continue;
@@ -409,6 +416,17 @@ const stamping = () => ui.tool === 'build' && ui.mode === 'blocks' && ui.style =
 /** A point of the street under the screen, for drawing: never below the ground. */
 const dot = (sx, sy) => { const w = world(sx, sy); return [w.x, Math.max(0, w.y)]; };
 function glide(to) { fling = null; tween = { from: cam, to, start: clock() }; request(); }
+/** The thing being worked on (the house last tapped or changed, or what was last put down): its ground, yard and additions as a box of the street, or null. */
+function focusBox() {
+  const t = ui.focus !== null ? city.street.get(ui.focus) : null; if (!t) return null;
+  if (isLot(t.kind)) return { x0: t.x - widthOf(t) / 2, x1: t.x + widthOf(t) / 2, y0: -0.3, y1: LOTS[t.kind][3] + 0.3 };
+  const q = thingBox(t.kind, t.x, t.w); return { x0: q.x0, x1: q.x1, y0: Math.min(q.y0, -0.3), y1: q.y1 };
+}
+/** Makes a thing the one being worked on, and brings the view round to it if it is not in sight. */
+function focusOn(id, follow = true) {
+  if (!city.street.has(id)) return; ui.focus = id; saveSoon();
+  const b = focusBox(); if (!b || !cam || !view.w || !follow) return; const next = followBox(cam, view, b); if (next) glide(next);
+}
 let pressed = null; // the view last asked for by its button, while the camera stays as it left it
 /** The view the buttons show as chosen. */
 const viewLevel = () => (!cam ? null : pressed && Math.abs(pressed.to.zoom - cam.zoom) < 1e-6 && Math.abs(pressed.to.y - cam.y) < 1e-6 ? pressed.id : tween ? pressed?.id ?? levelAt(cam, view) : levelAt(cam, view));
@@ -423,7 +441,7 @@ function skyline(zoom) {
 const SUITS = { street: 'street', floors: 'build', roofs: 'change', city: 'move' };
 const SAYS = { street: 'Street: shop fronts and the footpath', floors: 'Floors: build', roofs: 'Roofs: tap a roof to change it', city: 'City: drag to look along it' };
 function setLevel(id) {
-  const to = levelCamera(id, cam, view, skyline(levelZoom(id, view)));
+  const fb = focusBox(); const to = levelCamera(id, cam, view, skyline(levelZoom(id, view)), fb ? boxCentre(fb) : null);
   pressed = { id, to };
   // (Change is for blocks, so Pen and Quick keep drawing; eye gaze has no Move)
   let tool = SUITS[id]; if (tool === 'change' && ui.mode !== 'blocks') tool = 'build'; if (tool === 'move' && gazing()) tool = ui.tool;
@@ -449,6 +467,7 @@ function markFor(sx, sy) {
   if (held || own) return thingMark(held ? held.kind : own.choice, held ? held.x : own.x0 + 0.5, ui.tool === 'erase' ? '#c0392b' : '#ffe9a8', held?.w);
   if (!inside(x, y)) return null;
   const sketch = drawnAt(city, w.x, w.y, ui.layer);
+  if (sketch && isPainted(sketch)) { if (ui.tool === 'erase') edit(eraseAt(city, w.x, w.y, ui.layer)); return; }
   if (sketch) { const q = box(sketch.parts.flat()); return { x: q.x0, y: q.y0, w: q.x1 - q.x0, h: q.y1 - q.y0, colour: ui.tool === 'erase' ? '#c0392b' : '#ffe9a8', fill: ui.tool === 'erase' ? 0.18 : 0.07 }; }
   const there = cellAt(city, x, y, ui.layer);
   if (ui.tool === 'erase') return { x, y, w: 1, h: 1, colour: '#c0392b', fill: there ? 0.3 : 0.06 };
@@ -515,6 +534,8 @@ const underStreet = (kind, w) => (isLot(kind) ? thingAt(city, w.x, w.y, ui.layer
 const TAKEN = 'Something is built there already: erase it first';
 function streetMark(w) {
   const kind = chosen();
+  if (kind.startsWith('paint:')) { const r = ROWS.find(([n]) => n === rowAt(w.y)); return r ? { x: colAt(w.x) * COL, y: r[1], w: COL, h: Math.min(r[2], 2.4) - r[1], colour: '#ffe9a8', fill: 0.14 } : null; }
+  if (isHouseAction(kind)) { const h = houseAt(city, w.x, w.y, ui.layer); return h ? thingMark(h.kind, h.x, '#ffe9a8', widthOf(h)) : null; }
   const sign = kind === 'shop-name' && signAt(here().items, w.x, w.y);
   if (sign) return { x: sign.x, y: sign.y, w: sign.w, h: sign.h, colour: '#ffe9a8', fill: 0.14 };
   if (isShop(kind)) {
@@ -525,7 +546,7 @@ function streetMark(w) {
   const held = underStreet(kind, w);
   if (held && held.kind === kind) return thingMark(held.kind, held.x, undefined, held.w);
   if (!level(kind, w.y) || w.x < 0 || w.x > WIDTH) return null;
-  if (!isLot(kind)) return thingMark(kind, snap(w.x));
+  if (!isLot(kind)) return thingMark(kind, isYard(kind) ? yardSpot(city, w.x, ui.layer) : snap(w.x));
   const put = lotPlace(city, kind, w.x, ui.layer);
   return thingMark(kind, put.x, put.tight || lotBlocked(city, kind, put.x, ui.layer, put.w) ? '#c0392b' : '#ffe9a8', put.w);
 }
@@ -537,14 +558,20 @@ function allowed(kind) {
   if (groupOf(kind) === 'road' && ui.layer > 0) { toast('Vehicles and crossings go on the front street: layer 1', 2.6); return false; }
   return true;
 }
+/** A drag paints each part once: passing over a roof again in the same drag does not put a storey on it (a tap does). */
+let paintedNow = new Set();
+const paintOnce = (wx, wy) => { const k = `${colAt(wx)}:${rowAt(wy)}`; if (paintedNow.has(k)) return []; paintedNow.add(k); return paintAt(city, wx, wy, ui.layer, paintStyle()).changes; };
+const paintStyle = () => (ui.picks.house?.startsWith('paint:') ? Math.min(PAINT_STYLES.length - 1, +ui.picks.house.slice(6) || 0) : 0);
 /** A tap with the Street tool: puts the chosen thing down, or taps the same thing round to its next look. */
 function streetTap(w) {
   const kind = chosen(); if (!allowed(kind)) return;
+  if (kind.startsWith('paint:')) { const got = paintAt(city, w.x, w.y, ui.layer, paintStyle()); if (got.why) toast(got.why, 2.4); edit(got.changes); return; }
+  if (isHouseAction(kind)) { const at = houseAt(city, w.x, w.y, ui.layer); if (at) focusOn(at.id, false); const got = kind === 'add-auto' || kind === 'add-draw' ? autoAdd(city, w.x, w.y, ui.layer) : (isMessAction(kind) ? messHouse : addToHouse)(city, kind, w.x, w.y, ui.layer); return turn(got, () => streetMark(w)); }
   // billboards, painted walls and street signs are written on directly
   const sign = kind === 'shop-name' && signAt(here().items, w.x, w.y); if (sign) return askName(null, w, sign);
   if (isShop(kind)) { const got = openShop(city, here(), kind, w.x, w.y, ui.layer); return got.ask ? askName(got.ask, w) : turn(got, () => streetMark(w)); }
   const held = underStreet(kind, w);
-  if (held && held.kind === kind) return turn(turnThing(city, held.id), () => thingMark(held.kind, held.x, undefined, held.w));
+  if (held && held.kind === kind && !isTree(kind)) return turn(turnThing(city, held.id), () => thingMark(held.kind, held.x, undefined, held.w));
   if (!level(kind, w.y)) return toast('Tap down along the street', 2);
   if (isLot(kind) && w.x >= 0 && w.x <= WIDTH) { const put = lotPlace(city, kind, w.x, ui.layer); if (put.tight) return toast('There is no room for a garden bed there', 2.4); if (lotBlocked(city, kind, put.x, ui.layer, put.w)) return toast(TAKEN, 2.4); }
   if (w.x >= 0 && w.x <= WIDTH && edit(addThing(city, kind, w.x, ui.layer)) && kind === 'side-street') sideSaid(w.x);
@@ -558,14 +585,27 @@ function sideSaid(x) {
 let laying = null;
 function streetStroke(sx, sy) {
   const w = world(sx, sy);
+  if (chosen().startsWith('paint:')) {
+    // (painting a house on along the drag, a part at a time)
+    if (!laying) paintedNow = new Set();
+    const from = laying?.paint ?? w; const steps = Math.max(1, Math.ceil(Math.hypot(w.x - from.x, w.y - from.y) / 0.2)); const changes = [];
+    for (let i = 0; i <= steps; i++) changes.push(...paintOnce(from.x + ((w.x - from.x) * i) / steps, from.y + ((w.y - from.y) * i) / steps));
+    laying = { paint: w }; edit(changes); return;
+  }
+  if (chosen() === 'add-draw') {
+    // (draw on: the stroke is kept, and shown as the box it will fill; the addition is built when the finger lifts)
+    laying ??= { draw: [] }; laying.draw.push({ x: w.x, y: w.y });
+    const xs = laying.draw.map((p) => p.x); const ys = laying.draw.map((p) => Math.max(0, p.y)); const x0 = Math.min(...xs); const y0 = Math.min(...ys);
+    mark = { x: x0, y: y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0, colour: '#ffe9a8', fill: 0.14 }; request(); return;
+  }
   if (!laying) {
-    let held = underStreet(chosen(), w);
+    let held = isHouseAction(chosen()) ? null : underStreet(chosen(), w);
     // (a house is big: it is only carried along while houses and the like are being placed, or by the Erase tool)
     if (held && isLot(held.kind) && !isLot(chosen())) held = null;
     laying = held ? { id: held.id, off: held.x - w.x } : { last: null, shops: new Set() };
   }
   if (laying.id !== undefined) { edit(moveThing(city, laying.id, w.x + laying.off)); return; }
-  const kind = chosen(); if (!allowed(kind) || kind === 'shop-name') return;
+  const kind = chosen(); if (!allowed(kind) || kind === 'shop-name' || isHouseAction(kind)) return;
   if (kind === 'side-street') {
     // one at a time: the drag then carries it
     if (!level(kind, w.y) || w.x < 0 || w.x > WIDTH || !edit(addThing(city, kind, w.x, 0))) return;
@@ -669,7 +709,7 @@ function strokeTo(sx, sy) {
     const held = ui.tool === 'erase' ? thingAt(city, wx, wy, ui.layer) : null;
     if (held) { changes.push(...removeThing(city, held.id)); continue; }
     const sketch = ui.tool === 'erase' ? drawnAt(city, wx, wy, ui.layer) : null;
-    if (sketch) { changes.push(...removeDrawn(city, sketch.id)); continue; }
+    if (sketch) { changes.push(...(isPainted(sketch) ? eraseAt(city, wx, wy, ui.layer) : removeDrawn(city, sketch.id))); continue; }
     if (!inside(x, y)) continue;
     changes.push(...(ui.tool === 'erase' ? removeBlock(city, x, y, ui.layer) : addBlock(city, x, y, styleFor(city, ui.style, x, y, ui.layer), ui.layer)));
   }
@@ -767,12 +807,17 @@ attachInput(canvas, {
       if (got.tap) { const p = toScreen(eye(), view, got.tap[0], got.tap[1]); tap(p.x, p.y); } else if (edit(got.changes) && ui.mode === 'pen') lastShape = got.id;
       buttons(); request(); return;
     }
+    if (laying?.draw) { const got = drawAddition(city, laying.draw, ui.layer); mark = null; if (edit(got.changes) && got.label) toast(got.label, 2.4); else if (got.label) toast(got.label, 2.6); }
     history.end(); lastStroke = null; laying = null; buttons();
   },
   strokeCancel: () => { if (art.drawing) { art.cancel(); buttons(); request(); return; } const had = history.cancel(city); lastStroke = null; laying = null; for (const c of had) { born.delete(c.key); works.delete(c.key); } recompute(true, touched(had)); art.sync(city, clock()); buttons(); saveSoon(); request(); },
   pan: (dx, dy) => look({ ...cam, x: cam.x - dx / cam.zoom, y: cam.y + dy / cam.zoom }),
   fling: (vx, vy) => { if (Math.hypot(vx, vy) > 120) { fling = { vx, vy, t: clock() }; request(); } },
-  zoom: (sx, sy, f) => look(zoomAt(cam, view, sx, sy, f)),
+  zoom: (sx, sy, f) => {
+    // (towards what is being worked on, while it is in sight: it stays where it is and the rest closes in or falls away)
+    const b = focusBox(); const c = b && boxCentre(b); const p = c && toScreen(cam, view, c.x, c.y);
+    if (p && p.x > 0 && p.x < view.w && p.y > 0 && p.y < view.h) look(zoomAt(cam, view, p.x, p.y, f)); else look(zoomAt(cam, view, sx, sy, f));
+  },
   hover: (sx, sy) => { if (full) { mark = null; if (sx !== null) offerExit(); return; } if (art.drawing) return; mark = sx === null || (ui.tool === 'change' && dragFrom) ? null : { sx, sy }; if (sx === null) dragFrom = null; request(); },
 });
 
@@ -887,10 +932,11 @@ el('menu').addEventListener('click', () => { if (!el('menu-panel').hidden) retur
 el('undo').addEventListener('click', () => stepBack(false));
 el('redo').addEventListener('click', () => stepBack(true));
 const setTool = (t) => { closeName(); ui.tool = t; mark = null; dragFrom = null; buttons(); saveSoon(); request(); if (t === 'change') toast('Tap a building, or anything on or round it.', 2.6); if (t === 'street') streetHelp(); };
-const HELP = { 'side-street': 'Tap the road to start a side street, then press Go down this street.', 'shop-name': 'Tap any sign to write your own words: a shop, billboard, painted wall or street sign.', 'shop-shut': 'Tap a shop to shut it, or to open it again.' };
-const streetHelp = () => toast((away && chosen() === 'side-street' ? 'Side streets lead off the Main Street only, for now' : HELP[chosen()]) ?? (isShop(chosen()) ? 'Tap a building to open the shop. Tap again for another front.' : isLot(chosen()) ? (lotColours(chosen()) ? 'Tap along the street to put it down. Tap it again for another colour.' : 'Tap along the street to put it down. Tap it again to turn it round.') : 'Tap or drag along the street. Drag a thing to move it.'), 3);
+const HELP = { ...Object.fromEntries(PAINT_STYLES.map((s, i) => [`paint:${i}`, `${s.name}: tap or drag to paint a house on. Low for stumps or a deck, the middle for rooms, high for roof; high again over a roofed room for upstairs.`])), 'add-draw': 'Draw round an addition beside a house: a wide low shape is a carport, a small one a shed, a line a lean-to.', 'add-auto': 'Tap a house and the game adds what suits it: no menu needed.', 'add-off': 'Tap a house to take off the last thing added to it.', 'mess-up': 'Tap a house to make it messier.', 'mess-down': 'Tap a house to tidy it.', 'mess-rundown': 'Tap a house to run it down: boards, junk and long grass.', 'mess-spotless': 'Tap a house to clean it right up.', 'mess-trash': 'Tap a house to trash it: a derelict house, open to the weather.', 'side-street': 'Tap the road to start a side street, then press Go down this street.', 'shop-name': 'Tap any sign to write your own words: a shop, billboard, painted wall or street sign.', 'shop-shut': 'Tap a shop to shut it, or to open it again.' };
+const streetHelp = () => toast((away && chosen() === 'side-street' ? 'Side streets lead off the Main Street only, for now' : HELP[chosen()]) ?? (isShop(chosen()) ? 'Tap a building to open the shop. Tap again for another front.' : isHouseAction(chosen()) ? 'Tap a house.' : chosen().startsWith('paint:') ? 'Tap or drag to paint a house on.' : isLot(chosen()) ? (lotColours(chosen()) ? 'Tap along the street to put it down. Tap it again for another colour.' : 'Tap along the street to put it down. Tap it again to turn it round.') : 'Tap or drag along the street. Drag a thing to move it.'), 3);
 for (const b of $$('[data-group]')) b.addEventListener('click', () => { closeName(); ui.group = b.dataset.group; mark = null; buttons(); saveSoon(); streetHelp(); request(); });
-for (const b of $$('[data-pick]')) b.addEventListener('click', () => { closeName(); ui.picks[ui.group] = b.dataset.pick; buttons(); saveSoon(); if (isAction(chosen()) || isLot(chosen())) streetHelp(); });
+for (const b of $$('[data-pick]')) b.addEventListener('click', () => { closeName(); if (b.dataset.pick === 'draw-house') { ui.mode = 'pen'; if (ui.sketch < 3) ui.sketch = 3; setTool('build'); toast('Draw round a house and it is built to fit, with its yard. The house styles are at the end of the Pen styles. Street goes back.', 4); return; }
+    ui.picks[ui.group] = b.dataset.pick; buttons(); saveSoon(); if (isAction(chosen()) || isLot(chosen())) streetHelp(); });
 /** Chooses the layer to build on. The ones in front of it turn see-through. */
 const setLayer = (n) => { if (!DEPTHS.includes(n)) return; closeMenu(); closeName(); ui.layer = n; lastShape = null; mark = null; dragFrom = null; flash = null; buttons(); saveSoon(); request(); toast(DEPTH_NAMES[n]); };
 for (const b of $$('[data-layer]')) b.addEventListener('click', () => setLayer(+b.dataset.layer));
@@ -1050,7 +1096,7 @@ el('full-screen').addEventListener('click', async () => {
 setInterval(() => { if (el('menu-panel').hidden || !gaze) return; el('gaze-seen').textContent = ui.gaze === 'dwell' ? (gaze.seeing() ? 'The pointer is moving: the game can see it.' : 'The pointer is not moving. Look and hold needs it to follow the eyes.') : ''; }, 600);
 el('show-speed').addEventListener('change', (e) => { ui.speed = e.target.checked; buttons(); saveSoon(); request(); });
 /** Zoom buttons hold the street where it is when it is in sight, so that zooming in does not leave only sky. */
-const zoomStep = (f) => { const street = toScreen(cam, view, 0, 0).y; glide(zoomAt(cam, view, view.w / 2, street > 0 && street < view.h * 1.1 ? Math.min(street, view.h * 0.88) : view.h / 2, f)); };
+const zoomStep = (f) => { const fb = focusBox(); if (fb) return glide(zoomToward(cam, view, fb, f)); const street = toScreen(cam, view, 0, 0).y; glide(zoomAt(cam, view, view.w / 2, street > 0 && street < view.h * 1.1 ? Math.min(street, view.h * 0.88) : view.h / 2, f)); };
 el('zoom-in').addEventListener('click', () => zoomStep(1.5));
 el('zoom-out').addEventListener('click', () => zoomStep(1 / 1.5));
 /** Everything built, as places for the view to take in. */
@@ -1081,9 +1127,9 @@ window.addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => { music.hide(document.hidden); if (document.hidden) save(); else request(); });
 
 /** One piece painted on its own, at so many pixels to a block. */
-function pieceCanvas(name, unit, tint) {
-  const p = PIECES[name]; const one = document.createElement('canvas'); one.width = Math.max(1, Math.round(p.w * unit)); one.height = Math.max(1, Math.round(p.h * unit));
-  const o = one.getContext('2d'); o.scale(one.width / p.w, one.height / p.h); paintPiece(o, name);
+function pieceCanvas(name, unit, tint, wide = 0, mess = 0) {
+  const p = PIECES[name]; const pw = wide || p.w; const one = document.createElement('canvas'); one.width = Math.max(1, Math.round(pw * unit)); one.height = Math.max(1, Math.round(p.h * unit));
+  const o = one.getContext('2d'); o.scale(one.width / pw, one.height / p.h); paintPiece(o, name, false, wide || mess ? { ...(wide ? { wide } : {}), mess } : null);
   if (tint) {
     // coloured as the graphics chip does it: multiplied, keeping the piece's own outline
     const shape = document.createElement('canvas'); shape.width = one.width; shape.height = one.height; shape.getContext('2d').drawImage(one, 0, 0);
@@ -1095,7 +1141,17 @@ function pieceCanvas(name, unit, tint) {
 /** The little pictures on the Street tool's buttons: a shop shows its window, anything else the whole of itself. */
 function streetThumbnails() {
   for (const b of $$('[data-pick]')) {
-    const kind = b.dataset.pick; const canvas_ = b.querySelector('canvas'); const c = canvas_.getContext('2d'); const W = canvas_.width; const H = canvas_.height;
+    const kind = b.dataset.pick.startsWith('paint:') ? PAINT_STYLES[+b.dataset.pick.slice(6)].kind : pieceOf(b.dataset.pick); const canvas_ = b.querySelector('canvas'); const c = canvas_.getContext('2d'); const W = canvas_.width; const H = canvas_.height;
+    if (kind === 'draw-house') { c.strokeStyle = '#4a4638'; c.lineWidth = 3; c.setLineDash([7, 5]); c.beginPath(); c.moveTo(W * 0.2, 62); c.lineTo(W * 0.2, 36); c.lineTo(W * 0.5, 16); c.lineTo(W * 0.8, 36); c.lineTo(W * 0.8, 62); c.closePath(); c.stroke(); c.setLineDash([]); c.font = '700 20px Arial, sans-serif'; c.fillStyle = '#4a4638'; c.textAlign = 'center'; c.fillText('✎', W / 2, 46); continue; }
+    if (isHouseAction(kind) && !isAdd(kind)) {
+      // taking off, tidying and messing: little pictures of what they leave behind
+      const parts = { 'add-auto': [], 'add-draw': [], 'add-off': [], 'mess-up': ['mess-bags', 'mess-bin'], 'mess-down': ['street-bin'], 'mess-rundown': ['mess-car'], 'mess-spotless': [], 'mess-trash': ['mess-fridge', 'mess-heap'], 'mess-mow': [], 'mess-grow': [] }[kind] ?? [];
+      c.fillStyle = kind === 'mess-spotless' ? '#dcebd2' : kind === 'mess-down' ? '#cfe3c4' : '#d9d3c0'; c.fillRect(0, H - 22, W, 22); let at = 8;
+      for (const n of parts) { const p = PIECES[n]; const u = Math.min(60, (H - 14) / p.h); c.drawImage(pieceCanvas(n, u), at, H - 6 - p.h * u); at += p.w * u + 6; }
+      c.fillStyle = '#4a4638'; c.font = '700 26px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; if (kind === 'add-off') c.fillText('✕', W / 2, 36); if (kind === 'add-auto') { c.font = '700 34px Arial, sans-serif'; c.fillText('+', W / 2, 38); } if (kind === 'add-draw') { c.strokeStyle = '#4a4638'; c.lineWidth = 3; c.setLineDash([6, 5]); c.strokeRect(W * 0.26, 18, W * 0.48, 38); c.setLineDash([]); c.font = '700 22px Arial, sans-serif'; c.fillText('✎', W / 2, 38); } if (kind === 'mess-spotless') c.fillText('✨', W / 2, 36); if (kind === 'mess-mow') { c.fillStyle = '#86a766'; c.fillRect(0, H - 30, W, 8); c.fillStyle = '#4a4638'; c.fillText('✂', W / 2, 36); } if (kind === 'mess-grow') { c.fillStyle = '#b9ad62'; for (let x = 6; x < W; x += 9) c.fillRect(x, H - 40 - (x * 7) % 14, 3, 22); } if (kind === 'mess-down') c.fillText('⇩', W - 26, 30); if (kind === 'mess-up') c.fillText('⇧', W - 26, 30);
+      continue;
+    }
+    if (isAdd(kind)) { const p = PIECES[kind]; const wide = kind === 'add-verandah' ? 2.4 : 0; const u = Math.min((W - 8) / (wide || p.w), (H - 6) / p.h, 110); c.fillStyle = '#d9e6d2'; c.fillRect(0, H - 8, W, 8); c.drawImage(pieceCanvas(kind, u, null, wide), (W - (wide || p.w) * u) / 2, H - 4 - p.h * u); continue; }
     if (kind === 'shop-name') {
       // a blank board with room for any name
       c.fillStyle = '#2f6a74'; c.fillRect(8, 24, W - 16, 40); c.fillStyle = '#fbe7a6'; c.font = '700 22px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ABC...', W / 2, 45);
@@ -1194,8 +1250,8 @@ function frame() {
   // (a long gap, as after a pause, counts as a short step)
   const passed = steppedAt ? Math.min(0.1, now - steppedAt) : 0;
   if (playing) { const heard = ui.music === 'on' ? music.hour() : undefined; if (heard === undefined) moveHour(ui.hour + passed / HOUR_TAKES); else if (heard !== null) moveHour(heard); }
-  const pace = PACES[ui.pace]; stepMotion(motion, pace ? passed : 0, around, pace, ui.hour, cam.x); steppedAt = now;
-  const reach = view.w / cam.zoom / 2 + 1; movers.set(motion, around, pace, cam.x - reach, cam.x + reach, day.lamps);
+  const pace = PACES[ui.pace]; stepMotion(motion, pace ? passed : 0, around, pace, ui.hour, cam.x); if (!away) { stepBrawl(motion, pace ? passed : 0, root, pace, ui.hour); const homes = homesOf(root); if (pace) stepResidents(motion, homes, ui.hour); parkedNow = pace ? parkedCars(motion, homes) : parkedNow; } steppedAt = now;
+  const reach = view.w / cam.zoom / 2 + 1; movers.set(motion, around, pace, cam.x - reach, cam.x + reach, day.lamps, away ? null : brawlView(motion, root), away ? [] : parkedNow);
   night.set(day, ui.hour, now, !!pace); pictures.begin();
   drawScene(renderer, {
     movers, day, night, hour: ui.hour, time: now, flown: motion.t, sides: { list: sides, draw: sideDraw }, blur: { back: gazing() ? 0 : BACK_BLUR[ui.blur], far: gazing() ? 0 : FAR_BLUR[ui.blurFar] },
@@ -1286,6 +1342,8 @@ window.__longland = {
   level: () => viewLevel(), scene: () => sceneAt(cam.x).id,
   held: () => here().held.map(({ id, treatment }) => ({ id, treatment })),
   motion: () => ({ pace: ui.pace, t: motion.t, vehicles: motion.vehicles.map(({ id, kind, lane, x, v, door }) => ({ id, kind, lane, x, v, door })), walkers: motion.walkers.map(({ id, x, y, state, chair }) => ({ id, x, y, state, chair })), lady: motion.lady && { x: motion.lady.x, y: motion.lady.y, dir: motion.lady.dir, state: motion.lady.state, phase: motion.lady.phase }, birds: motion.birds.map(({ id, kind, x, y, state, on }) => ({ id, kind, x, y, state, on })), sites: motion.sites.length, cranes: motion.cranes.length, trucks: motion.trucks.map(({ kind, x, dir, state }) => ({ kind, x, dir, state })), wrapped: works.size, balconies: around.balconies.length, stops: around.stops.length, crossings: around.crossings.length }),
+  residents: () => ({ homes: homesOf(root).map((h) => ({ id: h.id, x: h.x, out: h.out, back: h.back, works: h.works })), away: [...(motion.res?.cars ?? [])].filter(([, c]) => c.away).map(([id]) => id), coming: motion.vehicles.filter((v) => v.home).length, leaving: motion.vehicles.filter((v) => v.leaving).length }),
+  brawl: () => brawlView(motion, root), startBrawl: (id) => startBrawl(motion, root, id), brawlAt: (t) => { motion.t = t; },
   folk: () => folk(motion, around, PACES[ui.pace]).map(({ kind, x, y, pose }) => ({ kind, x, y, pose })), crew: () => { const c = crew(motion, around); return { men: c.men.length, hoists: c.hoists.length }; },
   saved: () => saved.length, fits: () => here().fits.map((f) => ({ ...f })),
   signs: () => depths.flatMap((d) => d.items.filter((i) => i.words).map((i) => i.words)),

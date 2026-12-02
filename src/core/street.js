@@ -7,28 +7,44 @@ import { PIECES } from './pieces.js';
 import { TRADES, FRONTS, PIECE_NAMES } from './styles.js';
 import { drawnAt } from './drawn.js';
 import { unit } from './random.js';
+import { ADDS, isAdd } from './adds.js';
+import { PAINT_STYLES } from './paintstyles.js';
 
 export const PAINTS = ['#b4544a', '#5f87a8', '#e6d9b5', '#6f8a6a', '#8c93a0', '#c9a14a', '#7a4a52']; // vehicles
 export const MOST_THINGS = 3000;
+/** The piece a kind is drawn with: a yard tree is an ordinary tree, planted in a yard. */
+export const pieceOf = (kind) => (kind.startsWith('yard:') ? kind.slice(5) : kind);
+export const isYard = (kind) => kind.startsWith('yard:');
+/** Trees may be layered: one planted where another stands goes in front of it (up to four deep). */
+export const isTree = (kind) => pieceOf(kind).startsWith('tree-');
+export const MOST_TIERS = 3;
 
 /** The palette: each group is a row of the street. [piece, name] */
 export const GROUPS = [
   // (the last two work on what is already there: any sign that can be written on, and a shop)
   { id: 'shop', name: 'Shops', items: [...TRADES.map((t) => [`shop-${t.id}`, t.name]), ['shop-name', 'Write a sign'], ['shop-shut', 'Open or shut']] },
+  // what you do to a house: add to it, or make it tidier or messier (see house.js)
+  { id: 'add', name: 'Add to house', items: [['add-auto', 'Add something'], ['add-draw', 'Draw an addition'], ...Object.entries(ADDS).map(([k, a]) => [k, a[0]]), ['add-off', 'Take off last']] },
+  { id: 'mess', name: 'Tidy or mess', items: [['mess-up', 'Messier'], ['mess-down', 'Tidier'], ['mess-rundown', 'Run down'], ['mess-spotless', 'Spotless'], ['mess-trash', 'Trash it'], ['mess-mow', 'Mow the lawn'], ['mess-grow', 'Let the lawn grow']] },
+  // trees planted in a yard, by the fence between two houses, with their crowns over both yards
+  { id: 'yard', name: 'Yard trees', items: [['yard:tree-melaleuca', 'Melaleuca'], ['yard:tree-jacaranda', 'Jacaranda'], ['yard:tree-poinciana', 'Poinciana'], ['yard:tree-fig', 'Fig'], ['yard:tree-frangipani', 'Frangipani'], ['yard:tree-palm', 'Palm']] },
   { id: 'path', name: 'Footpath', items: [
+    ['pot-single', 'Flower pot'], ['pot-trio', 'Three pots'], ['pot-barrel', 'Barrel planter'],
     ['street-aframe', 'A-frame'], ['foot-posters', 'Headlines'], ['foot-icecream', 'Ice cream'], ['foot-crates', 'Fruit crates'], ['foot-flowers', 'Flowers'], ['foot-rack', 'Clothes rack'],
     ['foot-table', 'Café table'], ['foot-boxes', 'Cartons'], ['street-bench', 'Bench'], ['street-bin', 'Wheelie bin'], ['foot-bin', 'Council bin'], ['street-postbox', 'Post box'],
     ['street-phone', 'Phone box'], ['foot-bubbler', 'Bubbler'], ['foot-bikes', 'Bike rack'], ['foot-planter', 'Planter'], ['foot-bollard', 'Bollard'], ['foot-dog', 'Dog'],
   ] },
   { id: 'tall', name: 'Trees and poles', items: [
-    ['tree-jacaranda', 'Jacaranda'], ['tree-poinciana', 'Poinciana'], ['tree-fig', 'Fig tree'], ['tree-palm', 'Palm'], ['tree-frangipani', 'Frangipani'], ['street-lamp', 'Street lamp'],
+    ['tree-melaleuca', 'Melaleuca'], ['tree-jacaranda', 'Jacaranda'], ['tree-poinciana', 'Poinciana'], ['tree-fig', 'Fig tree'], ['tree-palm', 'Palm'], ['tree-frangipani', 'Frangipani'], ['street-lamp', 'Street lamp'],
     ['power-pole', 'Power pole'], ['post-street', 'Street sign'], ['post-lights', 'Traffic lights'], ['post-crossing', 'Crossing sign'], ['post-parking', 'Parking sign'], ['bus-stop', 'Bus stop'], ['post-taxi', 'Taxi rank'],
   ] },
   { id: 'road', name: 'Road', items: [
     ['side-street', 'Side street'], ['car-sedan', 'Sedan'], ['car-ute', 'Ute'], ['car-wagon', 'Wagon'], ['car-van', 'Van'], ['car-taxi', 'Taxi'], ['car-bus', 'Bus'], ['car-bike', 'Motorbike'], ['road-crossing', 'Crossing'],
   ] },
   // whole lots, put down with one tap (see lots.js)
-  ...LOT_GROUPS.map(([id, name]) => ({ id, name, items: Object.entries(LOTS).filter(([, l]) => l[0] === id).map(([kind, l]) => [kind, l[1]]) })),
+  ...LOT_GROUPS.map(([id, name]) => (id === 'house' ? { id, name, items: [...PAINT_STYLES.map((s, i) => [`paint:${i}`, s.name]), ['draw-house', 'Draw a house']] } : { id, name, items: Object.entries(LOTS).filter(([, l]) => l[0] === id).map(([kind, l]) => [kind, l[1]]) })),
+  // (the whole houses as stamps: not on the buttons any more, but the street's own houses are still of these kinds)
+  { id: 'houselots', name: 'House stamps', hidden: true, items: Object.entries(LOTS).filter(([, l]) => l[0] === 'house').map(([kind, l]) => [kind, l[1]]) },
 ];
 const KINDS = new Map(GROUPS.flatMap((g) => g.items.map(([kind, name]) => [kind, { group: g.id, name }])));
 export const isKind = (kind) => KINDS.has(kind);
@@ -37,7 +53,7 @@ export const groupOf = (kind) => KINDS.get(kind)?.group;
 export const isShop = (kind) => groupOf(kind) === 'shop';
 export const tradeOf = (kind) => TRADES.findIndex((t) => `shop-${t.id}` === kind);
 /** Something done to a shop, as against a kind of shop. */
-export const isAction = (kind) => kind === 'shop-name' || kind === 'shop-shut';
+export const isAction = (kind) => kind === 'shop-name' || kind === 'shop-shut' || isAdd(kind) || kind === 'add-off' || kind === 'add-auto' || kind === 'add-draw' || kind === 'draw-house' || kind === 'draw-blocks' || kind.startsWith('paint:') || kind.startsWith('mess-');
 export const NAME_LONGEST = 28;
 export const cleanName = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_LONGEST);
 /** What a closed shop has pulled across its front: the same along the whole of it. */
@@ -52,6 +68,7 @@ export const SHOP_WIDE = 1.6;
 
 /** Where a thing stands: its row (things in one row make room for each other), its foot, how far forward, and size. */
 export function stand(kind) {
+  if (isYard(kind)) { const { w, h } = PIECES[pieceOf(kind)]; return { row: 'yardtree', y: 0, z: 22.5, w, h }; }
   if (isShop(kind)) return { row: 'shop', y: 0, z: 63, w: SHOP_WIDE, h: 0.97 };
   // (a lot stands back from the footpath, behind whatever is on it)
   if (isLot(kind)) return { row: 'lot', y: 0, z: isPark(kind) ? 21 : 20, w: lotWide(kind), h: LOTS[kind][3] };
@@ -64,7 +81,7 @@ export function stand(kind) {
   return { row: 'path', y: -0.07, z: 67, w, h };
 }
 /** How much of the footpath or road a thing takes at its foot: trees spread overhead, but stand on a trunk. */
-const footWide = (kind) => { const s = stand(kind); return s.row === 'tall' ? Math.min(s.w, 0.8) : s.w; };
+const footWide = (kind) => { const s = stand(kind); return s.row === 'tall' || s.row === 'yardtree' ? Math.min(s.w, 0.8) : s.w; };
 export const snap = (x) => Math.max(0, Math.min(WIDTH, Math.round(x * 4) / 4));
 /** Where a thing goes if put at x: most things to the nearest quarter bay; a side street over whole bays. */
 export const placeAt = (kind, x) => (kind === 'side-street' ? Math.max(SIDE_WIDE / 2, Math.min(WIDTH - SIDE_WIDE / 2, Math.floor(x) + 0.5)) : snap(x));
@@ -102,12 +119,29 @@ export function lotSpot(city, kind, x, layer = 0) {
 export function box(kind, x, w) { const s = stand(kind); const wide = w ?? s.w; return { x0: x - wide / 2, x1: x + wide / 2, y0: s.y, y1: s.y + s.h }; }
 /** The part of a thing a finger can pick it up by. */
 function grip(kind, x, w) {
-  const b = box(kind, x, w); const wide = Math.max(0.36, Math.min(b.x1 - b.x0, stand(kind).row === 'tall' ? 1.2 : Infinity));
+  const b = box(kind, x, w); const wide = Math.max(0.36, Math.min(b.x1 - b.x0, stand(kind).row === 'tall' || stand(kind).row === 'yardtree' ? 1.2 : Infinity));
   return { x0: x - wide / 2, x1: x + wide / 2, y0: b.y0 - 0.06, y1: Math.max(b.y1, b.y0 + 0.4) };
 }
 const within = (b, x, y) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
 
 export const thingsOn = (city, layer) => [...city.street.values()].filter((t) => t.layer === layer);
+
+/** The fences that two neighbouring houses share: where the ground between two houses (no more than FENCE_GAP bays apart,
+ *  with their additions) is shared out between them. [{ x (the middle of the gap), a, b (the two houses), gap }] */
+export const FENCE_GAP = 3;
+export function fenceLines(city, layer = 0) {
+  const houses = thingsOn(city, layer).filter((t) => isLot(t.kind) && LOTS[t.kind][0] === 'house').sort((p, q) => p.x - q.x); const out = [];
+  for (let i = 0; i + 1 < houses.length; i++) {
+    const a = houses[i]; const b = houses[i + 1]; const from = a.x + widthOf(a) / 2; const to = b.x - widthOf(b) / 2; const gap = to - from;
+    if (gap >= -0.01 && gap <= FENCE_GAP) out.push({ x: (from + to) / 2, a, b, gap: Math.max(0, gap) });
+  }
+  return out;
+}
+/** Where a yard tree goes: on the nearest fence between two houses if one is within 1.5 bays, else where it is put. */
+export function yardSpot(city, x, layer = 0) {
+  const near = fenceLines(city, layer).sort((p, q) => Math.abs(p.x - x) - Math.abs(q.x - x))[0];
+  return near && Math.abs(near.x - x) <= 1.5 ? near.x : snap(x);
+}
 
 /** A garden bed fits the space it is put in: this wide at most, and not narrower than this. */
 export const GARDEN = { min: 0.5, most: 8, margin: 0.04 };
@@ -141,7 +175,7 @@ export function lotPlace(city, kind, x, layer = 0) {
 
 /** The placed thing under a point: the one furthest forward, then the nearest. */
 export function thingAt(city, wx, wy, layer = 0, only = () => true) {
-  return thingsOn(city, layer).filter((t) => only(t) && within(grip(t.kind, t.x, t.w), wx, wy)).sort((a, b) => stand(b.kind).z - stand(a.kind).z || Math.abs(a.x - wx) - Math.abs(b.x - wx))[0] ?? null;
+  return thingsOn(city, layer).filter((t) => only(t) && within(grip(t.kind, t.x, isLot(t.kind) ? widthOf(t) : t.w), wx, wy)).sort((a, b) => stand(b.kind).z - stand(a.kind).z || Math.abs(a.x - wx) - Math.abs(b.x - wx))[0] ?? null;
 }
 
 /** What the game itself puts along the street, which the Erase tool can take away and a placed thing can replace. */
@@ -160,18 +194,22 @@ export const givesWay = (link, placed) => STREET_TYPES.includes(link.type) && li
 /** Puts a thing down, taking away whatever placed thing it would stand on. Returns the changes. */
 export function addThing(city, kind, x, layer = 0) {
   if (!isKind(kind) || isAction(kind) || !Number.isFinite(x)) return [];
-  const put = isLot(kind) ? lotPlace(city, kind, x, layer) : null; const at = put ? put.x : placeAt(kind, x); const wide = put && put.w !== lotWide(kind) ? put.w : undefined; const changes = [];
+  const put = isLot(kind) ? lotPlace(city, kind, x, layer) : null; const at = put ? put.x : isYard(kind) ? yardSpot(city, x, layer) : placeAt(kind, x); const wide = put && put.w !== lotWide(kind) ? put.w : undefined; const changes = [];
   if (put && (put.tight || lotBlocked(city, kind, at, layer, put.w))) return [];
+  let tier = 0;
   for (const t of thingsOn(city, layer)) {
+    // (a tree where a tree stands is layered in front of it, not put in its place)
+    if (isTree(kind) && isTree(t.kind) && stand(t.kind).row === stand(kind).row && Math.abs(t.x - at) < 0.9) { tier = Math.max(tier, (t.tier ?? 0) + 1); continue; }
     if (!crowd(t.kind, t.x, kind, at, isLot(t.kind) ? widthOf(t) : undefined, put?.w)) continue;
     if (t.kind === kind && t.x === at && t.w === wide) return [];
     changes.push(setStreet(city, t.id, null));
   }
+  if (tier > MOST_TIERS) return [];
   if (city.street.size >= MOST_THINGS) return changes;
   const id = city.next++;
   // (some cars face the other way, and some houses are built as the mirror of their neighbours)
   const turned = (kind.startsWith('car-') && unit('facing', id) < 0.3) || (groupOf(kind) === 'house' && unit('mirror', id) < 0.35);
-  const made = { id, layer, kind, x: at, ...(wide ? { w: wide } : {}), flip: !ONE_WAY.has(kind) && !isShop(kind) && turned, look: painted(kind) ? Math.floor(unit('paint', id) * PAINTS.length) : isShop(kind) ? Math.floor(unit('front', id) * FRONTS.length) : lotColours(kind) ? Math.floor(unit('lot', id) * lotColours(kind).length) : 0 };
+  const made = { id, layer, kind, x: at, ...(tier ? { tier } : {}), ...(groupOf(kind) === 'house' ? { mess: unit('mess', id) < 0.3 ? 2 : 1 } : {}), ...(wide ? { w: wide } : {}), flip: !ONE_WAY.has(kind) && !isShop(kind) && turned, look: painted(kind) ? Math.floor(unit('paint', id) * PAINTS.length) : isShop(kind) ? Math.floor(unit('front', id) * FRONTS.length) : lotColours(kind) ? Math.floor(unit('lot', id) * lotColours(kind).length) : 0 };
   changes.push(setStreet(city, id, made));
   return changes;
 }

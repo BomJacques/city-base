@@ -34,9 +34,9 @@ export function drawScene(r, scene, now) {
 
   /** A piece with its bottom left at (x, y). part: how much of its height to show, from the bottom (repeating pieces only).
    *  Only the part of a piece that has anything in it is drawn. */
-  function sprite(name, x, y, w = PIECES[name].w, h = PIECES[name].h, tint, alpha = 1, part = 1, flip = false) {
+  function sprite(name, x, y, w = PIECES[name].w, h = PIECES[name].h, tint, alpha = 1, part = 1, flip = false, mess = 0) {
     // (a whole house and its like is a picture of its own)
-    if (PIECES[name].own) { scene.pictures.draw(r, name, X(x), Y(y + h), w * z, h * z, z * r.ratio, tint, alpha, flip, PIECES[name].wide ? w : null); return; }
+    if (PIECES[name].own) { scene.pictures.draw(r, name, X(x), Y(y + h), w * z, h * z, z * r.ratio, tint, alpha, flip, PIECES[name].wide ? w : null, mess); return; }
     const p = places[name];
     const x0 = X(x + w * (flip ? 1 - p.r : p.l)); const x1 = X(x + w * (flip ? 1 - p.l : p.r));
     const y0 = Y(y + h * (part < 1 ? part : 1 - p.t)); const y1 = Y(y + h * (part < 1 ? 0 : 1 - p.b));
@@ -260,7 +260,7 @@ export function drawScene(r, scene, now) {
     }
 
     /** A piece drawn smaller or fainter about the middle of its foot. */
-    const popped = (it, { scale, alpha }) => sprite(it.piece, it.x + (it.w * (1 - scale)) / 2, it.y + (it.h * (1 - scale)) * 0.35, it.w * scale, it.h * scale, it.tint ? rgb(it.tint) : undefined, alpha, 1, it.flip);
+    const popped = (it, { scale, alpha }) => sprite(it.piece, it.x + (it.w * (1 - scale)) / 2, it.y + (it.h * (1 - scale)) * 0.35, it.w * scale, it.h * scale, it.tint ? rgb(it.tint) : undefined, alpha, 1, it.flip, it.mess);
 
     /** Buildings and what is round them; or, with front, what stands along the street in front of everything built. */
     const things = (front) => {
@@ -280,13 +280,13 @@ export function drawScene(r, scene, now) {
         const came = scene.fresh.size ? scene.fresh.get(it.id) : undefined;
         if (came !== undefined) { const p = popIn(now - came); if (p) popped(it, p); continue; }
         if (born === undefined) {
-          if (!it.shade) { sprite(it.piece, it.x, it.y, it.w, it.h, tint, 1, 1, it.flip); night?.item(it); continue; }
+          if (!it.shade) { sprite(it.piece, it.x, it.y, it.w, it.h, tint, 1, 1, it.flip, it.mess); night?.item(it); continue; }
           const p = places[it.piece]; const x0 = X(it.x); const x1 = X(it.x + it.w); const y0 = Y(it.y + it.h); const y1 = Y(it.y);
           r.shaded(x0, y0, x1, y0, x1, y1, x0, y1, p.u0, p.v0, p.u1, p.v1, tint, it.shade); continue;
         }
         const k = reveal(it.stage, now - born); if (k <= 0) continue;
         if (it.stage === 1 && it.z === 10) sprite(it.piece, it.x, it.y, it.w, it.h, tint, 1, k);
-        else sprite(it.piece, it.x, it.y + (1 - k) * 0.09, it.w, it.h, tint, k, 1, it.flip);
+        else sprite(it.piece, it.x, it.y + (1 - k) * 0.09, it.w, it.h, tint, k, 1, it.flip, it.mess);
       }
       if (!walked) movers.footpath();
       // (and those on their way out)

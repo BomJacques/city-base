@@ -7,7 +7,7 @@ import { bigCity } from '../src/core/examples.js';
 import { findThings, POLE_EVERY } from '../src/core/near.js';
 import { findLinks } from '../src/core/links.js';
 import { SIGNS, TRADES, DISPLAYS, FRONTS, LINKS, LINK_NAMES, PIECE_NAMES, STYLES } from '../src/core/styles.js';
-import { signLines, signAt, writeSign, GROUPS, stand, isAction, nameShop, shopAt, isShop, isKind, tradeOf, painted, addThing, turnThing, moveThing, removeThing, openShop, thingAt, ownAt, spacing } from '../src/core/street.js';
+import { signLines, signAt, writeSign, GROUPS, stand, isAction, nameShop, shopAt, isShop, isKind, tradeOf, painted, addThing, turnThing, moveThing, removeThing, openShop, thingAt, ownAt, spacing, pieceOf } from '../src/core/street.js';
 import { PIECES } from '../src/core/pieces.js';
 import { DRAWN } from '../src/art/standin.js';
 import { createHistory } from '../src/core/history.js';
@@ -58,7 +58,7 @@ test('poles, wires and parked cars run along a built front street only', () => {
 // ---- the Street tool ----
 test('everything that can be put on the street has a drawing, and so has every shop window and sign', () => {
   const drawn = new Set(DRAWN);
-  for (const g of GROUPS) for (const [kind, name] of g.items) { assert.ok(name, kind); if (kind === 'side-street') continue; else if (!isShop(kind)) assert.ok(PIECES[kind] && drawn.has(kind), kind); else assert.ok(isAction(kind) || tradeOf(kind) >= 0, kind); }
+  for (const g of GROUPS) for (const [kind, name] of g.items) { assert.ok(name, kind); if (kind === 'side-street' || (isAction(kind) && !isShop(kind))) continue; else if (!isShop(kind)) assert.ok(PIECES[pieceOf(kind)] && drawn.has(pieceOf(kind)), kind); else assert.ok(isAction(kind) || tradeOf(kind) >= 0, kind); }
   for (const t of TRADES) { for (const piece of [`sign-${t.id}`, `show-${t.id}`]) assert.ok(PIECES[piece] && drawn.has(piece), piece); assert.ok(LINKS.wares.includes(t.wares), t.id); }
   for (const f of [...FRONTS, ...STYLES.brick.ground, ...STYLES.flats.ground, ...STYLES.office.ground]) assert.ok(PIECES[f] && drawn.has(f) && PIECE_NAMES[f], f);
   for (const f of FRONTS) assert.ok(DISPLAYS[f], f);
@@ -80,7 +80,7 @@ test('a thing goes where it is put, makes room in its own row only, and can be t
   history.add(removeThing(city, bench.id)); assert.equal(city.street.size, 2);
   history.undo(city); history.undo(city); assert.equal(city.street.get(bench.id).x, 10.25);
   history.redo(city); assert.equal(city.street.get(bench.id).x, 20.5);
-  for (const g of GROUPS) for (const [kind] of g.items) assert.ok(spacing(kind) >= 0.5 && stand(kind).w > 0, kind);
+  for (const g of GROUPS) for (const [kind] of g.items) if (!isAction(kind) || isShop(kind)) assert.ok(spacing(kind) >= 0.5 && stand(kind).w > 0, kind);
 });
 
 test('placed things are saved, cleared with everything else, show on every layer, and are drawn', () => {

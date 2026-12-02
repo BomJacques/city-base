@@ -36,10 +36,12 @@ export function levelZoom(id, view) {
 }
 /** The camera for a view, from where the camera is now. skyline: how high the roofs in sight reach (for Roofs, which
  *  is framed on them; the others have the street near the bottom). */
-export function levelCamera(id, cam, view, skyline = 0) {
-  const zoom = levelZoom(id, view); const tall = view.h / zoom;
+export function levelCamera(id, cam, view, skyline = 0, focus = null) {
+  // (with something being worked on, Street is as close as takes in the whole of it, and every view but the whole city is centred on it)
+  const zoom = focus && id === 'street' ? Math.min(levelZoom(id, view), view.w / (focus.w + 1.4)) : levelZoom(id, view); const tall = view.h / zoom;
   const ground = -groundDepth(tall) + tall / 2;
   const y = id === 'roofs' ? Math.max(ground, skyline - tall * 0.12) : ground;
+  if (focus && id !== 'city') return clampCamera({ x: focus.x, y: focus.y + 0.7, zoom }, view);
   return clampCamera({ x: id === 'city' ? WIDTH / 2 : cam.x, y, zoom }, view);
 }
 /** Which of the views a camera is nearest to. */
@@ -71,4 +73,31 @@ export function fitCamera(cells, view) {
   const zoom = Math.min(view.w / (x1 - x0), view.h / (top + GROUND_DEPTH), view.w / 5);
   const { min } = zoomLimits(view); const z = Math.max(min, zoom);
   return clampCamera({ x: (x0 + x1) / 2, y: -groundDepth(view.h / z) + view.h / z / 2, zoom: z }, view);
+}
+
+// ---- keeping what is being worked on in view ----
+/** A box { x0, x1, y0, y1 } of the street (blocks, y up from the ground) as the camera sees it. */
+export const boxCentre = (b) => ({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, w: b.x1 - b.x0, h: b.y1 - b.y0 });
+/** The view that takes in the whole of a box, its ground and a little air round it, as close as that allows: for a house
+ *  and its yard and additions, when the game opens. */
+export function frameBox(b, view) {
+  const c = boxCentre(b); const { min, max } = zoomLimits(view);
+  const zoom = Math.max(min, Math.min(max, view.w / 4.2, view.w / (c.w + 1.6), view.h / (c.h + 2.6)));
+  return clampCamera({ x: c.x, y: c.y + 0.7, zoom }, view);
+}
+/** The camera that keeps a box in sight with some room at its edges, moving as little as it can (zooming out only if it
+ *  no longer fits); null if it is in sight already. */
+export function followBox(cam, view, b) {
+  const need = Math.max((b.x1 - b.x0 + 0.4) / ((view.w / cam.zoom) * 0.84), (b.y1 - b.y0 + 0.4) / ((view.h / cam.zoom) * 0.84));
+  const zoom = need > 1 ? cam.zoom / need : cam.zoom; const w = view.w / zoom; const h = view.h / zoom; const mx = w * 0.08; const my = h * 0.08;
+  let { x, y } = cam;
+  if (b.x0 < x - w / 2 + mx) x = b.x0 - mx + w / 2; else if (b.x1 > x + w / 2 - mx) x = b.x1 + mx - w / 2;
+  if (b.y1 > y + h / 2 - my) y = b.y1 + my - h / 2; else if (b.y0 < y - h / 2 + my) y = b.y0 - my + h / 2;
+  const next = clampCamera({ x, y, zoom }, view);
+  return Math.abs(next.x - cam.x) < 1e-6 && Math.abs(next.y - cam.y) < 1e-6 && Math.abs(next.zoom - cam.zoom) < 1e-6 ? null : next;
+}
+/** Zooms towards a box: the box ends up in the middle of the screen (a little low, so that its sky is not wasted) at the new zoom. */
+export function zoomToward(cam, view, b, factor) {
+  const { min, max } = zoomLimits(view); const zoom = Math.max(min, Math.min(max, cam.zoom * factor)); const c = boxCentre(b);
+  return clampCamera({ x: c.x, y: c.y + 0.06 * (view.h / zoom), zoom }, view);
 }

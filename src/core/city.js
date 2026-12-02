@@ -5,12 +5,14 @@
 import { unit } from './random.js';
 import { STYLES, FAMILY_IDS, FAMILIES, blockStyle, stageOf } from './styles.js';
 import { isLot, lotTakes, LOT_FLOORS } from './lots.js';
+import { isAdd } from './adds.js';
 
 export const WIDTH = 96;
 export const HEIGHT = 40;
 export const LAYERS = 5;
 export const DRAWN_KINDS = 4; // Quick buildings come in four styles of four colours
-export const SKETCH_KINDS = 3; // Pen buildings come in three styles of three colours
+export const SKETCH_KINDS = 3; // Pen buildings come in three colours each
+export const SKETCH_STYLE_COUNT = 6; // and six styles: Brick, Flats and Office, then three houses (Timber, Fibro and Brick)
 export const VERSION = 1;
 export const SUPPORT_CHOICES = ['auto', 'steel', 'timber', 'iron'];
 
@@ -232,10 +234,12 @@ export function fromData(data, down = false) {
   }
   for (const b of Array.isArray(data.drawn) ? data.drawn : []) {
     const whole = (n, below) => Number.isInteger(n) && n >= 0 && n < below;
-    const kinds = b?.family === 'sketch' ? SKETCH_KINDS : DRAWN_KINDS;
-    if (!b || !(b.id > 0) || !Number.isInteger(b.id) || !whole(b.style, kinds) || !whole(b.colour, kinds) || !Array.isArray(b.parts) || !b.parts.length || b.parts.length > 200 || !b.parts.every((p) => isLine(p, 3))) continue;
+    const kinds = b?.family === 'paint' ? 9 : b?.family === 'sketch' ? SKETCH_KINDS : DRAWN_KINDS; const styles = b?.family === 'sketch' ? SKETCH_STYLE_COUNT : kinds;
+    if (!b || !(b.id > 0) || !Number.isInteger(b.id) || !whole(b.style, styles) || !whole(b.colour, kinds) || !Array.isArray(b.parts) || !b.parts.length || b.parts.length > 200 || !b.parts.every((p) => isLine(p, 3))) continue;
     const made = { id: b.id, order: Number.isInteger(b.order) && b.order > 0 ? b.order : b.id, style: b.style, colour: b.colour, design: Number.isInteger(b.design) && b.design >= 0 ? b.design : 0, round: !!b.round, parts: b.parts.map(short) };
     if (b.family === 'sketch') { made.family = 'sketch'; made.curved = !!b.curved; }
+    // (a house painted on part by part: its columns and what is painted in each)
+    if (b.family === 'paint' && b.cells && typeof b.cells === 'object') { made.family = 'paint'; made.cells = Object.fromEntries(Object.entries(b.cells).filter(([c, v]) => /^\d{1,3}$/.test(c) && Number.isInteger(v) && v > 0 && v < 16).slice(0, 400)); if (!Object.keys(made.cells).length) continue; }
     if (Number.isInteger(b.layer) && b.layer > 0 && b.layer < LAYERS) made.layer = b.layer;
     if (b.lasso && typeof b.lasso.level === 'string' && isLine(b.lasso.raw, 2)) made.lasso = { level: b.lasso.level, raw: short(b.lasso.raw) };
     city.drawn.set(made.id, made);
@@ -245,7 +249,8 @@ export function fromData(data, down = false) {
   for (const t of Array.isArray(data.street) ? data.street : []) {
     if (!t || !Number.isInteger(t.id) || !(t.id > 0) || typeof t.kind !== 'string' || !Number.isFinite(t.x) || t.x < 0 || t.x > WIDTH || !Number.isInteger(t.layer) || t.layer < 0 || t.layer >= LAYERS) continue;
     city.street.set(t.id, { id: t.id, layer: t.layer, kind: t.kind.slice(0, 40), x: t.x, ...(t.kind === 'park-garden' && Number.isFinite(t.w) && t.w >= 0.4 && t.w <= 12 ? { w: Math.round(t.w * 100) / 100 } : {}), flip: !!t.flip, look: Number.isInteger(t.look) && t.look >= 0 && t.look < 100 ? t.look : 0,
-      ...(typeof t.name === 'string' && t.name ? { name: t.name.slice(0, 28) } : {}), ...(typeof t.shut === 'boolean' ? { shut: t.shut } : {}) });
+      ...(typeof t.name === 'string' && t.name ? { name: t.name.slice(0, 28) } : {}), ...(typeof t.shut === 'boolean' ? { shut: t.shut } : {}),
+      ...(Number.isInteger(t.mess) && t.mess >= 0 && t.mess <= 9 ? { mess: t.mess } : {}), ...(Number.isInteger(t.tier) && t.tier > 0 && t.tier <= 3 ? { tier: t.tier } : {}), ...(Number.isInteger(t.grass) && t.grass >= 0 && t.grass <= 3 ? { grass: t.grass } : {}), ...(Array.isArray(t.adds) ? { adds: t.adds.filter((a) => a && isAdd(a.k)).slice(0, 40).map((a) => ({ k: a.k, ...(Number.isInteger(a.v) && a.v >= 0 && a.v < 100000 ? { v: a.v } : {}), ...(Number.isFinite(a.w) && a.w >= 0.5 && a.w <= 3.2 ? { w: Math.round(a.w * 100) / 100 } : {}), ...(Number.isFinite(a.h) && a.h >= 0.4 && a.h <= 1.9 ? { h: Math.round(a.h * 100) / 100 } : {}), ...(a.side === 'L' || a.side === 'R' ? { side: a.side } : {}), ...(Number.isFinite(a.at) ? { at: Math.max(0, Math.min(1, a.at)) } : {}) })) } : {}) });
     city.next = Math.max(city.next, t.id + 1);
   }
   // (side streets lead off the main street only)

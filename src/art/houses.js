@@ -3,6 +3,9 @@
 // of blocks, y downwards, the ground along the bottom edge). A house or building is two pictures: its walls in light
 // greys, which the game colours, and over them everything else. Made-up composites: no real house and no real brand.
 
+import { unit } from '../core/random.js';
+import { LOTS } from '../core/lots.js';
+
 export function drawHouses(DRAW, { words, shadow, FRAME, INK, SERIF }) {
   const ALLOY = '#c9cdd0'; const TILE = '#b5563b'; const TILE_B = '#7d5240'; const IRON = '#aeb6ba'; const CHARCOAL = '#5a5c60';
   const GRASS = '#86a766'; const LEAF = '#557f52'; const LEAF_B = '#6f9a5c'; const TIMBER = '#9a6a42'; const PIPE = '#4f6f9a';
@@ -47,16 +50,71 @@ export function drawHouses(DRAW, { words, shadow, FRAME, INK, SERIF }) {
   };
   const shrub = (g, x, base, r, flower) => { for (const [dx, dy, k] of [[-0.8, -0.55, 0.75], [0.1, -0.9, 1], [0.9, -0.55, 0.7], [0, -0.35, 0.9]]) g.disc(x + dx * r, base + dy * r, r * k, dx < 0 ? LEAF_B : LEAF); if (flower) for (const [dx, dy] of [[-0.7, -0.8], [0.2, -1.3], [0.8, -0.7], [0.1, -0.5]]) g.disc(x + dx * r, base + dy * r, r * 0.16, flower); };
   const letterbox = (g, x, base, colour = '#c9453f') => { g.rect(x + 0.045, base - 0.2, 0.025, 0.2, '#7a5a3e'); g.rect(x, base - 0.27, 0.115, 0.085, colour); g.rect(x, base - 0.27, 0.115, 0.02, shadow(0.25)); g.rect(x + 0.025, base - 0.235, 0.065, 0.012, INK); };
-  const pickets = (g, x0, x1, base, h = 0.24) => { for (let x = x0; x < x1 - 0.02; x += 0.075) g.poly([[x, base], [x, base - h + 0.025], [x + 0.019, base - h], [x + 0.038, base - h + 0.025], [x + 0.038, base]], '#f1ecdd'); g.rect(x0, base - h * 0.68, x1 - x0, 0.018, '#d8d0bc'); g.rect(x0, base - h * 0.25, x1 - x0, 0.018, '#d8d0bc'); };
+  const pickets = (g, x0, x1, base, h = 0.24) => { const m = g.mess ?? 0; for (let x = x0; x < x1 - 0.02; x += 0.075) if (!(m >= 4 && ((x * 37) % 1) < 0.14 * (m - 3))) g.poly([[x, base], [x, base - h + 0.025], [x + 0.019, base - h], [x + 0.038, base - h + 0.025], [x + 0.038, base]], '#f1ecdd'); g.rect(x0, base - h * 0.68, x1 - x0, 0.018, '#d8d0bc'); g.rect(x0, base - h * 0.25, x1 - x0, 0.018, '#d8d0bc'); };
   const wire = (g, x0, x1, base, h = 0.24) => { for (let x = x0; x <= x1; x += 0.4) g.rect(x, base - h, 0.022, h, '#d8d4c8'); g.line(x0, base - h + 0.01, x1, base - h + 0.01, '#d8d4c8', 0.016); for (let x = x0; x < x1; x += 0.07) { g.line(x, base - h + 0.02, x + 0.07, base - 0.02, 'rgba(225, 228, 225, 0.55)', 0.004); g.line(x + 0.07, base - h + 0.02, x, base - 0.02, 'rgba(225, 228, 225, 0.55)', 0.004); } };
   const wall = (g, x0, x1, base, h, colour, cap) => { g.rect(x0, base - h, x1 - x0, h, colour); for (let y = base - h + 0.05; y < base; y += 0.05) g.line(x0, y, x1, y, shadow(0.18), 0.006); g.rect(x0, base - h - 0.02, x1 - x0, 0.028, cap); };
-  const lawn = (g, w, h) => { g.rect(0, h - 0.035, w, 0.035, GRASS); for (let x = 0.05; x < w; x += 0.17) g.poly([[x, h - 0.035], [x + 0.02, h - 0.062], [x + 0.04, h - 0.035]], LEAF_B); };
+  const lawn = (g, w, h) => {
+    const m = g.mess ?? 0; const gr = g.grass ?? [0, 0, 1, 2, 3, 3, 3, 3, 3, 3][m]; g.rect(0, h - 0.035, w, 0.035, gr >= 3 ? '#a39a5a' : GRASS);
+    if (gr === 0 && !g.lit) for (let x = 0; x < w; x += 0.22) g.rect(x, h - 0.035, 0.11, 0.035, 'rgba(255,255,255,0.12)');
+    for (let x = 0.05; x < w; x += 0.17) g.poly([[x, h - 0.035], [x + 0.02, h - 0.062 - gr * 0.01], [x + 0.04, h - 0.035]], LEAF_B);
+    // (the lawn as long as it has been left: short, long, then weeds and seed heads)
+    if (gr >= 1 && !g.lit) for (let x = 0.02; x < w; x += 0.075 - gr * 0.012) { const hh = 0.02 + gr * 0.03 * (0.5 + 0.5 * Math.sin(x * 53)); g.poly([[x, h - 0.03], [x + 0.012, h - 0.03 - hh], [x + 0.03, h - 0.03]], gr >= 3 && x % 0.3 < 0.15 ? '#b9ad62' : x % 0.2 < 0.1 ? '#7e9a4e' : '#9bb06a'); if (gr >= 3 && x % 0.45 < 0.075) g.disc(x + 0.012, h - 0.03 - hh, 0.01, '#e9e2b4'); }
+  };
   const hoist = (g, x, base) => { g.rect(x - 0.012, base - 0.72, 0.024, 0.72, '#b7c0c4'); for (const dx of [-0.34, 0.34]) { g.line(x, base - 0.66, x + dx, base - 0.76, '#b7c0c4', 0.018); g.line(x, base - 0.5, x + dx, base - 0.76, '#97a0a6', 0.008); } g.line(x - 0.34, base - 0.76, x + 0.34, base - 0.76, '#97a0a6', 0.006); for (const [dx, w, c] of [[-0.31, 0.11, '#f4f0e4'], [-0.17, 0.09, '#c9695a'], [0.07, 0.13, '#8fb4d0'], [0.23, 0.08, '#e9d58a']]) g.rect(x + dx, base - 0.755, w, 0.17, c); };
   const aerial = (g, x, top, h = 0.34) => { g.line(x, top + h, x, top, '#8d969c', 0.014); for (const [y, w] of [[0.02, 0.16], [0.07, 0.13], [0.12, 0.1]]) g.line(x - w / 2, top + y, x + w / 2, top + y, '#8d969c', 0.01); };
   const tank = (g, x, base, h = 0.5) => { g.rect(x, base - h, 0.34, h, '#aab4b8'); for (let y = base - h + 0.06; y < base; y += 0.07) g.line(x, y, x + 0.34, y, shadow(0.2), 0.01); g.rect(x, base - h, 0.08, h, 'rgba(255, 255, 255, 0.3)'); g.rect(x - 0.015, base - h - 0.03, 0.37, 0.035, '#8d969c'); };
 
+  /**
+   * What neglect does to a house, a little more at each step of the mess (2 to 9): rain streaks, peeling paint, rust and moss,
+   * a sagging gutter, missing tiles, a tarp over the roof, graffiti, soot, then holes in the roof and walls and in the end a roof
+   * fallen in and vines over it all. (Windows are boarded and lawns grown over in standin.js and above.)
+   */
+  const damage = (g, name) => {
+    const m = g.mess ?? 0; if (m < 2 || g.lit || !LOTS[name]) return;
+    const W = LOTS[name][2]; const H = LOTS[name][3]; const u = (k, i) => unit(name + k, i);
+    const roofBot = H * 0.42; const wallTop = H * 0.44; const wallBot = H * 0.88;
+    const along = (k, i, pad = 0.25) => pad + u(k, i) * (W - pad * 2);
+    for (let i = 0; i < m * 3; i++) g.rect(along('st', i), wallTop + u('sy', i) * (wallBot - wallTop) * 0.5, 0.011, 0.1 + u('sl', i) * 0.28, 'rgba(60,50,35,' + (0.1 + 0.015 * m) + ')');
+    if (m >= 3) {
+      g.fleck(name + 'stain', 12 * m, 0, 0.1, W, H * 0.8, 'rgba(70,52,30,0.16)', 0.035);
+      for (let i = 0; i < Math.min(12, m * 2); i++) { const x = along('pp', i); const y = wallTop + u('py', i) * (wallBot - wallTop) * 0.85; const w = 0.06 + u('pw', i) * 0.1; const h = 0.04 + u('ph', i) * 0.07; g.poly([[x, y + h], [x + w * 0.2, y], [x + w, y + h * 0.3], [x + w * 0.8, y + h]], 'rgba(92,70,50,0.45)'); g.poly([[x + 0.012, y + h - 0.012], [x + w * 0.25, y + 0.014], [x + w * 0.8, y + h * 0.4]], 'rgba(238,230,212,0.5)'); }
+    }
+    if (m >= 4) {
+      for (let i = 0; i < m; i++) g.rect(along('ru', i, 0.3), roofBot - 0.03, 0.013, 0.12 + u('rl', i) * 0.22, 'rgba(150,80,40,0.45)');
+      g.fleck(name + 'moss', 24, 0.1, H * 0.14, W - 0.2, roofBot - H * 0.14, 'rgba(60,90,50,0.3)', 0.03);
+      g.line(0.1, roofBot + 0.02, W * 0.5, roofBot + 0.05 + (m - 4) * 0.012, 'rgba(50,50,56,0.65)', 0.016); g.line(W * 0.5, roofBot + 0.05 + (m - 4) * 0.012, W - 0.1, roofBot + 0.02 + (m - 4) * 0.03, 'rgba(50,50,56,0.65)', 0.016);
+    }
+    if (m >= 5) for (let i = 0; i < (m - 3) * 2; i++) { const x = along('mt', i, 0.4); const y = H * 0.16 + u('my', i) * (roofBot - H * 0.2); g.poly([[x, y + 0.05], [x + 0.03, y], [x + 0.14, y], [x + 0.11, y + 0.05]], 'rgba(30,24,24,0.7)'); }
+    if (m >= 6) {
+      // a blue tarp over the worst of the roof, roped down
+      const x = 0.3 + u('tx', 0) * W * 0.35; const w = W * 0.3; g.poly([[x, roofBot - 0.04], [x + w * 0.2, H * 0.17], [x + w * 0.85, H * 0.2], [x + w, roofBot - 0.06]], '#3f6fb0'); g.poly([[x + w * 0.2, H * 0.17], [x + w * 0.85, H * 0.2], [x + w * 0.6, roofBot - 0.05]], 'rgba(255,255,255,0.14)');
+      for (let i = 1; i < 4; i++) g.line(x + (w * i) / 4, H * 0.19, x + (w * i) / 4 - 0.02, roofBot - 0.05, 'rgba(230,235,245,0.55)', 0.007);
+      // graffiti tags on the wall: looped scrawls in a few paint colours
+      for (let i = 0; i < Math.min(5, m - 4); i++) { const x0 = along('gx', i, 0.3); const y0 = wallTop + 0.1 + u('gy', i) * (wallBot - wallTop - 0.25); const c = ['#e43f78', '#2fb6d8', '#f2c23a', '#8cd24a', '#ffffff'][i % 5]; for (let k = 0; k < 6; k++) g.line(x0 + k * 0.035, y0 + (k % 2 ? 0.1 : 0), x0 + (k + 1) * 0.035, y0 + (k % 2 ? 0 : 0.1), c, 0.014); g.line(x0, y0 + 0.13, x0 + 0.22, y0 + 0.12, c, 0.01); }
+    }
+    if (m >= 7) {
+      // soot above a window, and a hole in the roof with the rafters showing
+      const sx = along('so', 0, 0.5); g.disc(sx, wallTop + 0.2, 0.17, 'rgba(18,16,14,0.32)'); g.disc(sx, wallTop + 0.08, 0.11, 'rgba(18,16,14,0.4)');
+      const hx = along('ho', 0, 0.6); g.poly([[hx, roofBot - 0.04], [hx + 0.05, H * 0.2], [hx + 0.34, H * 0.19], [hx + 0.42, roofBot - 0.02]], '#1b1613'); for (let i = 0; i < 4; i++) g.line(hx + 0.05 + i * 0.1, H * 0.2, hx + 0.02 + i * 0.11, roofBot - 0.03, '#6f5138', 0.018);
+    }
+    if (m >= 8) {
+      // a hole in the wall, jagged, and vines climbing it
+      const wx = along('wh', 0, 0.5); g.poly([[wx, wallBot], [wx - 0.02, wallTop + 0.3], [wx + 0.07, wallTop + 0.22], [wx + 0.12, wallTop + 0.34], [wx + 0.2, wallTop + 0.25], [wx + 0.26, wallBot]], '#16130f');
+      for (let i = 0; i < 6; i++) { const x = along('vi', i, 0.2); g.line(x, wallBot, x + (u('vj', i) - 0.5) * 0.2, wallTop + 0.05 + u('vk', i) * 0.3, '#3f6a3a', 0.016); g.disc(x + 0.02, wallTop + 0.1 + u('vk', i) * 0.3, 0.025, '#4f8a44'); }
+    }
+    if (m >= 9) {
+      // the roof has fallen in over half the house
+      const cx = W * (0.28 + 0.2 * u('co', 0)); g.poly([[cx, roofBot], [cx + 0.1, H * 0.2], [cx + W * 0.26, H * 0.25], [cx + W * 0.3, roofBot], [cx + W * 0.18, roofBot + 0.06], [cx + 0.1, roofBot + 0.04]], '#120f0c');
+      for (let i = 0; i < 5; i++) g.line(cx + 0.1 + i * (W * 0.06), H * 0.16 + i * 0.03, cx + 0.2 + i * (W * 0.05), roofBot + 0.06, '#7a5a3e', 0.022);
+    }
+  };
+
   /** A lot in two pictures: walls(g) in pale greys, and rest(g) over them. */
-  const lot = (name, walls, rest) => { DRAW[name] = walls; DRAW[`${name}-trim`] = rest; };
+  const lot = (name, walls, rest) => {
+    DRAW[name] = walls;
+    // (a messy house is stained and streaked)
+    DRAW[`${name}-trim`] = (g) => { rest(g); damage(g, name); };
+  };
 
   // ---- 1950s low-set timber house, with a wing that steps forward (3.8 x 1.75) ----
   lot('house-timber', (g) => { boards(g, 0.22, 0.72, 2.3, 0.78); boards(g, 2.4, 0.74, 1.14, 0.8); g.poly([[2.4, 0.74], [2.97, 0.4], [3.54, 0.74]], '#f3f1ec'); }, (g) => {

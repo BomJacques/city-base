@@ -40,7 +40,7 @@ Press **Play** on the clock to start both. Picking a time, or pausing, moves or 
 
 **Menu, Evolving city: Slow, Steady or Fast** (Off to begin with). Left open, the city builds itself, one small step every 14, 6 or 2 seconds: it starts in the furthest row and comes forward as the far rows fill; new buildings (homes, business, the odd surgery) go up in gaps, then grow wider and taller, tallest towards the middle of the street and taller as the city ages; houses, park things and small buildings fill spaces. Nothing is built while a finger is down, while the page is hidden, or while you are down a side street.
 
-It only ever adds to what it built itself (those blocks are marked in the saved file as `auto`). Everything you built is left alone, and so is any building you have put even one block on, so you can delete or add to what it made and it carries on round you. It stops at 4000 blocks. What it builds is not in Undo: Reset and Erase work as usual. Its rules are in `core/evolve.js`.
+It only ever adds to what it built itself (those blocks are marked in the saved file as `auto`). Everything you built is left alone, and so is any building you have put even one block on, so you can delete or add to what it made and it carries on round you. Houses are the exception: whoever built them, they get added to, their lawns grow and are mown, and tidy and messy spread between neighbours. It stops at 4000 blocks. What it builds is not in Undo: Reset and Erase work as usual. Its rules are in `core/evolve.js`.
 
 ## Photo, film and keeping your city
 
@@ -96,9 +96,12 @@ Five depths, chosen on the strip at the top left (**1** is the front). Everythin
 
 ## Houses, parks and small buildings
 
-Three more rows in the Street tool. One tap puts down the whole thing, front yard and all.
+Three more rows in the Street tool. Parks and small buildings go down whole with one tap, front yard and all. Houses are painted on.
 
-- **Houses** (9): Timber 50s, Fibro 50s, High-set 40s, Triple 60s, Modern 60s, Brick 70s, Upstairs 70s, Queenslander, Duplex 70s. Made-up composites of Australian post-war houses (what they draw on is in `RESEARCH-houses.md`).
+- **Houses** (9 styles): Timber 50s, Fibro 50s, High-set 40s, Triple 60s, Modern 60s, Brick 70s, Upstairs 70s, Queenslander, Duplex 70s. Made-up composites of Australian post-war houses (what they draw on is in `RESEARCH-houses.md`). Pick a style, then tap or drag to paint a house on a part at a time, in half-bay columns: low down for stumps or a deck, the middle for rooms, high up for roof. A roof with no room under it is a verandah (on a deck) or a carport; a room with no roof gets a skillion. Tap high again over a roofed room for an upstairs (two storeys at most). High-set and Queenslander rooms stand on stumps by themselves; Upstairs 70s rooms get their upstairs when roofed. Windows, door, steps, gutters, the lawn, the fence (by the walls: pickets, wire or a low brick wall) and the letterbox are fitted by the game. **Erase** takes a part off. (From Sportsground Street: `src/core/painted.js`, `paintstyles.js`, `art/paintedhouse.js`.)
+- **Draw a house**, at the end of the Houses row, opens the Pen on its three house styles (Timber, Fibro and Brick house): draw round a house and it is built to fit, with its yard.
+- The whole houses (the 9 kinds as one picture) are no longer on the buttons, but the city still builds them by itself, and saved streets keep theirs. On those: **Add to house** puts on an extension, carport, granny flat, shed, lean-to, verandah, tank, trampoline or hoist (or **Add something** chooses one; **Draw an addition** reads a shape drawn beside it). **Tidy or mess** runs from spotless to trashed in ten steps, with rubbish, weeds, boarded windows, rust, a tarp, graffiti and holes, and mows or grows the lawn. Neighbouring houses share a fence. A run-down house can have a punch-up in its yard, and the neighbours or the police come. Each has residents' cars that leave in the morning and come home in the evening. With **Evolving city** on, houses also get added to, lawns grow and are mown, and mess spreads between neighbours.
+- **Yard trees** go on the fence between two houses, overhanging both yards; trees can be layered, one in front of another. **Footpath** has flower pots; houses that are kept up have a porch light, garden lights and (with a verandah) fairy lights at night.
 - **Parks** (7): swings, slippery dip, rocket climber, shelter shed, picnic table, war memorial, garden bed.
 - **Small buildings** (3): corner shop, church hall, servo.
 - A **garden bed** fits the space it is put in: tapped in the gap between two buildings (or houses, or the end of the street) it fills it, from a hand's width to eight bays; in a larger gap it keeps its own size.

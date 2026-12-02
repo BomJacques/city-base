@@ -23,11 +23,14 @@ const SIGNAL = { red: TAIL, amber: { r: 255, g: 180, b: 50 }, green: { r: 80, g:
 const SHADED = { r: 150, g: 152, b: 165 }; // the far wheel of a chair
 const CHEST = 0.165; const NECK = 0.182; const ARM = 0.092; const STAND = (LEG.thigh + LEG.shin) * 0.975;
 /** Wheels of each vehicle, from the top left of its piece facing right: [x, ...], y, and radius. */
-const WHEELS = { 'car-sedan': [[0.4, 1.62], 0.6, 0.135], 'car-ute': [[0.4, 1.67], 0.62, 0.135], 'car-wagon': [[0.4, 1.57], 0.64, 0.135], 'car-van': [[0.42, 1.68], 0.84, 0.135], 'car-taxi': [[0.4, 1.62], 0.72, 0.135], 'car-bus': [[0.68, 3.12], 1.2, 0.18], 'car-bike': [[0.18, 0.72], 0.45, 0.125] };
+const VEHICLES_W = { 'car-sedan': 2, 'car-wagon': 1.95, 'car-ute': 2.05, 'car-van': 2.1 };
+const WHEELS = { 'car-police': [[0.4, 1.62], 0.6, 0.135], 'car-sedan': [[0.4, 1.62], 0.6, 0.135], 'car-ute': [[0.4, 1.67], 0.62, 0.135], 'car-wagon': [[0.4, 1.57], 0.64, 0.135], 'car-van': [[0.42, 1.68], 0.84, 0.135], 'car-taxi': [[0.4, 1.62], 0.72, 0.135], 'car-bus': [[0.68, 3.12], 1.2, 0.18], 'car-bike': [[0.18, 0.72], 0.45, 0.125] };
 /** Where a driver's head and shoulders show: from the top left, facing right. */
 const SEATS = { 'car-sedan': [1.2, 0.345], 'car-ute': [1.42, 0.36], 'car-wagon': [1.2, 0.38], 'car-van': [1.6, 0.43], 'car-taxi': [1.2, 0.455], 'car-bus': [3.76, 0.68] };
 
 export function createMovers() {
+  let bv = null; // the punch-up, if there is one (core/brawl.js)
+  let parked = []; // the cars standing at their houses (core/residents.js)
   let r; let X; let Y; let z; let seen; let sprite;
   let m = null; let world = null; let pace = 1;
   let out = new Map(); let site = { men: [], hoists: [] }; let lampAt = []; let dark = 0;
@@ -79,6 +82,13 @@ export function createMovers() {
     else if (pose === 'sit') { hip = 0.17; lean = -0.1; legNear = [1.42, 0.06]; legFar = [1.3, -0.12]; armNear = [0.25, 1.25]; armFar = [0.2, 1.1]; }
     else if (pose === 'pedal') { hip = pedal.hip; lean = 0.55; legNear = pedal.near; legFar = pedal.far; armNear = [0.85, 1.25]; armFar = [0.75, 1.15]; tilt = -0.3; }
     else if (pose === 'ride') { hip = 0.17; lean = 0.42; legNear = [1.25, 0.15]; legFar = [1.1, 0.05]; armNear = [0.8, 1.35]; armFar = [0.75, 1.25]; tilt = -0.2; }
+    // (a punch-up, and a neighbour on the phone: see core/brawl.js)
+    else if (pose === 'swing') { const k = Math.abs(Math.sin(t * 5.2)); lean = 0.28 + 0.18 * k; armNear = [0.9 + 1.0 * k, 1.3 + 1.1 * k]; armFar = [0.5, 1.15]; tilt = 0.1; legNear = [0.35, -0.05]; legFar = [-0.28, -0.25]; hip = STAND * 0.96; }
+    else if (pose === 'shove') { lean = 0.34 + 0.1 * Math.sin(t * 4); armNear = [1.5, 1.6]; armFar = [1.4, 1.5]; legNear = [0.4, -0.05]; legFar = [-0.3, -0.3]; hip = STAND * 0.95; }
+    else if (pose === 'grapple') { lean = 0.26 + 0.08 * Math.sin(t * 7); armNear = [1.25, 1.9 + 0.2 * Math.sin(t * 6)]; armFar = [1.15, 1.8]; legNear = [0.3, 0]; legFar = [-0.25, -0.2]; hip = STAND * 0.95; }
+    else if (pose === 'stagger') { lean = -0.3; tilt = -0.15; armNear = [-0.7, -0.3 + 0.2 * Math.sin(t * 8)]; armFar = [-0.55, -0.2]; legNear = [-0.35, -0.1]; legFar = [0.3, 0.1]; }
+    else if (pose === 'shout') { lean = 0.08; armNear = [2.6, 2.9 + 0.25 * Math.sin(t * 6)]; armFar = [2.4, 2.7 + 0.25 * Math.sin(t * 6 + 1)]; tilt = -0.2; }
+    else if (pose === 'phone') { lean = 0.05; armNear = [0.7, 2.75]; armFar = [0.3, 1.2]; tilt = -0.12; }
     else if (seat) ({ hip, lean, tilt, near: legNear, far: legFar, armNear, armFar } = seat);
     // (standing and walking, the soles rest on the ground)
     const lift = pose === 'pedal' || pose === 'ride' || pose === 'sit' || seat ? 0 : SOLE;
@@ -194,6 +204,22 @@ export function createMovers() {
     }
     if (dark > 0.02) lamps(v);
   }
+  /** The police car at the kerb, facing the way it is going, its wheels turning and its lights flashing red and blue. */
+  function policeCar(c) {
+    const left = c.x - 1; const h = PIECES['car-police'].h; const y = c.y;
+    r.moving(false); sprite('car-police', left, y, 2, h, undefined, 1, 1, c.dir < 0); r.moving(true);
+    const across = (px) => (c.dir > 0 ? left + px : left + 2 - px);
+    for (const px of WHEELS['car-police'][0]) part('wheel-spin', across(px), y + h - WHEELS['car-police'][1], (c.dir * c.rolled) / 0.135, false);
+    const dark_ = Math.max(dark, 0.45); const a = c.flash ? { r: 255, g: 50, b: 50 } : { r: 70, g: 120, b: 255 }; const b2 = c.flash ? { r: 70, g: 120, b: 255 } : { r: 255, g: 50, b: 50 };
+    halo(across(0.95), y + h + 0.02, 0.9, a, dark_ * 0.8); halo(across(1.15), y + h + 0.02, 0.9, b2, dark_ * 0.8);
+  }
+  /** A resident's car standing at its house, small, with its nose to the street. */
+  function parkedCar(c) {
+    const k = VEHICLES_W[c.kind] ?? 2; const w = 1.25; const h = (PIECES[c.kind].h * w) / PIECES[c.kind].w; r.moving(false);
+    sprite(c.kind, c.x - w / 2, c.carport ? 0.01 : 0.0, w, h, painted(c.kind) ? rgb(PAINTS[c.paint]) : undefined, 1, 1, c.flip); r.moving(true);
+  }
+  /** Someone in a scuffle, a neighbour or an officer: a person in the pose given. */
+  function scuffler(p) { person(p.x, p.y, p.dir, lookOf(p.look), p.pose, { phase: p.phase, t: p.t, alpha: p.alpha, ...(String(p.id).startsWith('o') ? { worker: false } : {}) }); }
   /** A work truck, side on: its body, then its wheels turning. Wheels: from the left, facing right. */
   function truck(q) {
     const { w, h } = PIECES[q.kind]; const left = q.x - w / 2; const y = TRUCKS.kerb;
@@ -296,8 +322,8 @@ export function createMovers() {
 
   return {
     /** Before a frame: what there is, and which part of the street is on screen. */
-    set(motion, world_, pace_, left, right, lamps_ = 0) {
-      m = motion; world = world_; pace = pace_; dark = Math.max(0, Math.min(1, (lamps_ - 0.15) / 0.7));
+    set(motion, world_, pace_, left, right, lamps_ = 0, brawl = null, parked_ = []) {
+      bv = brawl; parked = parked_; m = motion; world = world_; pace = pace_; dark = Math.max(0, Math.min(1, (lamps_ - 0.15) / 0.7));
       out = new Map(); for (const q of folk(m, world, pace, left, right)) out.set(q.id, q);
       site = crew(m, world);
       lampAt = world.crossings.filter((c) => c.lights);
@@ -352,6 +378,8 @@ export function createMovers() {
       for (const p of m.walkers) if (p.y > -0.6 && seen(p.x - 0.4, p.y, 0.8, 0.8)) list.push([p.y, p, pedestrian]);
       for (const b of m.birds) if (b.state === 'sit' && b.on === 'ground' && seen(b.x - 0.3, b.y, 0.6, 0.6)) list.push([b.y, b, bird]);
       if (m.lady && seen(m.lady.x - 0.4, m.lady.y, 0.8, 0.8)) list.push([m.lady.y, m.lady, lady]);
+      for (const c of parked) if (seen(c.x - 0.7, 0, 1.4, 0.6)) list.push([0.02, c, parkedCar]);
+      if (bv) for (const p of [...bv.fighters, ...(bv.neighbour ? [bv.neighbour] : []), ...bv.officers]) if (seen(p.x - 0.5, p.y, 1, 0.9)) list.push([p.y, p, scuffler]);
       if (!list.length) return;
       list.sort((a, b) => b[0] - a[0]);
       r.moving(true); for (const [, q, draw] of list) draw(q); r.moving(false);
@@ -362,6 +390,7 @@ export function createMovers() {
       for (const v of m.vehicles) if (seen(v.x - v.w / 2, LANES[v.lane].y, v.w, 1.5)) list.push([LANES[v.lane].y, v, vehicle]);
       for (const p of m.walkers) if (p.y <= -0.6 && seen(p.x - 0.4, p.y, 0.8, 0.8)) list.push([p.y, p, pedestrian]);
       for (const q of m.trucks) if (seen(q.x - 1.3, TRUCKS.kerb, 2.6, 1.4)) list.push([TRUCKS.kerb, q, truck]);
+      if (bv?.car && seen(bv.car.x - 1.2, bv.car.y, 2.4, 1.2)) list.push([bv.car.y, bv.car, policeCar]);
       list.sort((a, b) => b[0] - a[0]);
       for (const [, q, draw] of list) { if (draw !== vehicle) r.moving(true); draw(q); }
       r.moving(false);

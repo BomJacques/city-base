@@ -7,6 +7,7 @@ import { drawWalls } from './walls.js';
 import { drawMoving } from './moving.js';
 import { drawLights } from './lights.js';
 import { drawHouses } from './houses.js';
+import { drawSuburb } from './suburb.js';
 import { signLines } from '../core/street.js';
 
 const FRAME = '#ece4cf'; const FRAME_SHADE = '#bfb49c'; const INK = '#1b2231';
@@ -16,7 +17,7 @@ const light = (a) => `rgba(255, 244, 214, ${a})`;
 /** lit: paint only the light that would come out of the piece at night: its glass, less whatever stands in front. */
 function painter(c, lit = false) {
   const g = {
-    c,
+    c, lit,
     /** The fill for a pane of glass; paneDone() follows it. */
     paneFill(fill, y, h) { if (!lit) return fill; c.globalCompositeOperation = 'source-over'; return g.grad(0, y, 0, y + h, ['#ffffff', '#f2e6d2', '#d8c4a8']); },
     paneDone() { if (lit) c.globalCompositeOperation = 'destination-out'; },
@@ -38,6 +39,12 @@ function painter(c, lit = false) {
       g.poly([[at + w * 0.3, y], [at + w * 0.36, y], [at + w * 0.01, y + h], [at - w * 0.05, y + h]], 'rgba(214, 232, 230, 0.12)');
       c.restore();
     },
+    /** What a messy house does to a window: cracked glass at 3, boards over it from 4 (in the light pass they stop it shining). */
+    ruin(x, y, w, h) {
+      const m = g.mess ?? 0; if (m < 3 || w < 0.1) return; const u = unit('ruin', Math.round(x * 100), Math.round(y * 100));
+      if (m === 3) { if (u < 0.5) { g.line(x + w * 0.3, y + h * 0.1, x + w * 0.5, y + h * 0.5, 'rgba(255,255,255,0.8)', 0.008); g.line(x + w * 0.5, y + h * 0.5, x + w * 0.8, y + h * 0.4, 'rgba(255,255,255,0.8)', 0.006); g.line(x + w * 0.5, y + h * 0.5, x + w * 0.4, y + h * 0.9, 'rgba(255,255,255,0.8)', 0.006); } return; }
+      if (u < (m === 4 ? 0.7 : m >= 7 ? 1 : 0.9)) for (const [a, b] of [[0.18, 0.1], [0.5, -0.08], [0.78, 0.06]]) { g.poly([[x - 0.02, y + h * a], [x + w + 0.02, y + h * (a + b)], [x + w + 0.02, y + h * (a + b) + h * 0.16], [x - 0.02, y + h * a + h * 0.16]], '#8a7a5a'); g.line(x - 0.02, y + h * a + 0.004, x + w + 0.02, y + h * (a + b) + 0.004, 'rgba(255,255,255,0.25)', 0.006); }
+    },
     /** A framed window with its shadow thrown down and to the right. */
     window(x, y, w, h, { frame = FRAME, rim = 0.026, across = 1, down = 1, seed = 0 } = {}) {
       g.rect(x + 0.035, y + 0.035, w, h, shadow(0.34));
@@ -46,6 +53,7 @@ function painter(c, lit = false) {
       g.rect(x + rim, y + rim, w - rim * 2, 0.022, shadow(0.45)); g.rect(x + rim, y + rim, 0.018, h - rim * 2, shadow(0.35));
       for (let i = 1; i <= across; i++) g.rect(x + (w * i) / (across + 1) - 0.009, y, 0.018, h, frame);
       for (let i = 1; i <= down; i++) g.rect(x, y + (h * i) / (down + 1) - 0.009, w, 0.018, frame);
+      g.ruin(x, y, w, h);
     },
     sill(x, y, w, colour = FRAME) { g.rect(x + 0.025, y + 0.035, w, 0.032, shadow(0.3)); g.rect(x, y, w, 0.045, colour); g.rect(x, y + 0.033, w, 0.012, FRAME_SHADE); },
   };
@@ -876,6 +884,8 @@ const DRAW = {
     // the dropped kerb: the slope down to the gutter, with its dark edge
     g.line(0.15, 0.4, 0, 0.56, 'rgba(110, 100, 90, 0.45)', 0.012); g.line(1.05, 0.4, 1.2, 0.56, 'rgba(110, 100, 90, 0.45)', 0.012);
     g.rect(0, 0.54, 1.2, 0.02, '#4a4650'); g.fleck('drive', 60, 0.15, 0.02, 0.9, 0.38, 'rgba(70, 58, 60, 0.2)');
+    // (a drive that has been let go: oil, cracks, then weeds through the slab, and in the end broken up)
+    const m = g.mess ?? 0; if (m >= 2) { for (let i = 0; i < m; i++) { const x = 0.2 + unit('dcrack', i) * 0.8; g.line(x, 0.02, x + (unit('dc2', i) - 0.5) * 0.2, 0.2 + unit('dc3', i) * 0.18, 'rgba(50, 44, 40, 0.6)', 0.008); } if (m >= 3) g.disc(0.5, 0.22, 0.12, 'rgba(30, 26, 30, 0.3)'); if (m >= 4) for (let i = 0; i < m * 2; i++) { const x = 0.16 + unit('dw', i) * 0.88; const y = 0.04 + unit('dwy', i) * 0.34; g.poly([[x, y + 0.05], [x + 0.012, y - 0.03 - unit('dwh', i) * 0.05], [x + 0.03, y + 0.05]], i % 2 ? '#8fa75a' : '#a39a5a'); } if (m >= 7) g.poly([[0.5, 0.12], [0.62, 0.08], [0.7, 0.2], [0.52, 0.26]], 'rgba(40, 32, 26, 0.75)'); }
   },
   kerb(g) { g.rect(0, 0, 1, 0.05, '#e4dac2'); g.rect(0, 0.05, 1, 0.09, '#8b8179'); g.rect(0, 0.12, 1, 0.02, '#3d3944'); g.rect(0, 0, 0.01, 0.12, '#6d6560'); },
   road(g) { g.rect(0, 0, 2, 1.5, g.grad(0, 0, 0, 1.5, ['#585560', '#3a3946', '#262735'])); g.fleck('road', 420, 0, 0, 2, 1.5, 'rgba(200, 188, 180, 0.15)', 0.012); g.rect(0.25, 0.72, 0.9, 0.055, '#d9cfae'); g.rect(0, 0, 2, 0.05, shadow(0.45)); },
@@ -985,6 +995,12 @@ const car = (g, w, h, cab, bed = false) => {
   g.rect(0.015, base - 0.17, 0.05, 0.06, '#b23a30'); g.rect(w - 0.06, base - 0.15, 0.05, 0.055, '#f4e2a0'); wheel(g, 0.4, base + 0.01); wheel(g, w - 0.38, base + 0.01);
 };
 DRAW['car-sedan'] = (g) => car(g, 2, 0.72, [[0.46, 0.36], [0.64, 0.08], [1.3, 0.08], [1.55, 0.36]]);
+// the police car: white with a blue band, a light bar on the roof and a badge on the door
+DRAW['car-police'] = (g) => {
+  car(g, 2, 0.72, [[0.46, 0.36], [0.64, 0.08], [1.3, 0.08], [1.55, 0.36]]);
+  g.rect(0.04, 0.37, 1.92, 0.07, '#2f5d9a'); g.rect(0.04, 0.37, 1.92, 0.012, '#8fb4e8'); g.rect(0.78, 0.02, 0.4, 0.07, '#23252b'); g.rect(0.78, 0.02, 0.2, 0.06, '#e0483e'); g.rect(0.98, 0.02, 0.2, 0.06, '#4a7be0');
+  words(g, 'POLICE', 1.12, 0.31, 0.055, '#1f3a68', 0.3, 800);
+};
 DRAW['car-ute'] = (g) => car(g, 2.05, 0.74, [[0.98, 0.38], [1.07, 0.08], [1.52, 0.08], [1.74, 0.38]], true);
 DRAW['car-wagon'] = (g) => car(g, 1.95, 0.76, [[0.1, 0.4], [0.17, 0.08], [1.3, 0.08], [1.55, 0.4]]);
 
@@ -998,6 +1014,7 @@ DRAW['sign-hospital'] = (g) => {
 drawStreet(DRAW, { words, board, shadow, light, FRAME, FRAME_SHADE, INK, SERIF, LETTERING });
 // houses with their front yards, park things and small buildings
 drawHouses(DRAW, { words, shadow, FRAME, INK, SERIF });
+drawSuburb(DRAW, { shadow, FRAME, INK });
 // hoods and screens, services, roof things and wear
 drawWalls(DRAW, { shadow, light, INK });
 // people, birds, wheels, lamps and the building site (last, since it turns some of the vehicles round)

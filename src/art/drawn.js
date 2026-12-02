@@ -4,6 +4,7 @@ import { PIECES } from '../core/pieces.js';
 import { paintPiece } from './standin.js';
 import { dist, lengthOf, box, across, inPart, heights, roofBelow, signedArea } from '../core/shapes.js';
 import { paintSketched } from './sketched.js';
+import { paintPainted } from './paintedhouse.js';
 
 export const DRAWN_STYLES = [
   { name: 'Timber', wall: 'boards', roof: 'tin', colours: ['#e6d9b5', '#a8bfa8', '#9fb9c6', '#d99a86'], roofs: ['#9a4a3c', '#8f9a9e', '#4d6f66', '#9a4a3c'], windows: ['win-french', 'win-shutter', 'win-sash'], door: 'gnd-door', shop: 'gnd-shop-split' },
@@ -38,7 +39,7 @@ const planned = new WeakMap();
 /** Its box, its sort, the details in it and whatever runs along it. */
 export function plan(b) {
   const had = planned.get(b); if (had) return had;
-  if (b.family === 'sketch') { const q = box(b.parts.flat()); const flat = { ...q, w: q.x1 - q.x0, h: q.y1 - q.y0, sort: 'sketch', details: [], runs: [] }; planned.set(b, flat); return flat; }
+  if (b.family === 'sketch' || b.family === 'paint') { const q = box(b.parts.flat()); const flat = { ...q, w: q.x1 - q.x0, h: q.y1 - q.y0, sort: 'sketch', details: [], runs: [] }; planned.set(b, flat); return flat; }
   const s = DRAWN_STYLES[b.style]; const q = box(b.parts.flat()); const w = q.x1 - q.x0; const h = q.y1 - q.y0;
   const sort = b.round && b.parts.length === 1 ? (w < 1.9 ? 'oculus' : 'rotunda') : h / w > 2.1 ? 'tower' : w / h > 1.55 ? 'long' : 'house';
   const details = []; const runs = []; const parts = b.parts;
@@ -95,6 +96,7 @@ export function plan(b) {
  *  given, is told where each window and front goes. */
 export function paintBuilding(c, b, k, ox, oy, others, stumps = true, note = null) {
   if (b.family === 'sketch') return paintSketched(c, b, k, ox, oy, others, stumps, note);
+  if (b.family === 'paint') return paintPainted(c, b, k, ox, oy, note);
   const s = DRAWN_STYLES[b.style]; const wall = s.colours[b.colour]; const p = plan(b);
   const X = (x) => (x - ox) * k; const Y = (y) => (oy - y) * k;
   const rect = (x, y, w, h, colour) => { c.fillStyle = colour; c.fillRect(X(x), Y(y + h), w * k, h * k); };

@@ -3,6 +3,8 @@
 // the game, and over them the rest (roof, windows, stairs, fence and garden). What they are based on is in
 // RESEARCH-houses.md; none copies a real house. No drawing and no browser here.
 
+import { addedWidth } from './adds.js';
+
 const CREAM = '#efe3bf'; const OFF = '#f1eee2'; const PRIMROSE = '#efd88a'; const MINT = '#bcd8c0'; const SKY = '#afcbdd'; const PINK = '#e3b7a8'; const SAGE = '#a3b595'; const FIBRO = '#c2c3ba';
 const CREAM_BRICK = '#dcbf8a'; const RED_BRICK = '#ab5844'; const BROWN_BRICK = '#8a5c46';
 
@@ -35,10 +37,13 @@ export const lotColours = (kind) => LOTS[kind]?.[5] ?? null;
 export const lotHolds = (kind) => LOTS[kind]?.[4] ?? 0;
 export const lotWide = (kind) => LOTS[kind]?.[2] ?? 0;
 /** How wide a placed lot is: its own width where it was fitted to a space (a garden bed), else its kind's. */
-export const widthOf = (t) => t.w ?? lotWide(t.kind);
+export const widthOf = (t) => (t.w ?? lotWide(t.kind)) + addedWidth(t);
+/** How wide the house itself is, without what has been added to its sides. */
+export const bodyWide = (t) => t.w ?? lotWide(t.kind);
 /** Vehicles standing at a house, drawn from the vehicles' own pictures: [piece, from the left, up from the ground, wide],
  *  in blocks, for the house the way it is drawn. */
-export const PARKED = { 'house-modern': [['car-sedan', 3.08, 0.01, 1.16]] };
+// (the cars that live at a house are not part of it: they come and go, see residents.js)
+export const PARKED = {};
 /** The driveway of a house: where it crosses the footpath to the street, [from the left, wide], in blocks, for the house
  *  the way it is drawn (at its garage or carport where it has one, else beside the house). */
 export const DRIVES = {

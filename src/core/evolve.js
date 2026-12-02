@@ -2,10 +2,15 @@
 // and comes forward as they fill; new buildings go up in gaps, then grow wider and taller, taller towards the middle and
 // as the city matures; houses, park things and small buildings fill spaces between. It only ever adds to what it built
 // itself (its blocks are marked `auto`): a building that has anything of yours in it is left alone, and so is everything
-// you built, so you can delete or add to what it made, and it will go round. No drawing and no browser here.
-import { WIDTH, HEIGHT, LAYERS, addBlock, cellAt, joined, coversColumn, coversLot } from './city.js';
+// you built, so you can delete or add to what it made, and it will go round.
+// The houses change too, now and then, whoever built them: people add to them (a shed, a carport, a verandah), lawns grow
+// and are mown, and tidy and messy spread, a house taking after its neighbours (a run-down one drags the next doors down
+// faster than a tidy one lifts them). No drawing and no browser here.
+import { WIDTH, HEIGHT, LAYERS, addBlock, cellAt, joined, coversColumn, coversLot, setStreet } from './city.js';
 import { LOTS, isLot, lotWide, widthOf } from './lots.js';
 import { addThing, lotBlocked, thingsOn } from './street.js';
+import { ADDS, messOf, grassOf, MESS_MOST } from './adds.js';
+import { addToHouse, isHouse } from './house.js';
 import { unit } from './random.js';
 
 /** Seconds between one thing being built and the next, for each pace. */
@@ -23,6 +28,55 @@ const PARKS = Object.keys(LOTS).filter((k) => LOTS[k][0] === 'park' && k !== 'pa
 const PLACES = Object.keys(LOTS).filter((k) => LOTS[k][0] === 'place');
 
 const roll = (city, ...parts) => unit('evolve', city.next, ...parts);
+// ---- the houses ----
+/** How far along the street a neighbour counts, in bays. */
+const NEAR = 8;
+const housesOn = (city, layer) => thingsOn(city, layer).filter(isHouse);
+/** Mess spreads: a house moves one step towards the average of the houses near it. */
+function spread(city, layer) {
+  const houses = housesOn(city, layer); if (houses.length < 2) return [];
+  const t = houses[Math.floor(homeRoll(city, 'who', layer) * houses.length)];
+  const near = houses.filter((o) => o !== t && Math.abs(o.x - t.x) < NEAR);
+  if (!near.length) return [];
+  const avg = near.reduce((n, o) => n + messOf(o), 0) / near.length; const here = messOf(t); const worst = Math.max(...near.map(messOf));
+  // (the worst house near counts for more going down than the best does going up)
+  const pull = avg * 0.6 + worst * 0.4 > here + 0.5 ? 1 : avg < here - 0.9 && homeRoll(city, 'lift', layer) < 0.6 ? -1 : 0;
+  if (!pull || (pull > 0 && homeRoll(city, 'slip', layer) > 0.7)) return [];
+  return [setStreet(city, t.id, { ...t, mess: Math.max(0, Math.min(MESS_MOST, here + pull)) })];
+}
+/** Someone adds to a house: a messier house gets a shed or a lean-to, a tidy one a verandah or a granny flat. */
+function add(city, layer) {
+  const houses = housesOn(city, layer); if (!houses.length) return [];
+  const t = houses[Math.floor(homeRoll(city, 'adder', layer) * houses.length)]; const m = messOf(t);
+  // (a house in good order gets a proper extension, a carport or a granny flat; one that has been let go gets tin sheds and lean-tos)
+  const list = m >= 3 ? ['add-shed', 'add-leanto', 'add-tank', 'add-shed', 'add-leanto'] : ['add-extension', 'add-extension', 'add-extension', 'add-carport', 'add-carport', 'add-granny', 'add-verandah', 'add-shed', 'add-tank', 'add-trampoline', 'add-hoist'];
+  const kind = list[Math.floor(homeRoll(city, 'kind', layer) * list.length)];
+  // (a verandah or yard thing already there would be taken off: leave it)
+  if ((t.adds ?? []).some((a) => a.k === kind) && ADDS[kind][1] !== 'side') return [];
+  // (restraint: the more a house already has, the less likely it gets more, and a house with a lot on it is left to settle)
+  const have = (t.adds ?? []).length; if (homeRoll(city, 'enough', layer) < Math.min(0.92, have * 0.14)) return [];
+  const side = homeRoll(city, 'side', layer) < 0.5 ? -1 : 1;
+  return addToHouse(city, kind, t.x + side * Math.max(0.2, widthOf(t) / 2 - 0.3), 0.5, layer).changes;
+}
+/** Lawns: where the house is kept up the lawn is mown when it gets long; where it is not, it grows. */
+function lawns(city, layer) {
+  const houses = housesOn(city, layer); if (!houses.length) return [];
+  const t = houses[Math.floor(homeRoll(city, 'lawn', layer) * houses.length)]; const g = grassOf(t); const m = messOf(t);
+  // (a kept-up lawn grows a little and is mown again; a neglected one only grows)
+  if (m <= 2) return g >= 2 ? [setStreet(city, t.id, { ...t, grass: 0 })] : homeRoll(city, 'grow', layer) < 0.5 ? [setStreet(city, t.id, { ...t, grass: g + 1 })] : [];
+  return g < 3 && homeRoll(city, 'grow', layer) < 0.7 ? [setStreet(city, t.id, { ...t, grass: g + 1 })] : [];
+}
+const homeRoll = (city, ...parts) => unit('evolvehome', city.next, city.settings.age ?? 0, ...parts);
+/** Now and then a step for the houses instead of the buildings: changes, or none. */
+function homeStep(city) {
+  const layers = [...new Set([...city.street.values()].filter(isHouse).map((t) => t.layer))].sort();
+  if (!layers.length || homeRoll(city, 'homes') > 0.4) return [];
+  const layer = layers[Math.floor(homeRoll(city, 'which') * layers.length)];
+  const order = [['spread', 3, spread], ['add', 4, add], ['lawns', 1.2, lawns]].map(([name, weight, fn]) => [-Math.log(homeRoll(city, name, layer) + 1e-9) / weight, fn]).sort((a, b) => a[0] - b[0]);
+  for (const [, fn] of order) { const changes = fn(city, layer); if (changes.length) return changes; }
+  return [];
+}
+
 const middle = (x) => 1 - Math.abs(x - WIDTH / 2) / (WIDTH / 2);
 
 /** Whether a bay of a layer has nothing at the ground: no block, lot, drawn building or side street. */
@@ -107,8 +161,9 @@ function lot(city, layer) {
  * same moment give the same step.
  */
 export function evolveStep(city) {
-  if (city.cells.size >= EVOLVE_MOST) return [];
   age = city.settings.age = (city.settings.age ?? 0) + 1;
+  const home = homeStep(city); if (home.length) return home;
+  if (city.cells.size >= EVOLVE_MOST) return [];
   own = 0; for (const c of city.cells.values()) if (c.auto) own++;
   // (the older the city, the more of the ground it fills, so that it does not come to a stop)
   const more = 0.4 * Math.min(1, Math.max(own, age) / 1500);

@@ -16,9 +16,10 @@ const things = (city) => [...city.street.values()];
 const only = (city, kind) => things(city).find((t) => t.kind === kind);
 
 test('every lot is on the Street tool, in its own row, with a short name and its pictures', () => {
+  // (houses are painted on, a part at a time, from the Houses row: the whole houses are kept as kinds, off the buttons)
   for (const [id, name] of LOT_GROUPS) assert.ok(GROUPS.some((g) => g.id === id && g.name === name && g.items.length));
   for (const [kind, [group, name, w, h]] of Object.entries(LOTS)) {
-    assert.ok(isKind(kind)); assert.equal(groupOf(kind), group); assert.equal(kindName(kind), name); assert.ok(name.length <= 12, `${name} fits its button`);
+    assert.ok(isKind(kind)); assert.equal(groupOf(kind), group === 'house' ? 'houselots' : group); assert.equal(kindName(kind), name); assert.ok(name.length <= 12, `${name} fits its button`);
     assert.deepEqual([PIECES[kind].w, PIECES[kind].h, PIECES[kind].own], [w, h, true]);
     assert.equal(!!PIECES[trimOf(kind)], !!lotColours(kind), `${kind}: coloured things are in two pictures`);
     if (lotColours(kind)) assert.equal(lotOfTrim(trimOf(kind)), kind);

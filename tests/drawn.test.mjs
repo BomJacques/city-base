@@ -87,5 +87,5 @@ test('Pen buildings take turns at colour, never join, change on a tap and are sa
   const circle = addSketch(city, lasso(ring(30, 6, 2), 'crisp', false), { style: 2, level: 'crisp', raw: ring(30, 6, 2) }).id;
   retidy(city, circle, 'tidy'); assert.equal(city.drawn.get(circle).round, false);
   const data = JSON.parse(JSON.stringify(toData(city))); assert.deepEqual(toData(fromData(data)), toData(city));
-  data.drawn.find((b) => b.id === circle).style = 3; assert.equal(fromData(data).drawn.size, 5);
+  data.drawn.find((b) => b.id === circle).style = 6; assert.equal(fromData(data).drawn.size, 5);
 });

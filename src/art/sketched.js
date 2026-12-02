@@ -5,14 +5,19 @@ import { PIECES } from '../core/pieces.js';
 import { paintPiece } from './standin.js';
 import { dist, box, across, heights } from '../core/shapes.js';
 
+// (the first three are city buildings; the last three are houses: the outline drawn is the house, walls filled in, its roof
+//  along the top lines, with the windows and doors of the houses of the street fitted to it)
 export const SKETCH_STYLES = [
   { name: 'Brick', colours: ['#b4674c', '#c49058', '#d9c8a2'], wall: 'wall-brick', windows: ['win-sash', 'win-arch', 'win-tall', 'win-round', 'win-shutter'], crown: 'win-arch', ground: ['gnd-shop', 'gnd-door', 'gnd-shop-blind', 'gnd-shop-split'], awning: '#8a3d3c' },
   { name: 'Flats', colours: ['#ddcca6', '#cf957b', '#a9bba4'], wall: 'wall-flats', windows: ['win-slider', 'win-louvre', 'win-pair', 'win-balcony', 'win-small'], crown: 'win-small', ground: ['gnd-garage', 'gnd-flat-door', 'gnd-flat-window'], awning: null },
   { name: 'Office', colours: ['#a9a699', '#8697a1', '#c3ad8a'], wall: 'wall-office', windows: ['win-curtain', 'win-ribbon', 'win-grid', 'win-fins', 'win-punched'], crown: 'win-deco', ground: ['gnd-lobby', 'gnd-office-door', 'gnd-podium'], awning: null },
+  { name: 'Timber house', house: true, colours: ['#efe3bf', '#bcd8c0', '#afcbdd'], wall: 'wall-board', windows: ['win-slider', 'win-pair', 'win-sash', 'win-small', 'win-shutter'], crown: 'win-small', ground: ['win-slider', 'gnd-house-door', 'win-pair'], roof: '#9c4438' },
+  { name: 'Fibro house', house: true, colours: ['#c2c3ba', '#e3b7a8', '#efd88a'], wall: 'wall-fibro', windows: ['win-slider', 'win-louvre', 'win-pair', 'win-small', 'win-sash'], crown: 'win-small', ground: ['win-louvre', 'gnd-house-door', 'win-slider'], roof: '#aeb6ba' },
+  { name: 'Brick house', house: true, colours: ['#ab5844', '#dcbf8a', '#8a5c46'], wall: 'wall-brick', windows: ['win-sash', 'win-pair', 'win-slider', 'win-arch', 'win-small'], crown: 'win-arch', ground: ['win-sash', 'gnd-house-door', 'win-pair'], roof: '#7d5240' },
 ];
 
 const kept = new Map();
-function piece(name, tint) {
+export function piece(name, tint) {
   const id = `${name}|${tint ?? ''}`; if (kept.has(id)) return kept.get(id);
   const p = PIECES[name]; const one = document.createElement('canvas'); one.width = Math.round(p.w * 320); one.height = Math.round(p.h * 320);
   const o = one.getContext('2d'); o.scale(one.width / p.w, one.height / p.h); paintPiece(o, name);
@@ -22,7 +27,7 @@ function piece(name, tint) {
   }
   kept.set(id, one); return one;
 }
-const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); return `#${[16, 8, 0].map((s) => Math.max(0, Math.min(255, Math.round(((n >> s) & 255) * k))).toString(16).padStart(2, '0')).join('')}`; };
+export const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); return `#${[16, 8, 0].map((s) => Math.max(0, Math.min(255, Math.round(((n >> s) & 255) * k))).toString(16).padStart(2, '0')).join('')}`; };
 const overlap = (A, B) => A.flatMap(([a, b]) => B.map(([p, q]) => [Math.max(a, p), Math.min(b, q)]).filter(([m, n]) => n > m));
 
 /** Paints one into a context, k pixels to a floor, with the world point (ox, oy) at its top left. */
@@ -72,7 +77,7 @@ export function paintSketched(c, b, k, ox, oy, others, stumps = true, note = nul
     }
     // a round window where only a little room is left under a curve
     if (!spaces.some(([a, e]) => e - a >= 0.78)) for (const [a, e] of room(floor, 0.25, 0.65)) if (e - a > 0.55 && floor > 0) put('win-round', (a + e) / 2 - 0.45, floor, 0.9, 0.9);
-    if (floor > 0 && b.style !== 2) for (const [a, e] of across(parts, floor + 0.01)) { c.fillStyle = shade(wall, 1.2); c.fillRect(X(a), Y(floor + 0.035), (e - a) * k, 0.035 * k); c.fillStyle = 'rgba(22, 28, 58, 0.22)'; c.fillRect(X(a), Y(floor), (e - a) * k, 0.025 * k); }
+    if (floor > 0 && !s.roof && b.style !== 2) for (const [a, e] of across(parts, floor + 0.01)) { c.fillStyle = shade(wall, 1.2); c.fillRect(X(a), Y(floor + 0.035), (e - a) * k, 0.035 * k); c.fillStyle = 'rgba(22, 28, 58, 0.22)'; c.fillRect(X(a), Y(floor), (e - a) * k, 0.025 * k); }
   }
   // parapet and edges follow the line that was drawn, each run of it in one go
   c.lineCap = 'butt'; c.lineJoin = 'round';
@@ -95,7 +100,10 @@ export function paintSketched(c, b, k, ox, oy, others, stumps = true, note = nul
     if (r.f === 'left') trace(r.line, shade(wall, 1.3), 0.09);
     if (r.f === 'under') trace(r.line, '#3a3644', 0.22);
   }
-  for (const r of runs) if (r.f === 'top') { trace(r.line, 'rgba(22, 28, 58, 0.3)', 0.46); trace(r.line, shade(wall, 0.9), 0.36); trace(r.line, shade(wall, 1.28), 0.14); }
+  for (const r of runs) if (r.f === 'top') {
+    if (s.roof) { trace(r.line, 'rgba(22, 28, 58, 0.3)', 0.5); trace(r.line, s.roof, 0.4); trace(r.line, shade(s.roof, 1.3), 0.07); trace(r.line, '#efe8d8', 0.03); }
+    else { trace(r.line, 'rgba(22, 28, 58, 0.3)', 0.46); trace(r.line, shade(wall, 0.9), 0.36); trace(r.line, shade(wall, 1.28), 0.14); }
+  }
   c.restore();
   c.strokeStyle = shade(wall, 0.55); c.lineWidth = Math.max(1, k * 0.018); c.stroke(shape);
 }
