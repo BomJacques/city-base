@@ -457,3 +457,4 @@ Reference photos and their licences are listed in [REFERENCES.md](REFERENCES.md)
 4. **Edges:** I read your note about the auto-built scaffolding as: edges come from shapes, fine lines only on small detail, and every repeating part is a paintable tile.
 5. **Ladders** arrive with the scaffolding in Phase 1; steel fire stairs are Later.
 6. **iPad model** was not asked: a recent one is assumed until the Phase 1 speed check.
+- Evolving city: first version done on 2 December (core/evolve.js, menu Evolving city). Later ideas: it could also lay trees, cars, bus stops and shops along the front street; side streets of its own; districts with their own character (a market end, a quiet end); a sped-up film of the city growing; seasons or years; marking what it made in a faint colour while you decide what to keep.

@@ -30,7 +30,13 @@ People do more than walk (`core/interact.js`): they sit on benches and at café 
 
 Three songs in `music/` play behind the street and set the pace of the day. **Industrial Park** is the day (7 am to 5 pm), **Remembering an Oval** is the evening (sunset and dusk, 5 to 9 pm), and **Black Sol** is the night through to the dawn (9 pm to 7 am), so the sky follows the music and the day goes round again when the songs do. A whole day is about nine and a half minutes.
 
-Press **Play** on the clock to start both. Picking a time, or pausing, moves or stops the music with it. **Music: Off** in the menu (or the Music button in full screen) keeps the day going without it, at the older pace of four minutes a day. A film carries the music where the browser allows it. The songs are not part of the single page file: keep the `music/` folder beside it (the packaged site has it already). The songs are the maker's own; see the note in ROADMAP before publishing the site.
+Press **Play** on the clock to start both. Picking a time, or pausing, moves or stops the music with it. **Music: Off** in the menu (or the Music button in full screen) keeps the day going without it, at the older pace of four minutes a day. A film carries the music where the browser allows it. The songs are not part of the single page file: keep the `music/` folder beside it (the packaged site has it already). All the music is written and recorded by Bom Jacques; the menu says so, with a link to the artist on Spotify (https://open.spotify.com/artist/550iY30iunGOc2KTG2Cma7).
+
+## Evolving city
+
+**Menu, Evolving city: Slow, Steady or Fast** (Off to begin with). Left open, the city builds itself, one small step every 14, 6 or 2 seconds: it starts in the furthest row and comes forward as the far rows fill; new buildings (homes, business, the odd surgery) go up in gaps, then grow wider and taller, tallest towards the middle of the street and taller as the city ages; houses, park things and small buildings fill spaces. Nothing is built while a finger is down, while the page is hidden, or while you are down a side street.
+
+It only ever adds to what it built itself (those blocks are marked in the saved file as `auto`). Everything you built is left alone, and so is any building you have put even one block on, so you can delete or add to what it made and it carries on round you. It stops at 4000 blocks. What it builds is not in Undo: Reset and Erase work as usual. Its rules are in `core/evolve.js`.
 
 ## Photo, film and keeping your city
 

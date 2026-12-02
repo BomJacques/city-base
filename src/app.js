@@ -35,6 +35,7 @@ import { HOLDS } from './core/dwell.js';
 import { PACES, createMotion, worldOf, step as stepMotion, noticed, folk, crew } from './core/motion.js';
 import { createMovers } from './render/moving.js';
 import { createMusic } from './music.js';
+import { evolveStep, EVOLVE_PACES, EVOLVE_NAMES } from './core/evolve.js';
 import { DAY_SECONDS } from './core/musicday.js';
 import { daylight, closedAt, wrapHour, clockText, CHOICES, MORNING, HOUR_TAKES } from './core/daylight.js';
 import { createNight } from './render/night.js';
@@ -132,7 +133,8 @@ app.innerHTML = `
   <div class="menu" data-testid="menu-panel" hidden>
     <fieldset class="eyes"><legend>Eye gaze</legend><div class="seg">${GAZE_MODES.map(([v, n]) => `<button data-gaze="${v}" data-testid="gaze-${v}">${n}</button>`).join('')}</div><p>For a Tobii or other eye gaze device: big buttons and no dragging. <span data-testid="gaze-seen"></span></p></fieldset>
     <fieldset class="eyes hold"><legend>How long to hold</legend><div class="seg">${Object.keys(HOLDS).map((v) => `<button data-hold="${v}" data-testid="hold-${v}">${v[0].toUpperCase()}${v.slice(1)} (${HOLDS[v] / 1000} s)</button>`).join('')}</div></fieldset>
-    <fieldset><legend>Music</legend><div class="seg"><button data-music="on" data-testid="music-on">On</button><button data-music="off" data-testid="music-off">Off</button></div><p>Three songs set the pace of the day: morning to late afternoon, then sunset, then night to the dawn. Press Play on the clock. A whole day takes about ${Math.round(DAY_SECONDS / 60)} minutes with the music, and less without.</p></fieldset>
+    <fieldset><legend>Music</legend><div class="seg"><button data-music="on" data-testid="music-on">On</button><button data-music="off" data-testid="music-off">Off</button></div><p>Three songs set the pace of the day: morning to late afternoon, then sunset, then night to the dawn. Press Play on the clock. A whole day takes about ${Math.round(DAY_SECONDS / 60)} minutes with the music, and less without.</p><p class="credit" data-testid="music-credit">All music written and recorded by Bom Jacques. <a href="https://open.spotify.com/artist/550iY30iunGOc2KTG2Cma7" target="_blank" rel="noopener noreferrer" data-testid="spotify">Listen on Spotify</a></p></fieldset>
+    <fieldset><legend>Evolving city</legend><div class="seg">${EVOLVE_NAMES.map(([v, n]) => `<button data-evolve="${v}" data-testid="evolve-${v}">${n}</button>`).join('')}</div><p>Left open, the city builds itself: it starts in the far rows and comes forward, with new buildings, houses and parks, growing wider and taller, tallest towards the middle. It only adds to what it built itself, so what you build is left alone. Delete or add to anything.</p></fieldset>
     <fieldset class="share"><legend>Keep and share</legend>
       <button class="row" data-testid="photo">Take a photo of the view</button>
       <button class="row" data-testid="record">Record a short film</button>
@@ -182,7 +184,7 @@ const el = (id) => $(`[data-testid="${id}"]`);
 const canvas = el('view'); const stage = $('.stage');
 
 // ---- what is kept ----
-const ui = { tool: 'build', style: 'home', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', blur: 'off', blurFar: 'off', hour: MORNING, music: 'on', group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
+const ui = { tool: 'build', style: 'home', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', blur: 'off', blurFar: 'off', hour: MORNING, music: 'on', evolve: 'off', group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
 let resting = false; // eye gaze: nothing but Wake can be chosen
 const pages = {}; // eye gaze: which page of each row of the palette is showing
 const gazing = () => ui.gaze !== 'off';
@@ -215,6 +217,7 @@ function load() {
     if (Object.hasOwn(FAR_BLUR, data.ui?.blurFar)) ui.blurFar = data.ui.blurFar;
     if (Number.isFinite(data.ui?.hour) && data.ui.hour >= 0 && data.ui.hour < 24) ui.hour = data.ui.hour;
     if (data.ui?.music === 'on' || data.ui?.music === 'off') ui.music = data.ui.music;
+    if (data.ui?.evolve === 'off' || Object.hasOwn(EVOLVE_PACES, data.ui?.evolve)) ui.evolve = data.ui.evolve;
     if (GROUPS.some((g) => g.id === data.ui?.group)) ui.group = data.ui.group;
     for (const g of GROUPS) { const k = data.ui?.picks?.[g.id]; if (isKind(k) && groupOf(k) === g.id) ui.picks[g.id] = k; }
   } catch {
@@ -775,6 +778,7 @@ function buttons() {
   for (const [i, b] of $$('[data-colour]').entries()) { b.style.background = DRAWN_STYLES[ui.look].colours[i]; b.setAttribute('aria-pressed', i === ui.colour); }
   for (const b of $$('[data-tidy]')) b.setAttribute('aria-pressed', b.dataset.tidy === ui.tidy);
   for (const b of $$('[data-music]')) b.setAttribute('aria-pressed', b.dataset.music === ui.music);
+  for (const b of $$('[data-evolve]')) b.setAttribute('aria-pressed', b.dataset.evolve === ui.evolve);
   el('music-full').textContent = ui.music === 'on' ? 'Music on' : 'Music off';
   el('tool-change').hidden = !blocks; el('tool-build').querySelector('span').textContent = blocks ? 'Build' : 'Draw';
   const street = ui.tool === 'street'; $('.groups').hidden = !street;
@@ -834,6 +838,20 @@ function keepTime() { if (playing && ui.music === 'on') music.play(ui.hour); els
 const setMusic = (v) => { ui.music = v; keepTime(); faced = ''; buttons(); clockFace(); saveSoon(); };
 for (const b of $$('[data-music]')) b.addEventListener('click', () => setMusic(b.dataset.music));
 el('music-full').addEventListener('click', () => { setMusic(ui.music === 'on' ? 'off' : 'on'); offerExit(); });
+// ---- an evolving city: left open and alone, it builds itself, a step at a time (see core/evolve.js) ----
+let evolveWait = 0; let held = false;
+for (const name of ['pointerdown']) window.addEventListener(name, () => { held = true; }, { capture: true, passive: true });
+for (const name of ['pointerup', 'pointercancel']) window.addEventListener(name, () => { held = false; }, { capture: true, passive: true });
+setInterval(() => {
+  // (not while hidden, while a finger or pen is down, or while down a side street)
+  if (ui.evolve === 'off' || document.hidden || held || away) { evolveWait = 0; return; }
+  evolveWait += 0.5; if (evolveWait < EVOLVE_PACES[ui.evolve]) return;
+  evolveWait = 0; const changes = evolveStep(root); if (changes.length) changed(changes); else saveSoon();
+}, 500);
+for (const b of $$('[data-evolve]')) b.addEventListener('click', () => {
+  const was = ui.evolve; ui.evolve = b.dataset.evolve; evolveWait = 0; buttons(); saveSoon();
+  if (was === 'off' && ui.evolve !== 'off') toast('Left alone, the city builds itself, from the back forward', 3.6);
+});
 el('menu').addEventListener('click', () => { if (!el('menu-panel').hidden) return closeMenu(); showDay(false); el('menu-panel').hidden = false; el('menu').setAttribute('aria-expanded', 'true'); });
 el('undo').addEventListener('click', () => stepBack(false));
 el('redo').addEventListener('click', () => stepBack(true));
@@ -1242,6 +1260,7 @@ window.__longland = {
   signs: () => depths.flatMap((d) => d.items.filter((i) => i.words).map((i) => i.words)),
   drawn: () => art.describe(city), drawing: () => art.drawing, preview: () => art.previewing,
   look: (to) => { fling = null; tween = null; look({ ...cam, ...to }); },
+  evolve: () => { evolveWait = 1e9; const changes = evolveStep(root); if (changes.length) changed(changes); return changes.length; },
   music: () => ({ on: ui.music, ...music.state(), title: music.title() }),
   day: () => ({ hour: ui.hour, playing, lamps: day.lamps, closed: closed.size }), setHour: (h) => setHour(h),
   people: () => motion.walkers.map((p) => ({ id: p.id, state: p.state, act: p.act, kid: p.kid, x: p.x, y: p.y, mode: p.play?.mode, use: p.use?.key })),

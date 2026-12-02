@@ -191,7 +191,7 @@ export function revertChanges(city, changes) { for (let i = changes.length - 1; 
 const short = (line) => line.map(([x, y]) => [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000]);
 const isLine = (l, least) => Array.isArray(l) && l.length >= least && l.length <= 4000 && l.every((q) => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1]) && q[0] >= -1 && q[0] <= WIDTH + 1 && q[1] >= -1 && q[1] <= HEIGHT + 1);
 export function toData(city) {
-  const cells = [...city.cells.values()].sort((a, b) => a.order - b.order).map(({ layer, x, y, style, wing, colour, order, set }) => ({ layer, x, y, style, wing, colour, order, ...(Object.keys(set).length ? { set: { ...set } } : {}) }));
+  const cells = [...city.cells.values()].sort((a, b) => a.order - b.order).map(({ layer, x, y, style, wing, colour, order, set, auto }) => ({ layer, x, y, style, wing, colour, order, ...(Object.keys(set).length ? { set: { ...set } } : {}), ...(auto ? { auto: true } : {}) }));
   const prefs = Object.fromEntries([...city.prefs].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, typeof v === 'object' ? { ...v } : v]));
   const drawn = [...city.drawn.values()].sort((a, b) => a.order - b.order).map((b) => ({ ...b, parts: b.parts.map(short), ...(b.lasso ? { lasso: { level: b.lasso.level, raw: short(b.lasso.raw) } } : {}) }));
   const street = [...city.street.values()].sort((a, b) => a.id - b.id).map((t) => ({ ...t }));
@@ -206,6 +206,8 @@ export function fromData(data, down = false) {
   if (SUPPORT_CHOICES.includes(data.settings?.support)) city.settings.support = data.settings.support;
   if (data.settings?.connect === false) city.settings.connect = false;
   if (data.settings?.things === false) city.settings.things = false;
+  // (how many steps the evolving city has had: see evolve.js)
+  if (Number.isInteger(data.settings?.age) && data.settings.age > 0) city.settings.age = Math.min(data.settings.age, 1e7);
   // (how much building goes in under things held in the air: see infill.js)
   if (['half', 'short', 'none'].includes(data.settings?.fill)) city.settings.fill = data.settings.fill;
   // remembered choices: what each may hold is checked again where it is used
@@ -225,7 +227,7 @@ export function fromData(data, down = false) {
     const cell = { layer: c.layer, x: c.x, y: c.y, style: c.style, order };
     // a city saved before there were sections is given them, block by block in the order it was built
     const wing = Number.isInteger(c.wing) && c.wing > 0 ? c.wing : section(city, cell).wing;
-    city.cells.set(key(c.layer, c.x, c.y), { ...cell, wing, colour, set });
+    city.cells.set(key(c.layer, c.x, c.y), { ...cell, wing, colour, set, ...(c.auto === true ? { auto: true } : {}) });
     city.next = Math.max(city.next, order + 1);
   }
   for (const b of Array.isArray(data.drawn) ? data.drawn : []) {
