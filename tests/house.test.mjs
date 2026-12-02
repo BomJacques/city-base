@@ -102,3 +102,23 @@ test('one tap adds what suits the house: variety, nothing repeated until the res
   const ruin = createCity(); const r = one(ruin, 'house-brick', 40); ruin.street.set(r.id, { ...r, mess: 8 }); for (let i = 0; i < 4; i++) autoAdd(ruin, ruin.street.get(r.id).x + 1, 0.5, 0);
   assert.ok(ruin.street.get(r.id).adds.every((a) => ['add-leanto', 'add-shed', 'add-tank'].includes(a.k)), ruin.street.get(r.id).adds.map((a) => a.k).join());
 });
+
+test('run down, trash and tidy work on any building: a servo or corner shop, and a tower built block by block', async () => {
+  const { messSection } = await import('../src/core/dress.js');
+  const { addBlock, key } = await import('../src/core/city.js');
+  const city = createCity(); const shop = one(city, 'place-cornershop', 30); const servo = one(city, 'place-servo', 60);
+  assert.equal(messHouse(city, 'mess-rundown', shop.x, 0.5).changes.length, 1); assert.equal(messOf(city.street.get(shop.id)), 4);
+  assert.equal(messHouse(city, 'mess-trash', servo.x, 0.5).changes.length, 1); assert.equal(messOf(city.street.get(servo.id)), 7);
+  assert.equal(messHouse(city, 'mess-spotless', servo.x, 0.5).changes.length, 1); assert.equal(messOf(city.street.get(servo.id)), 0);
+  // (a park piece is not a building)
+  const swings = one(city, 'park-swings', 90); assert.equal(messHouse(city, 'mess-rundown', swings.x, 0.4).changes.length, 0);
+  // a tower built block by block: its section is worn a step more, or run down at once, or cleaned up
+  const tower = createCity(); for (let y = 0; y < 4; y++) for (let x = 10; x < 13; x++) addBlock(tower, x, y, 'brick');
+  const history = createHistory(); const wear = () => { const d = dress(tower); return d.sections.get(d.spots.get(key(0, 11, 1)).section).look.wear; };
+  history.add(messSection(tower, dress(tower), 'mess-spotless', 11.5, 1.5).changes); assert.equal(wear(), 0);
+  history.add(messSection(tower, dress(tower), 'mess-up', 11.5, 1.5).changes); assert.equal(wear(), 1);
+  history.add(messSection(tower, dress(tower), 'mess-trash', 11.5, 1.5).changes); assert.equal(wear(), 3);
+  assert.equal(messSection(tower, dress(tower), 'mess-rundown', 11.5, 1.5).changes.length, 0, 'already as run-down as it goes');
+  history.add(messSection(tower, dress(tower), 'mess-down', 11.5, 1.5).changes); assert.equal(wear(), 2);
+  assert.equal(messSection(tower, dress(tower), 'mess-rundown', 40, 0.5), null, 'nothing is built there');
+});

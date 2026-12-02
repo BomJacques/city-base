@@ -718,6 +718,20 @@ export function cycleSection(city, dressed, at, what, layer = 0) {
   return { changes, label };
 }
 
+/**
+ * Messier, Tidier, Run down, Spotless and Trash it on a block-built building: the whole section at the point is worn a step
+ * more or less, or set to run-down (3) or fresh paint (0). Returns null where there is no building. (Trash it is as far as
+ * wear goes: faded walls, boarded windows, streaks and rust.)
+ */
+export function messSection(city, dressed, kind, wx, wy, layer = 0) {
+  const spot = dressed.spots.get(key(layer, Math.floor(wx), Math.floor(wy))); const section = spot && dressed.sections.get(spot.section);
+  if (!section) return null;
+  const was = section.look.wear;
+  const to = kind === 'mess-up' ? Math.min(3, was + 1) : kind === 'mess-down' ? Math.max(0, was - 1) : kind === 'mess-rundown' || kind === 'mess-trash' ? 3 : 0;
+  if (to === was) return { changes: [], label: `Already ${WEAR_NAMES[was].toLowerCase()}` };
+  return { changes: setPref(city, spot.section, { ...city.prefs.get(spot.section), wear: to }), label: WEAR_NAMES[to] };
+}
+
 /** Taps something the game built between buildings round to its next kind, or off. */
 export function cycleLink(city, link) {
   const list = LINKS[link.type]; const choice = list[(list.indexOf(link.choice) + 1) % list.length];

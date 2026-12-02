@@ -2,7 +2,7 @@
 import { grown, hasBuilt, insideCity, coversColumn, coversLot, createCity, setDrawn, styleFor, cellAt, key, inside, addBlock, removeBlock, clearAll, setPref, toData, fromData, WIDTH, HEIGHT, LAYERS, SUPPORT_CHOICES, DRAWN_KINDS, SKETCH_KINDS, SKETCH_STYLE_COUNT } from './core/city.js';
 import { isAdd } from './core/adds.js';
 import { paintAt, eraseAt, rowAt, colAt, isPainted, COL, ROWS, PAINT_STYLES } from './core/painted.js';
-import { drawAddition, autoAdd, addToHouse, messHouse, houseAt, isHouseAction, isMessAction } from './core/house.js';
+import { drawAddition, autoAdd, addToHouse, messHouse, houseAt, buildingAt, isHouseAction, isMessAction } from './core/house.js';
 import { GROUPS, isTree, pieceOf, isYard, yardSpot, PAINTS, NAME_LONGEST, isAction, shopAt, nameShop, isKind, isShop, groupOf, tradeOf, painted, stand, box as thingBox, snap, placeAt, lotPlace, lotBlocked, signAt, writeSign, spacing, thingAt, ownAt, addThing, turnThing, moveThing, removeThing, openShop } from './core/street.js';
 import { isLot, isPark, lotColours, widthOf, trimOf, LOTS } from './core/lots.js';
 import { createPictures } from './art/pictures.js';
@@ -16,7 +16,7 @@ import { DRAWN_STYLES, canvasOf, plan, paintBuilding, frameOf } from './art/draw
 import { SKETCH_STYLES } from './art/sketched.js';
 import { createDrawnLayer } from './drawlayer.js';
 import { STYLES, FAMILIES, FAMILY_IDS, LINK_NAMES, TRADES } from './core/styles.js';
-import { dress, detailAt, cycleDetail, cycleSection, cycleLink } from './core/dress.js';
+import { dress, detailAt, cycleDetail, cycleSection, cycleLink, messSection } from './core/dress.js';
 import { linkAt } from './core/links.js';
 import { planSupports } from './core/scaffold.js';
 import { createHistory } from './core/history.js';
@@ -421,7 +421,15 @@ function clockFace() {
   el('play').textContent = playing ? 'Pause' : 'Play'; el('play').setAttribute('aria-pressed', playing);
   for (const b of $$('[data-hour]')) b.setAttribute('aria-pressed', !playing && Math.abs(+b.dataset.hour - ui.hour) < 0.01);
 }
-function showDay(open) { if (open) closeMenu(); el('daybox').hidden = !open; el('clock').setAttribute('aria-expanded', open); }
+// the menu and the day panel are see-through until they are used, and stay clear for a moment after the last touch
+const wake = {};
+for (const id of ['menu-panel', 'daybox']) {
+  const box = el(id); let fade = 0;
+  const use = () => { box.classList.add('live'); clearTimeout(fade); fade = setTimeout(() => box.classList.remove('live'), 2500); };
+  wake[id] = use;
+  for (const name of ['pointerdown', 'pointermove', 'focusin', 'wheel', 'touchstart']) box.addEventListener(name, use, { passive: true });
+}
+function showDay(open) { if (open) closeMenu(); el('daybox').hidden = !open; el('clock').setAttribute('aria-expanded', open); if (open) wake.daybox(); }
 
 // ---- view ----
 let view = { w: 0, h: 0 }; let cam = null; let fling = null; let tween = null;
@@ -555,6 +563,7 @@ const TAKEN = 'Something is built there already: erase it first';
 function streetMark(w) {
   const kind = chosen();
   if (kind.startsWith('paint:')) { const r = ROWS.find(([n]) => n === rowAt(w.y)); return r ? { x: colAt(w.x) * COL, y: r[1], w: COL, h: Math.min(r[2], 2.4) - r[1], colour: '#ffe9a8', fill: 0.14 } : null; }
+  if (isMessAction(kind)) { const b = buildingAt(city, w.x, w.y, ui.layer); if (b) return thingMark(b.kind, b.x, '#ffe9a8', widthOf(b)); return cellAt(city, Math.floor(w.x), Math.floor(w.y), ui.layer) ? sectionMark(Math.floor(w.x), Math.floor(w.y)) : null; }
   if (isHouseAction(kind)) { const h = houseAt(city, w.x, w.y, ui.layer); return h ? thingMark(h.kind, h.x, '#ffe9a8', widthOf(h)) : null; }
   const sign = kind === 'shop-name' && signAt(here().items, w.x, w.y);
   if (sign) return { x: sign.x, y: sign.y, w: sign.w, h: sign.h, colour: '#ffe9a8', fill: 0.14 };
@@ -586,6 +595,12 @@ const paintStyle = () => (ui.picks.house?.startsWith('paint:') ? Math.min(PAINT_
 function streetTap(w) {
   const kind = chosen(); if (!allowed(kind)) return;
   if (kind.startsWith('paint:')) { const got = paintAt(city, w.x, w.y, ui.layer, paintStyle()); if (got.why) toast(got.why, 2.4); edit(got.changes); return; }
+  if (isMessAction(kind)) {
+    // (run down, trash, tidy: any building, a stamped-on one or one built block by block)
+    const at = buildingAt(city, w.x, w.y, ui.layer); if (at) focusOn(at.id, false);
+    const got = !at && kind !== 'mess-mow' && kind !== 'mess-grow' ? messSection(city, here(), kind, w.x, w.y, ui.layer) : null;
+    return turn(got ?? messHouse(city, kind, w.x, w.y, ui.layer), () => streetMark(w));
+  }
   if (isHouseAction(kind)) { const at = houseAt(city, w.x, w.y, ui.layer); if (at) focusOn(at.id, false); const got = kind === 'add-auto' || kind === 'add-draw' ? autoAdd(city, w.x, w.y, ui.layer) : (isMessAction(kind) ? messHouse : addToHouse)(city, kind, w.x, w.y, ui.layer); return turn(got, () => streetMark(w)); }
   // billboards, painted walls and street signs are written on directly
   const sign = kind === 'shop-name' && signAt(here().items, w.x, w.y); if (sign) return askName(null, w, sign);
@@ -950,11 +965,11 @@ el('start-go').addEventListener('click', () => {
   saveSoon(); request();
 });
 if (!started) el('start-go').focus();
-el('menu').addEventListener('click', () => { if (!el('menu-panel').hidden) return closeMenu(); showDay(false); el('menu-panel').hidden = false; el('menu').setAttribute('aria-expanded', 'true'); });
+el('menu').addEventListener('click', () => { if (!el('menu-panel').hidden) return closeMenu(); showDay(false); el('menu-panel').hidden = false; el('menu').setAttribute('aria-expanded', 'true'); wake['menu-panel'](); });
 el('undo').addEventListener('click', () => stepBack(false));
 el('redo').addEventListener('click', () => stepBack(true));
 const setTool = (t) => { closeName(); ui.tool = t; mark = null; dragFrom = null; buttons(); saveSoon(); request(); if (t === 'change') toast('Tap a building, or anything on or round it.', 2.6); if (t === 'street') streetHelp(); };
-const HELP = { ...Object.fromEntries(PAINT_STYLES.map((s, i) => [`paint:${i}`, `${s.name}: tap or drag to paint a house on. Low for stumps or a deck, the middle for rooms, high for roof; high again over a roofed room for upstairs.`])), 'add-draw': 'Draw round an addition beside a house: a wide low shape is a carport, a small one a shed, a line a lean-to.', 'add-auto': 'Tap a house and the game adds what suits it: no menu needed.', 'add-off': 'Tap a house to take off the last thing added to it.', 'mess-up': 'Tap a house to make it messier.', 'mess-down': 'Tap a house to tidy it.', 'mess-rundown': 'Tap a house to run it down: boards, junk and long grass.', 'mess-spotless': 'Tap a house to clean it right up.', 'mess-trash': 'Tap a house to trash it: a derelict house, open to the weather.', 'side-street': 'Tap the road to start a side street, then press Go down this street.', 'shop-name': 'Tap any sign to write your own words: a shop, billboard, painted wall or street sign.', 'shop-shut': 'Tap a shop to shut it, or to open it again.' };
+const HELP = { ...Object.fromEntries(PAINT_STYLES.map((s, i) => [`paint:${i}`, `${s.name}: tap or drag to paint a house on. Low for stumps or a deck, the middle for rooms, high for roof; high again over a roofed room for upstairs.`])), 'add-draw': 'Draw round an addition beside a house: a wide low shape is a carport, a small one a shed, a line a lean-to.', 'add-auto': 'Tap a house and the game adds what suits it: no menu needed.', 'add-off': 'Tap a house to take off the last thing added to it.', 'mess-up': 'Tap any building to make it messier.', 'mess-down': 'Tap any building to tidy it.', 'mess-rundown': 'Tap any building to run it down: stains, boards and junk (a house gets long grass too).', 'mess-spotless': 'Tap any building to clean it right up.', 'mess-trash': 'Tap any building to trash it: a derelict house is open to the weather; a block-built one is fully run-down.', 'side-street': 'Tap the road to start a side street, then press Go down this street.', 'shop-name': 'Tap any sign to write your own words: a shop, billboard, painted wall or street sign.', 'shop-shut': 'Tap a shop to shut it, or to open it again.' };
 const streetHelp = () => toast((away && chosen() === 'side-street' ? 'Side streets lead off the Main Street only, for now' : HELP[chosen()]) ?? (isShop(chosen()) ? 'Tap a building to open the shop. Tap again for another front.' : isHouseAction(chosen()) ? 'Tap a house.' : chosen().startsWith('paint:') ? 'Tap or drag to paint a house on.' : isLot(chosen()) ? (lotColours(chosen()) ? 'Tap along the street to put it down. Tap it again for another colour.' : 'Tap along the street to put it down. Tap it again to turn it round.') : 'Tap or drag along the street. Drag a thing to move it.'), 3);
 // (the menu keeps one section open at a time, except for eye gaze, which lays them all out)
 for (const d of $$('.mg')) d.addEventListener('toggle', () => { if (d.open && !gazing()) for (const o of $$('.mg')) if (o !== d) o.open = false; });

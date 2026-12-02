@@ -105,9 +105,18 @@ export function drawAddition(city, pts, layer = 0) {
   return addToHouse(city, kind, cx < t.x ? t.x - 0.1 : t.x + 0.1, 0.5, layer, { w, h });
 }
 
-/** What a tap with Messier, Tidier, Run down or Spotless does to the house at the point. */
+/** Any placed building that can be run down: a house, or a corner shop, hall or servo (not a park piece). */
+export const isBuildingLot = (t) => isLot(t.kind) && (LOTS[t.kind][0] === 'house' || LOTS[t.kind][0] === 'place');
+/** The placed building a point is over, on a layer: along its width and up to a little over its roof. */
+export function buildingAt(city, wx, wy, layer = 0) {
+  if (wy < -1.2 || wy > 3.2) return null;
+  const found = thingsOn(city, layer).filter((t) => isBuildingLot(t) && Math.abs(wx - t.x) <= widthOf(t) / 2 + 0.05);
+  return found.sort((a, b) => Math.abs(a.x - wx) - Math.abs(b.x - wx))[0] ?? null;
+}
+
+/** What a tap with Messier, Tidier, Run down or Spotless does to the building at the point (a house or any other placed building). */
 export function messHouse(city, kind, wx, wy, layer = 0) {
-  const t = houseAt(city, wx, wy, layer); if (!t) return { changes: [], label: 'Tap a house' };
+  const t = buildingAt(city, wx, wy, layer); if (!t) return { changes: [], label: 'Tap a building' };
   if (kind === 'mess-mow' || kind === 'mess-grow') {
     const g = grassOf(t); const to = kind === 'mess-mow' ? 0 : Math.min(3, g + 1);
     if (to === g) return { changes: [], label: kind === 'mess-mow' ? 'Already mown' : 'It cannot grow any longer' };

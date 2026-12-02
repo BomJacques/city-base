@@ -215,3 +215,9 @@ button:disabled { opacity: .35; cursor: default; }
 .start .credit a { color: var(--accent); font-weight: 600; display: inline-block; padding: 6px 2px; }
 #app.gaze .start .seg button { min-height: 72px; font-size: 20px; }
 #app.gaze .start .go { min-height: 88px; font-size: 24px; }
+
+/* the menu and the day panel are see-through until you use them, then clear up while a finger or the pointer is on them */
+.menu, .daybox { opacity: .6; transition: opacity .22s ease; -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+.menu.live, .daybox.live, .menu:hover, .daybox:hover, .menu:focus-within, .daybox:focus-within { opacity: 1; }
+#app.gaze .menu, #app.gaze .daybox { opacity: 1; -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (prefers-reduced-motion: reduce) { .menu, .daybox { transition: none; } }
