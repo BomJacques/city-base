@@ -137,6 +137,7 @@ app.innerHTML = `
   <div class="daybox" data-testid="daybox" role="group" aria-label="Time of day" hidden>
     <div class="dayrow"><button data-testid="play">Play</button><input type="range" min="0" max="23.75" step="0.25" data-testid="hour" aria-label="Hour"><output data-testid="hour-text"></output></div>
     <p class="playing" data-testid="now-playing" hidden></p>
+    <div class="dayrow dayquick"><button data-testid="day-music"></button><button data-testid="day-evolve"></button><button data-testid="day-pace"></button></div>
     <div class="seg times">${CHOICES.map(([id, name, h]) => `<button data-hour="${h}" data-testid="time-${id}">${name}</button>`).join('')}</div>
     <button class="eyes-only" data-testid="day-close">Close</button>
   </div>
@@ -202,14 +203,14 @@ app.innerHTML = `
 <footer class="dock">
   <div class="seg tools" role="group" aria-label="Tool">${[['build', 'Build'], ['street', 'Street'], ['change', 'Change'], ['erase', 'Erase'], ['move', 'Move']].map(([v, n]) => `<button data-tool="${v}" data-testid="tool-${v}">${ICONS[v]}<span>${n}</span></button>`).join('')}</div>
   <div class="palette">
-  <div class="styles" role="group" aria-label="Building style">${MENU_SECTIONS.map(([name, ids]) => `<div class="cluster" style="flex:${ids.length}"><span class="cl">${name}</span><div class="row-of">${ids.map((id) => `<button data-style="${id}" data-testid="style-${id}"><canvas width="96" height="96"></canvas><span>${CHOICE_NAMES[id]}</span></button>`).join('')}</div></div>`).join('')}</div>
+  <div class="styles" role="group" aria-label="Building style">${MENU_SECTIONS.map(([, ids]) => ids.map((id) => `<button data-style="${id}" data-testid="style-${id}"><canvas width="96" height="96"></canvas><span>${CHOICE_NAMES[id]}</span></button>`).join('')).join('<i class="sep"></i>')}</div>
   <div class="saved" role="group" aria-label="Saved buildings" data-testid="saved"></div>
   <div class="seg kinds" role="group" aria-label="What to change">${KINDS.map(([v, n]) => `<button data-kind="${v}" data-testid="kind-${v}">${n}</button>`).join('')}</div>
   <div class="seg drawn sketch" role="group" aria-label="Pen building style">${SKETCH_STYLES.map((s, i) => `<button data-sketch="${i}" data-testid="sketch-${i}">${s.name}</button>`).join('')}</div>
   <div class="seg drawn quick" role="group" aria-label="Quick building style">${DRAWN_STYLES.map((s, i) => `<button data-look="${i}" data-testid="look-${i}">${s.name}</button>`).join('')}</div>
   <div class="swatches" role="group" aria-label="Colour">${Array.from({ length: DRAWN_KINDS }, (_, i) => `<button data-colour="${i}" data-testid="colour-${i}" aria-label="Colour ${i + 1}"></button>`).join('')}</div>
   <div class="seg tidy" role="group" aria-label="How neat">${Object.keys(TIDY).map((v) => `<button data-tidy="${v}" data-testid="tidy-${v}">${v[0].toUpperCase()}${v.slice(1)}</button>`).join('')}</div>
-  <div class="groups" role="group" aria-label="Part of the street">${STREET_SECTIONS.map(([name, buttons]) => `<div class="cluster"><span class="cl">${name}</span><div class="seg">${buttons.map((g) => `<button data-group="${g.id}" data-testid="group-${g.id}">${g.name}</button>`).join('')}</div></div>`).join('')}</div>
+  <div class="groups" role="group" aria-label="Part of the street">${STREET_SECTIONS.map(([, buttons]) => buttons.map((g) => `<button data-group="${g.id}" data-testid="group-${g.id}">${g.name}</button>`).join('')).join('<i class="sep"></i>')}</div>
   ${GROUPS.filter((g) => !g.hidden).map((g) => `<div class="picks" data-picks="${g.id}" role="group" aria-label="${g.name}">${g.items.map(([kind, name]) => `<button data-pick="${kind}" data-testid="pick-${kind}"><canvas width="128" height="88"></canvas><span>${name}</span></button>`).join('')}<button class="more" data-more="${g.id}" data-testid="more-${g.id}">More &#9654;</button></div>`).join('')}
   <p class="tip" data-testid="tip" hidden></p>
   </div>
@@ -886,6 +887,7 @@ function buttons() {
   for (const b of $$('[data-gaze]')) b.setAttribute('aria-pressed', b.dataset.gaze === ui.gaze);
   for (const b of $$('[data-hold]')) b.setAttribute('aria-pressed', b.dataset.hold === ui.hold);
   for (const b of $$('[data-pace]')) b.setAttribute('aria-pressed', b.dataset.pace === ui.pace);
+  el('day-music').textContent = ui.music === 'on' ? 'Music on' : 'Music off'; el('day-evolve').textContent = ui.evolve === 'off' ? 'Builds: off' : `Builds: ${ui.evolve}`; el('day-pace').textContent = `Life: ${ui.pace}`;
   for (const b of $$('[data-blur]')) b.setAttribute('aria-pressed', b.dataset.blur === ui.blur);
   for (const b of $$('[data-blurfar]')) b.setAttribute('aria-pressed', b.dataset.blurfar === ui.blurFar);
   $('.hold').hidden = ui.gaze !== 'dwell';
@@ -974,6 +976,11 @@ for (const b of $$('[data-kind]')) b.addEventListener('click', () => {
   if (ui.change === 'wear') toast('Tap a building: round from fresh paint to run-down', 2.8);
   if (ui.change === 'save') toast('Tap a building to save it', 2.4);
 });
+// (the day panel's quick buttons step round the same choices as the menu)
+const stepper = (id, list, now, press) => el(id).addEventListener('click', () => { const i = list.indexOf(now()); el(press(list[(i + 1) % list.length])).click(); });
+stepper('day-music', ['on', 'off'], () => ui.music, (v) => `music-${v}`);
+stepper('day-evolve', EVOLVE_NAMES.map(([v]) => v), () => ui.evolve, (v) => `evolve-${v}`);
+stepper('day-pace', PACE_CHOICES.map(([v]) => v), () => ui.pace, (v) => `pace-${v}`);
 for (const b of $$('[data-pace]')) b.addEventListener('click', () => { ui.pace = b.dataset.pace; buttons(); saveSoon(); request(); });
 for (const b of $$('[data-blur]')) b.addEventListener('click', () => { ui.blur = b.dataset.blur; buttons(); saveSoon(); request(); });
 for (const b of $$('[data-blurfar]')) b.addEventListener('click', () => { ui.blurFar = b.dataset.blurfar; buttons(); saveSoon(); request(); });
