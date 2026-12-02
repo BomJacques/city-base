@@ -36,7 +36,7 @@ export function drawScene(r, scene, now) {
    *  Only the part of a piece that has anything in it is drawn. */
   function sprite(name, x, y, w = PIECES[name].w, h = PIECES[name].h, tint, alpha = 1, part = 1, flip = false) {
     // (a whole house and its like is a picture of its own)
-    if (PIECES[name].own) { scene.pictures.draw(r, name, X(x), Y(y + h), w * z, h * z, z * r.ratio, tint, alpha, flip); return; }
+    if (PIECES[name].own) { scene.pictures.draw(r, name, X(x), Y(y + h), w * z, h * z, z * r.ratio, tint, alpha, flip, PIECES[name].wide ? w : null); return; }
     const p = places[name];
     const x0 = X(x + w * (flip ? 1 - p.r : p.l)); const x1 = X(x + w * (flip ? 1 - p.l : p.r));
     const y0 = Y(y + h * (part < 1 ? part : 1 - p.t)); const y1 = Y(y + h * (part < 1 ? 0 : 1 - p.b));

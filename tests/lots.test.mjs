@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCity, addBlock, coversLot, toData, fromData, clearAll, WIDTH } from '../src/core/city.js';
 import { LOTS, LOT_GROUPS, isLot, lotColours, lotHolds, lotOfTrim, trimOf } from '../src/core/lots.js';
-import { GROUPS, isKind, kindName, groupOf, stand, addThing, turnThing, moveThing, lotSpot, lotBlocked, thingAt } from '../src/core/street.js';
+import { GROUPS, isKind, kindName, groupOf, stand, addThing, turnThing, moveThing, lotSpot, lotBlocked, thingAt, lotPlace, gapAround } from '../src/core/street.js';
 import { PIECES } from '../src/core/pieces.js';
 import { dress } from '../src/core/dress.js';
 import { population } from '../src/core/population.js';
@@ -108,4 +108,19 @@ test('the game keeps its own street things out of front yards', () => {
   const city = createCity(); for (let x = 20; x < 24; x++) for (let y = 0; y < 3; y++) addBlock(city, x, y, 'brick');
   addThing(city, 'house-timber', 27);
   assert.ok(dress(city).links.every((l) => l.type === 'car' || l.choice === 'none' || !['wares', 'street', 'tree', 'pole', 'powerpole', 'busstop'].includes(l.type) || Math.abs(l.x0 + 0.5 - 27) >= 1.9));
+});
+
+test('a garden bed fills the gap it is put in, and stays its own size in the open', () => {
+  const city = createCity(); addThing(city, 'house-timber', 10); addThing(city, 'house-fibro', 18);
+  // (the timber house ends at 11.9, the fibro cottage begins at 16.5)
+  const gap = gapAround(city, 14, 0); assert.ok(Math.abs(gap[0] - 11.9) < 1e-9 && Math.abs(gap[1] - 16.5) < 1e-9, gap.join());
+  const bed = addThing(city, 'park-garden', 13.5); assert.equal(bed.length, 1); const made = only(city, 'park-garden');
+  assert.ok(Math.abs(made.w - (4.6 - 0.08)) < 0.011 && Math.abs(made.x - 14.2) < 1e-9, `${made.w} ${made.x}`);
+  assert.ok(!lotBlocked(city, 'park-garden', made.x, 0, made.w), 'it does not run into its neighbours');
+  const again = fromData(JSON.parse(JSON.stringify(toData(city)))); assert.equal([...again.street.values()].find((t) => t.kind === 'park-garden').w, made.w);
+  // in the open it keeps the size it has; a tiny gap has no room
+  const open = createCity(); assert.equal(lotPlace(open, 'park-garden', 40, 0).w, 1.8);
+  const tight = createCity(); addThing(tight, 'house-timber', 10); addThing(tight, 'house-fibro', 13.7); assert.equal(lotPlace(tight, 'park-garden', 12.1, 0).tight, true); assert.deepEqual(addThing(tight, 'park-garden', 12.1), []);
+  // a wide gap is not filled whole: the bed keeps its own size, clear of what is there
+  const wide = createCity(); addThing(wide, 'house-timber', 10); addThing(wide, 'house-fibro', 40); const big = lotPlace(wide, 'park-garden', 12.2, 0); assert.equal(big.w, 1.8); assert.ok(big.x - 0.9 >= 11.9);
 });

@@ -8,7 +8,7 @@ const P = (w, h, more = {}) => ({ w, h, ...more });
 const M = (w, h, px, py, more = {}) => P(w, h, { move: true, pivot: [px, py], ...more });
 export const PIECES = {
   // whole lots (core/lots.js): too big for the sheet of pieces, so each is painted by itself when it is first seen (own)
-  ...Object.fromEntries(Object.entries(LOTS).flatMap(([name, [group, , w, h]]) => (group === 'park' ? [[name, P(w, h, { own: true })]] : [[name, P(w, h, { own: true, tint: true })], [`${name}-trim`, P(w, h, { own: true })]]))),
+  ...Object.fromEntries(Object.entries(LOTS).flatMap(([name, [group, , w, h]]) => (group === 'park' ? [[name, P(w, h, { own: true, ...(name === 'park-garden' ? { wide: true } : {}) })]] : [[name, P(w, h, { own: true, tint: true })], [`${name}-trim`, P(w, h, { own: true })]]))),
   // ---- people, in jointed pieces ----
   'p-thigh': M(0.075, 0.17, 0.0375, 0.018, { tint: true }), 'p-shin': M(0.11, 0.17, 0.036, 0.014, { tint: true }), 'p-shin-bare': M(0.11, 0.17, 0.036, 0.014, { tint: true }),
   'p-upper': M(0.06, 0.135, 0.03, 0.02, { tint: true }), 'p-fore': M(0.05, 0.135, 0.025, 0.014, { tint: true }), 'p-torso': M(0.13, 0.23, 0.064, 0.205, { tint: true }), 'p-skirt': M(0.17, 0.16, 0.085, 0.018, { tint: true }),

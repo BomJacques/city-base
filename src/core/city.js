@@ -242,7 +242,7 @@ export function fromData(data, down = false) {
   // (what each kind is gets checked where it is drawn: see street.js)
   for (const t of Array.isArray(data.street) ? data.street : []) {
     if (!t || !Number.isInteger(t.id) || !(t.id > 0) || typeof t.kind !== 'string' || !Number.isFinite(t.x) || t.x < 0 || t.x > WIDTH || !Number.isInteger(t.layer) || t.layer < 0 || t.layer >= LAYERS) continue;
-    city.street.set(t.id, { id: t.id, layer: t.layer, kind: t.kind.slice(0, 40), x: t.x, flip: !!t.flip, look: Number.isInteger(t.look) && t.look >= 0 && t.look < 100 ? t.look : 0,
+    city.street.set(t.id, { id: t.id, layer: t.layer, kind: t.kind.slice(0, 40), x: t.x, ...(t.kind === 'park-garden' && Number.isFinite(t.w) && t.w >= 0.4 && t.w <= 12 ? { w: Math.round(t.w * 100) / 100 } : {}), flip: !!t.flip, look: Number.isInteger(t.look) && t.look >= 0 && t.look < 100 ? t.look : 0,
       ...(typeof t.name === 'string' && t.name ? { name: t.name.slice(0, 28) } : {}), ...(typeof t.shut === 'boolean' ? { shut: t.shut } : {}) });
     city.next = Math.max(city.next, t.id + 1);
   }

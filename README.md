@@ -22,6 +22,10 @@ The switch at the top chooses the play mode. All three share one street, one und
 
 In Quick: choose Timber, Brick, Render or Glass and one of four colours. In any mode, tap a drawn building for another look; **Erase** takes away whatever you touch. Drawn buildings stand in front of blocks and on block roofs.
 
+## People and the world
+
+People do more than walk (`core/interact.js`): they sit on benches and at café tables, eat an ice cream, use the phone box, post a letter, drink at a bubbler, read the posters, browse racks and crates, and look into shop windows. They go into shops and come out again, and homes and workplaces are where many of them appear and disappear. Children (one in seven) play on the swings, the slippery dip and the rocket climber; grown-ups use the picnic table, the shelter, the war memorial and the garden bed. The parks are empty at night. **Still** holds them all.
+
 ## Sound
 
 The street makes its own sound, made as it plays (no sound files): traffic by the cars in sight, birds by day with a magpie at dawn, crickets and now and then a dog at night, wind, the knock of hammers where you build, a plane going over, and a plop as things go down. **Menu, Sound** turns it off (so does **Sound** in full screen). The browser only allows sound after a first tap. **Still** hushes everything that moves.
@@ -85,6 +89,7 @@ Three more rows in the Street tool. One tap puts down the whole thing, front yar
 - **Houses** (9): Timber 50s, Fibro 50s, High-set 40s, Triple 60s, Modern 60s, Brick 70s, Upstairs 70s, Queenslander, Duplex 70s. Made-up composites of Australian post-war houses (what they draw on is in `RESEARCH-houses.md`).
 - **Parks** (7): swings, slippery dip, rocket climber, shelter shed, picnic table, war memorial, garden bed.
 - **Small buildings** (3): corner shop, church hall, servo.
+- A **garden bed** fits the space it is put in: tapped in the gap between two buildings (or houses, or the end of the street) it fills it, from a hand's width to eight bays; in a larger gap it keeps its own size.
 - Tap a house or building again (or use **Change**) for another wall colour; after the last colour, houses turn the other way round. Park pieces just turn round.
 - Tapped close beside one, the next moves along to stand next to it. Tapped on one, it takes its place. Drag to move (with a house, park or small building chosen); **Erase** takes it away.
 - They go on all five rows and down side streets. Footpath things, trees and poles go in front of them. Blocks and houses never share ground: nothing is built through a house below its second floor, and no house goes through a building. Pen and Quick buildings may be drawn in front.

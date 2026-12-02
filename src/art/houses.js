@@ -213,8 +213,10 @@ export function drawHouses(DRAW, { words, shadow, FRAME, INK, SERIF }) {
     g.disc(0.4, 0.14, 0.045, '#8f9488'); g.poly([[0.33, 0.11], [0.47, 0.11], [0.45, 0.08], [0.35, 0.08]], '#7a7f74'); g.poly([[0.34, 0.19], [0.46, 0.19], [0.48, 0.4], [0.32, 0.4]], '#8f9488'); for (const x of [0.35, 0.415]) g.rect(x, 0.39, 0.045, 0.18, '#7a7f74'); g.line(0.49, 0.16, 0.47, 0.56, '#6a6f66', 0.022);
   };
   DRAW['park-garden'] = (g) => {
-    const H = 0.32; lawn(g, 1.8, H); g.rect(0.04, H - 0.09, 1.72, 0.07, '#7a5a3e'); g.rect(0.02, H - 0.1, 1.76, 0.022, '#c9b89a');
-    for (const [i, flower] of ['#e46a8a', '#f2c23a', '#f4f0e4', '#e4574a', '#8f7fd0', '#e0832f'].entries()) shrub(g, 0.17 + i * 0.29, H - 0.07, i % 2 ? 0.085 : 0.1, flower);
+    // (as wide as the space it was put in: shrubs along it, as many as fit)
+    const H = 0.32; const W = g.wide ?? 1.8; lawn(g, W, H); g.rect(0.04, H - 0.09, W - 0.08, 0.07, '#7a5a3e'); g.rect(0.02, H - 0.1, W - 0.04, 0.022, '#c9b89a');
+    const n = Math.max(1, Math.round((W - 0.1) / 0.29)); const step = (W - 0.16) / n; const flowers = ['#e46a8a', '#f2c23a', '#f4f0e4', '#e4574a', '#8f7fd0', '#e0832f'];
+    for (let i = 0; i < n; i++) shrub(g, 0.08 + step * (i + 0.5), H - 0.07, Math.min(0.1, step * 0.36) * (i % 2 ? 0.85 : 1), flowers[(i * 5) % flowers.length]);
   };
 
   // ---- small buildings ----

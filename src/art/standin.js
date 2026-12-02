@@ -997,4 +997,5 @@ drawLights(DRAW);
 export const DRAWN = Object.keys(DRAW);
 
 /** Paints one piece at the origin of a 2D context already scaled to blocks. */
-export function paintPiece(ctx, name, lit = false) { ctx.save(); ctx.lineCap = 'butt'; if (lit) ctx.globalCompositeOperation = 'destination-out'; DRAW[name](painter(ctx, lit)); ctx.restore(); }
+/** extra: what a piece that comes in several sizes is told (wide: how wide, in blocks). */
+export function paintPiece(ctx, name, lit = false, extra = null) { ctx.save(); ctx.lineCap = 'butt'; if (lit) ctx.globalCompositeOperation = 'destination-out'; DRAW[name](extra ? Object.assign(painter(ctx, lit), extra) : painter(ctx, lit)); ctx.restore(); }

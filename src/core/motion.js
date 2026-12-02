@@ -4,7 +4,8 @@
 import { WIDTH } from './city.js';
 import { unit } from './random.js';
 import { box } from './shapes.js';
-import { isLot, lotWide } from './lots.js';
+import { isLot, widthOf } from './lots.js';
+import { PLAY, DOORSTEP, placesOf } from './interact.js';
 import { streetAt, MORNING } from './daylight.js';
 
 /** Trucks that come to a building site: where each stands (by the kerb), how fast it drives, from how far off, and
@@ -59,7 +60,7 @@ const TERRACES = new Set(['roof-chairs', 'roof-umbrella', 'roof-plants']);
 /** What the moving things need to know about the front street, from its dressing (see dress.js). */
 export function worldOf(dressed, city) {
   // tops: floors of blocks in each bay; heights: the same, with Pen and Quick buildings counted (for cranes)
-  const w = { balconies: [], roofs: [], terraces: [], stops: [], crossings: [], trees: [], bins: [], wires: [], planks: [], built: [], tops: new Map(), heights: new Map() };
+  const w = { balconies: [], roofs: [], terraces: [], stops: [], crossings: [], trees: [], bins: [], wires: [], planks: [], built: [], tops: new Map(), heights: new Map(), spots: [], doors: [], play: [] };
   for (const it of dressed.items) {
     const p = it.piece; const mid = it.x + it.w / 2;
     // (a person's feet: on the floor of the balcony, or on the roof behind its parapet)
@@ -90,8 +91,10 @@ export function worldOf(dressed, city) {
   // (houses and parks are places to walk past too, a floor high at most)
   for (const t of city.street?.values() ?? []) {
     if (t.layer || !isLot(t.kind)) continue;
-    for (let x = Math.max(0, Math.floor(t.x - lotWide(t.kind) / 2 + 0.3)); x < Math.min(WIDTH, t.x + lotWide(t.kind) / 2 - 0.3); x++) { ground.add(x); w.heights.set(x, Math.max(w.heights.get(x) ?? 0, 1)); }
+    for (let x = Math.max(0, Math.floor(t.x - widthOf(t) / 2 + 0.3)); x < Math.min(WIDTH, t.x + widthOf(t) / 2 - 0.3); x++) { ground.add(x); w.heights.set(x, Math.max(w.heights.get(x) ?? 0, 1)); }
   }
+  // what there is to do: places to stop, doors to go in by, and playgrounds
+  Object.assign(w, placesOf(dressed.items, city));
   w.built = [...ground].sort((a, b) => a - b);
   return w;
 }
@@ -190,8 +193,9 @@ export function appearance(seed) {
 }
 // (chair: 'power' for someone in a powered wheelchair, who goes a little faster than most walk)
 function walker(m, x, more = {}) {
-  const speed = more.chair ? between(m, 0.48, 0.66) : between(m, 0.3, 0.52);
-  return { id: m.next++, x, y: one(m, ROWS), dir: rand(m) < 0.5 ? -1 : 1, speed, phase: rand(m), state: 'walk', timer: 0, far: between(m, 6, 28), gone: 0, fade: 0, look: rand(m), done: new Set(), ...more };
+  const speed = more.chair ? between(m, 0.48, 0.66) : between(m, 0.3, 0.52); const id = m.next++;
+  // (about one in seven is a child, who plays in the park)
+  return { id, kid: !more.chair && unit('kid', id) < 0.15, x, y: one(m, ROWS), dir: rand(m) < 0.5 ? -1 : 1, speed, phase: rand(m), state: 'walk', timer: 0, far: between(m, 6, 28), gone: 0, fade: 0, look: rand(m), done: new Set(), ...more };
 }
 /** How someone is seen: 'front' coming over the road towards us (or waiting to), 'back' going over it away from us,
  *  and otherwise null, from the side. */
@@ -243,7 +247,7 @@ function people(m, dt, world, pace) {
   const lo = world.built.length ? world.built[0] - 3 : 0; const hi = world.built.length ? world.built.at(-1) + 4 : WIDTH;
   for (const p of m.walkers) {
     p.timer += dt;
-    if (p.state !== 'board' && p.state !== 'leave') p.fade = Math.min(1, p.fade + dt / 0.6);
+    if (p.state !== 'board' && p.state !== 'leave' && p.state !== 'enter' && p.state !== 'inside') p.fade = Math.min(1, p.fade + dt / 0.6);
     if (p.state === 'walk') {
       const was = p.x; const step = p.speed * dt; p.x += p.dir * step; p.gone += step; p.phase = (p.phase + step / (STEP * 2 * PEOPLE_SIZE)) % 1;
       if ((p.x < lo && p.dir < 0) || (p.x > hi && p.dir > 0)) p.dir = -p.dir;
@@ -253,8 +257,34 @@ function people(m, dt, world, pace) {
       if (p.state === 'walk') for (const c of world.crossings) if (passed(c.x) && !p.done.has(`c${c.x}`)) { p.done.add(`c${c.x}`); if (rand(m) < 0.25) { p.state = 'queue'; p.at = c.x; p.x = c.x + between(m, -0.35, 0.35); p.timer = 0; } }
       // and now and then somebody stops a moment
       if (p.state === 'walk' && rand(m) < dt * 0.018) { p.state = 'stand'; p.timer = 0; p.until = between(m, 1.5, 5); }
+      // something to do on the way: stop at a bench or a window, play in the park, pop into a shop
+      if (p.state === 'walk' && !p.chair) interact(m, p, world, passed);
       // home, or through a door
-      if (p.state === 'walk' && p.gone > p.far && (world.built.includes(Math.floor(p.x)) || p.gone > p.far + 10)) p.state = 'leave';
+      if (p.state === 'walk' && p.gone > p.far) {
+        const door = world.doors.find((q) => Math.abs(q.x - p.x) < 2.4);
+        if (door && rand(m) < dt * 1.5) goIn(p, door, false);
+        else if (world.doors.length ? p.gone > p.far + 9 : world.built.includes(Math.floor(p.x)) || p.gone > p.far + 10) p.state = 'leave';
+      }
+    } else if (p.state === 'use') {
+      if (p.timer > p.until) p.state = 'rejoin';
+    } else if (p.state === 'visit') {
+      const q = p.play;
+      if (p.act === 'to') {
+        const dx = q.x - p.x; p.dir = Math.sign(dx) || p.dir; p.x += clamp(dx, -dt * 0.5, dt * 0.5); p.y += clamp(PLAY_Y - p.y, -dt * 0.25, dt * 0.25); p.phase = (p.phase + dt * 1.4) % 1;
+        if (Math.abs(dx) < 0.03 && Math.abs(PLAY_Y - p.y) < 0.01) { p.act = 'do'; p.timer = 0; p.dir = q.dir; }
+      } else if (p.timer > q.secs) p.state = 'rejoin';
+    } else if (p.state === 'rejoin') {
+      p.y += clamp(p.row - p.y, -dt * 0.3, dt * 0.3); p.x += p.dir * dt * 0.22; p.phase = (p.phase + dt * 1.4) % 1;
+      if (Math.abs(p.row - p.y) < 0.01) { p.y = p.row; p.state = 'walk'; p.use = null; p.play = null; }
+    } else if (p.state === 'enter') {
+      // across to the door, and in
+      const dx = p.door.x - p.x; p.dir = Math.sign(dx) || p.dir; p.x += clamp(dx, -dt * 0.55, dt * 0.55); p.y = Math.min(DOORSTEP, p.y + dt * 0.3);
+      if (Math.abs(dx) > 0.05 || p.y < DOORSTEP) p.phase = (p.phase + dt * 1.4) % 1;
+      else { p.fade -= dt / 0.5; if (p.fade <= 0) { if (p.back) { p.state = 'inside'; p.timer = 0; p.until = between(m, 7, 24); p.fade = 0; } else p.fade = -1; } }
+    } else if (p.state === 'inside') {
+      if (p.timer > p.until) { p.state = 'emerge'; p.timer = 0; p.fade = 0; }
+    } else if (p.state === 'emerge') {
+      p.y = Math.max(p.row, p.y - dt * 0.3); p.phase = (p.phase + dt * 1.4) % 1; if (p.y <= p.row + 0.005) { p.y = p.row; p.state = 'walk'; }
     } else if (p.state === 'stand' || p.state === 'look') {
       if (p.timer > p.until) p.state = 'walk';
     } else if (p.state === 'wait') {
@@ -276,11 +306,47 @@ function people(m, dt, world, pace) {
   // someone comes over from the other side now and then
   for (const c of world.crossings) if (world.built.length && rand(m) < dt * 0.035 * pace * m.day.people && m.walkers.length < MOST_WALKERS && safeToCross(m, c)) m.walkers.push(walker(m, c.x + between(m, -0.3, 0.3), { state: 'cross', at: c.x, up: true, y: -2.4, fade: 1, done: new Set([`c${c.x}`]) }));
   const walking = m.walkers.filter((p) => p.state !== 'leave' && !p.chair).length;
-  if (walking < target && rand(m) < dt * 1.4) m.walkers.push(walker(m, one(m, world.built) + between(m, 0.15, 0.85)));
+  // (many come out of a door; the rest turn up on the footpath)
+  if (walking < target && rand(m) < dt * 1.4) {
+    if (world.doors.length && rand(m) < 0.55) { const d = one(m, world.doors); m.walkers.push(walker(m, d.x, { state: 'emerge', y: DOORSTEP, row: one(m, ROWS), fade: 0 })); }
+    else m.walkers.push(walker(m, one(m, world.built) + between(m, 0.15, 0.85)));
+  }
   else if (walking > target + 2) { const p = m.walkers.find((q) => q.state === 'walk' && !q.chair); if (p) p.state = 'leave'; }
   const wanted = chairTarget(world, pace * m.day.people); const rolling = m.walkers.filter((p) => p.state !== 'leave' && p.chair).length;
   if (rolling < wanted && rand(m) < dt * 0.8) m.walkers.push(walker(m, one(m, world.built) + between(m, 0.15, 0.85), { chair: 'power' }));
   else if (rolling > wanted + 1) { const p = m.walkers.find((q) => q.state === 'walk' && q.chair); if (p) p.state = 'leave'; }
+}
+
+/** How far from the footpath's edge people stand to play. */
+const PLAY_Y = -0.03;
+const goIn = (p, door, back) => Object.assign(p, { state: 'enter', door, back, row: p.y, timer: 0 });
+/** Someone walking past: they may stop at something, play in a park, or step into a shop. passed(x): whether they have just
+ *  walked by x. */
+function interact(m, p, world, passed) {
+  const day = m.day.outside;
+  for (const s of world.spots) {
+    if (!passed(s.x) || p.done.has(s.key)) continue; p.done.add(s.key);
+    const there = m.walkers.filter((q) => q.use?.key === s.key && q.state === 'use').length;
+    if (there >= s.seats || rand(m) >= s.share * day) continue;
+    const side = there ? 1 : -1;
+    Object.assign(p, { state: 'use', use: s, timer: 0, until: between(m, s.secs[0], s.secs[1]), row: p.y, x: s.x + side * (s.sit ? 0.22 : 0.38), y: s.sit ? -0.02 : -0.12, dir: s.sit ? (rand(m) < 0.5 ? -1 : 1) : -side });
+    return;
+  }
+  for (const park of world.play) {
+    const spec = PLAY[park.kind];
+    if (!spec || spec.kids !== p.kid || p.x < park.x - 0.2 || p.x > park.x + park.w + 0.2 || p.done.has(`p${park.id}`)) continue;
+    p.done.add(`p${park.id}`);
+    if (day < 0.5 || rand(m) >= 0.55) continue;
+    const taken = new Set(m.walkers.filter((q) => q.play?.park === park.id).map((q) => q.play.spot));
+    const i = spec.spots.findIndex((_, k) => !taken.has(k)); if (i < 0) continue;
+    const spot = spec.spots[i]; const off = spot.f !== undefined ? spot.f * park.w : spot.x; const dir = spot.dir ?? (rand(m) < 0.5 ? -1 : 1);
+    Object.assign(p, { state: 'visit', act: 'to', row: p.y, timer: 0, play: { park: park.id, spot: i, mode: spec.mode, x: park.x + (park.flip ? park.w - off : off), flip: park.flip, secs: between(m, spec.secs[0], spec.secs[1]), dir: park.flip ? -dir : dir } });
+    return;
+  }
+  for (const d of world.doors) {
+    if (d.kind !== 'shop' || !passed(d.x) || p.done.has(`d${d.x.toFixed(2)}`)) continue; p.done.add(`d${d.x.toFixed(2)}`);
+    if (rand(m) < 0.1 * day) { goIn(p, d, true); return; }
+  }
 }
 
 /** Who is out on the balconies and roofs just now, between x0 and x1. They come out for a while and go in again. */

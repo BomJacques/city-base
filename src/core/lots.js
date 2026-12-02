@@ -34,6 +34,8 @@ export const isLot = (kind) => Object.hasOwn(LOTS, kind);
 export const lotColours = (kind) => LOTS[kind]?.[5] ?? null;
 export const lotHolds = (kind) => LOTS[kind]?.[4] ?? 0;
 export const lotWide = (kind) => LOTS[kind]?.[2] ?? 0;
+/** How wide a placed lot is: its own width where it was fitted to a space (a garden bed), else its kind's. */
+export const widthOf = (t) => t.w ?? lotWide(t.kind);
 /** Vehicles standing at a house, drawn from the vehicles' own pictures: [piece, from the left, up from the ground, wide],
  *  in blocks, for the house the way it is drawn. */
 export const PARKED = { 'house-modern': [['car-sedan', 3.08, 0.01, 1.16]] };
@@ -46,4 +48,4 @@ export const LOT_FLOORS = 2;
 /** How far two things may run into each other's edges and still count as apart. */
 export const LOT_GIVE = 0.1;
 /** Whether a lot with its middle at x takes any of the stretch from x0 to x1. */
-export const lotTakes = (t, x0, x1) => t.x - lotWide(t.kind) / 2 < x1 - LOT_GIVE && t.x + lotWide(t.kind) / 2 > x0 + LOT_GIVE;
+export const lotTakes = (t, x0, x1) => t.x - widthOf(t) / 2 < x1 - LOT_GIVE && t.x + widthOf(t) / 2 > x0 + LOT_GIVE;

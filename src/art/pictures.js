@@ -14,9 +14,9 @@ export const sizeFor = (seen) => SIZES.find((s) => s >= seen * 0.85) ?? SIZES.at
 export function createPictures() {
   const kept = new Map(); let held = 0; let frame = 0; let made = 0; let waiting = false;
 
-  function paint(r, name, lit, size) {
-    const p = PIECES[name]; const c = document.createElement('canvas'); c.width = Math.max(4, Math.round(p.w * size)); c.height = Math.max(4, Math.round(p.h * size));
-    const o = c.getContext('2d'); o.scale(c.width / p.w, c.height / p.h); paintPiece(o, name, lit);
+  function paint(r, name, lit, size, wide) {
+    const p = PIECES[name]; const w = wide ?? p.w; const c = document.createElement('canvas'); c.width = Math.max(4, Math.round(w * size)); c.height = Math.max(4, Math.round(p.h * size));
+    const o = c.getContext('2d'); o.scale(c.width / w, c.height / p.h); paintPiece(o, name, lit, wide ? { wide } : null);
     const one = { tex: r.upload(c), px: c.width * c.height, used: frame }; held += one.px; c.width = 0; c.height = 0;
     return one;
   }
@@ -31,11 +31,11 @@ export function createPictures() {
   }
   /** The picture of a piece for a size on screen: painted now if there is nothing at all to show for it, or a few a
    *  frame otherwise, with the nearest size standing in. */
-  function get(r, name, lit, seen) {
-    const base = `${name}|${lit ? 1 : 0}|`; const size = sizeFor(seen); let q = kept.get(base + size);
+  function get(r, name, lit, seen, wide) {
+    const base = `${name}|${lit ? 1 : 0}|${wide ? Math.round(wide * 50) : ''}|`; const size = sizeFor(seen); let q = kept.get(base + size);
     if (!q) {
       const other = SIZES.map((s) => [s, kept.get(base + s)]).filter(([, v]) => v).sort(([a], [b]) => Math.abs(a - size) - Math.abs(b - size))[0]?.[1];
-      if (other && made >= AT_ONCE) { waiting = true; q = other; } else { made++; q = paint(r, name, lit, size); kept.set(base + size, q); }
+      if (other && made >= AT_ONCE) { waiting = true; q = other; } else { made++; q = paint(r, name, lit, size, wide); kept.set(base + size, q); }
     }
     q.used = frame; return q.tex;
   }
@@ -46,7 +46,7 @@ export function createPictures() {
     /** After it: true if a sharper picture is still to come, so another frame is wanted. */
     end(r) { trim(r); return waiting; },
     /** Draws a piece over a rectangle of the screen. seen: device pixels to a block. */
-    draw(r, name, x, y, w, h, seen, tint, alpha = 1, flip = false) { r.picture(get(r, name, false, seen), x, y, w, h, tint, alpha, flip); },
+    draw(r, name, x, y, w, h, seen, tint, alpha = 1, flip = false, wide = null) { r.picture(get(r, name, false, seen, wide), x, y, w, h, tint, alpha, flip); },
     /** Adds the light that comes out of a piece's glass. */
     glow(r, name, x, y, w, h, seen, tint, strength, flip = false) { if (strength > 0.01) r.pictureGlow(get(r, name, true, seen), x, y, w, h, tint, strength, flip); },
     /** The graphics chip has been taken away and given back: its pictures went with it. */

@@ -1,6 +1,7 @@
 // Draws everything that moves, at the right depth among the pieces of the front street. Where it all is, and what it is
 // doing, comes from core/motion.js; this only poses and places the pieces.
 import { PIECES } from '../core/pieces.js';
+import { playAt } from '../core/interact.js';
 import { LANES, LEG, appearance, legPose, legTo, pushStroke, STROKE, folk, crew, lamp, ROWS, facing, PEOPLE_SIZE, TRUCKS } from '../core/motion.js';
 import { PAINTS, painted } from '../core/street.js';
 import { rgb } from './gl.js';
@@ -225,11 +226,23 @@ export function createMovers() {
     } });
   }
 
-  const AFOOT = new Set(['walk', 'board', 'cross', 'leave']);
+  const AFOOT = new Set(['walk', 'board', 'cross', 'leave', 'enter', 'emerge', 'rejoin']);
+  /** A child on the swings, the dip or the rocket, or a grown-up at a table, a bench, the memorial or the garden. */
+  function playing(p, alpha, size) {
+    const a = playAt(p.play.mode, p.timer + p.id * 0.37); const f = p.play.flip ? -1 : 1; const who = lookOf(p.look);
+    const x = p.x + a.dx * f; const y = p.y + a.dy; const dir = a.dir ? a.dir * f : p.dir; const t = m.t + p.id; const opts = { t, alpha, size };
+    if (a.pose === 'swing') {
+      const s = a.sway; person(x, y, dir, who, 'seated', { ...opts, seat: { hip: 0.17, lean: -0.1 + 0.3 * s, tilt: 0, near: [1.3 + 0.3 * s, 0.1 + 0.5 * Math.max(0, -s)], far: [1.2 + 0.25 * s, -0.1], armNear: [0.1, 1.1], armFar: [0.05, 1.0], glance: false, frame() {}, side() {} } });
+    } else if (a.pose === 'walk') person(x, y, dir, who, 'walk', { ...opts, phase: (p.timer * 1.4) % 1 });
+    else person(x, y, dir, who, a.pose === 'climb' ? 'lean' : a.pose, opts);
+  }
   function pedestrian(p) {
     const alpha = Math.max(0, Math.min(1, p.fade)); const view = facing(p);
-    // nearer the road, a little bigger
-    const size = 1 + Math.max(0, ROWS[1] - p.y) * 0.075;
+    if (p.state === 'inside') return;
+    // nearer the road, a little bigger (and a child is smaller)
+    const size = (1 + Math.max(0, ROWS[1] - p.y) * 0.075) * (p.kid ? 0.68 : 1);
+    if (p.state === 'visit' && p.act === 'do') return playing(p, alpha, size);
+    if (p.state === 'use') return person(p.x, p.y, p.dir, lookOf(p.look), p.use.pose, { t: m.t + p.id, alpha, size });
     if (p.chair) return view ? chairOn(p, view, alpha, size) : powered(p, alpha);
     if (view) return faceOn(p.x, p.y, lookOf(p.look), view, { phase: p.phase, walking: p.state === 'cross', alpha, size });
     person(p.x, p.y, p.dir, lookOf(p.look), AFOOT.has(p.state) ? 'walk' : p.state === 'look' ? 'look' : 'stand', { phase: p.phase, t: m.t + p.id, alpha: Math.max(0, Math.min(1, p.fade)), size });

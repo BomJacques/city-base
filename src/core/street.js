@@ -1,7 +1,7 @@
 // The street itself: what you can put on it with the Street tool, where each thing stands, and how it is picked up
 // again. A placed thing is { id, layer, kind, x (its middle, in bays), flip, look }. No drawing and no browser here.
 import { setStreet, setPref, setDetail, cellAt, key, coversColumn, WIDTH, SIDE_WIDE } from './city.js';
-import { LOTS, LOT_GROUPS, LOT_FLOORS, LOT_GIVE, isLot, isPark, lotColours, lotWide, lotTakes } from './lots.js';
+import { LOTS, LOT_GROUPS, LOT_FLOORS, LOT_GIVE, isLot, isPark, lotColours, lotWide, lotTakes, widthOf } from './lots.js';
 import { box as boundsOf } from './shapes.js';
 import { PIECES } from './pieces.js';
 import { TRADES, FRONTS, PIECE_NAMES } from './styles.js';
@@ -71,12 +71,12 @@ export const placeAt = (kind, x) => (kind === 'side-street' ? Math.max(SIDE_WIDE
 /** How far apart a drag lays them. */
 export const spacing = (kind) => Math.max(0.5, Math.ceil((footWide(kind) + (stand(kind).row === 'road' ? 0.5 : 0.15)) * 4) / 4);
 // (lots may stand side by side, but not run into one another)
-const crowd = (a, ax, b, bx) => { const row = stand(a).row; if (row !== stand(b).row) return false; const both = (footWide(a) + footWide(b)) / 2; return Math.abs(ax - bx) < (row === 'lot' ? both - LOT_GIVE : both * 0.62); };
+const crowd = (a, ax, b, bx, aw = footWide(a), bw = footWide(b)) => { const row = stand(a).row; if (row !== stand(b).row) return false; const both = (aw + bw) / 2; return Math.abs(ax - bx) < (row === 'lot' ? both - LOT_GIVE : both * 0.62); };
 
 /** Whether something already built stands where a lot would go: blocks or a drawn building down at the ground, or a
  *  side street. */
-export function lotBlocked(city, kind, x, layer = 0) {
-  const t = { kind, x }; const half = lotWide(kind) / 2;
+export function lotBlocked(city, kind, x, layer = 0, w) {
+  const t = { kind, x, w }; const half = widthOf(t) / 2;
   for (let bay = Math.floor(x - half); bay <= Math.floor(x + half); bay++) {
     if (!lotTakes(t, bay, bay + 1)) continue;
     if (coversColumn(city, bay)) return true;
@@ -91,27 +91,57 @@ export function lotBlocked(city, kind, x, layer = 0) {
  */
 export function lotSpot(city, kind, x, layer = 0) {
   const at = snap(x); const wide = lotWide(kind); const lots = thingsOn(city, layer).filter((t) => isLot(t.kind));
-  const on = lots.find((t) => Math.abs(t.x - x) < lotWide(t.kind) / 2); const others = lots.filter((t) => t !== on);
+  const on = lots.find((t) => Math.abs(t.x - x) < widthOf(t) / 2); const others = lots.filter((t) => t !== on);
   for (const t of others.filter((o) => crowd(o.kind, o.x, kind, at)).sort((a, b) => Math.abs(a.x - at) - Math.abs(b.x - at))) {
-    const apart = (wide + lotWide(t.kind)) / 2 - LOT_GIVE; const next = at >= t.x ? Math.ceil((t.x + apart) * 4) / 4 : Math.floor((t.x - apart) * 4) / 4;
-    if (next >= 0 && next <= WIDTH && Math.abs(next - at) <= wide && (!on || crowd(on.kind, on.x, kind, next)) && !others.some((o) => crowd(o.kind, o.x, kind, next)) && !lotBlocked(city, kind, next, layer)) return next;
+    const apart = (wide + widthOf(t)) / 2 - LOT_GIVE; const next = at >= t.x ? Math.ceil((t.x + apart) * 4) / 4 : Math.floor((t.x - apart) * 4) / 4;
+    if (next >= 0 && next <= WIDTH && Math.abs(next - at) <= wide && (!on || crowd(on.kind, on.x, kind, next, widthOf(on))) && !others.some((o) => crowd(o.kind, o.x, kind, next, widthOf(o))) && !lotBlocked(city, kind, next, layer)) return next;
   }
   return at;
 }
 
-export function box(kind, x) { const s = stand(kind); return { x0: x - s.w / 2, x1: x + s.w / 2, y0: s.y, y1: s.y + s.h }; }
+export function box(kind, x, w) { const s = stand(kind); const wide = w ?? s.w; return { x0: x - wide / 2, x1: x + wide / 2, y0: s.y, y1: s.y + s.h }; }
 /** The part of a thing a finger can pick it up by. */
-function grip(kind, x) {
-  const b = box(kind, x); const wide = Math.max(0.36, Math.min(b.x1 - b.x0, stand(kind).row === 'tall' ? 1.2 : Infinity));
+function grip(kind, x, w) {
+  const b = box(kind, x, w); const wide = Math.max(0.36, Math.min(b.x1 - b.x0, stand(kind).row === 'tall' ? 1.2 : Infinity));
   return { x0: x - wide / 2, x1: x + wide / 2, y0: b.y0 - 0.06, y1: Math.max(b.y1, b.y0 + 0.4) };
 }
 const within = (b, x, y) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
 
 export const thingsOn = (city, layer) => [...city.street.values()].filter((t) => t.layer === layer);
 
+/** A garden bed fits the space it is put in: this wide at most, and not narrower than this. */
+export const GARDEN = { min: 0.5, most: 8, margin: 0.04 };
+/** The free ground round x on a layer, between what is built or placed there: [from, to] in bays, or null if x is inside
+ *  something. (Blocks and drawn buildings count on their lowest two floors, side streets on every floor.) */
+export function gapAround(city, x, layer = 0) {
+  const spans = [];
+  for (const t of thingsOn(city, layer)) if (isLot(t.kind)) spans.push([t.x - widthOf(t) / 2, t.x + widthOf(t) / 2]);
+  for (const c of city.cells.values()) if (c.layer === layer && c.y < LOT_FLOORS) spans.push([c.x, c.x + 1]);
+  for (const t of city.street.values()) if (t.kind === 'side-street') spans.push([t.x - SIDE_WIDE / 2, t.x + SIDE_WIDE / 2]);
+  for (const b of city.drawn.values()) { if ((b.layer ?? 0) !== layer) continue; const q = boundsOf(b.parts.flat()); if (q.y0 < LOT_FLOORS) spans.push([q.x0, q.x1]); }
+  let from = 0; let to = WIDTH;
+  for (const [a, b] of spans) { if (x > a + 0.02 && x < b - 0.02) return null; if (b <= x + 0.02) from = Math.max(from, b); else if (a >= x - 0.02) to = Math.min(to, a); }
+  return [from, to];
+}
+/** Where a lot tapped in at x goes, and how wide it is: { x, w, tight }. A garden bed in a gap fills it (up to GARDEN.most
+ *  wide; in a larger one it keeps its own size, kept clear of what is there); tight: no room. */
+export function lotPlace(city, kind, x, layer = 0) {
+  const w = lotWide(kind);
+  if (kind === 'park-garden') {
+    const gap = gapAround(city, x, layer);
+    if (gap) {
+      const room = gap[1] - gap[0] - GARDEN.margin * 2;
+      if (room < GARDEN.min) return { x: snap(x), w: Math.max(0.1, room), tight: true };
+      if (room <= GARDEN.most) return { x: (gap[0] + gap[1]) / 2, w: Math.round(room * 100) / 100 };
+      const half = w / 2 + GARDEN.margin; return { x: Math.max(gap[0] + half, Math.min(gap[1] - half, snap(x))), w };
+    }
+  }
+  return { x: lotSpot(city, kind, x, layer), w };
+}
+
 /** The placed thing under a point: the one furthest forward, then the nearest. */
 export function thingAt(city, wx, wy, layer = 0, only = () => true) {
-  return thingsOn(city, layer).filter((t) => only(t) && within(grip(t.kind, t.x), wx, wy)).sort((a, b) => stand(b.kind).z - stand(a.kind).z || Math.abs(a.x - wx) - Math.abs(b.x - wx))[0] ?? null;
+  return thingsOn(city, layer).filter((t) => only(t) && within(grip(t.kind, t.x, t.w), wx, wy)).sort((a, b) => stand(b.kind).z - stand(a.kind).z || Math.abs(a.x - wx) - Math.abs(b.x - wx))[0] ?? null;
 }
 
 /** What the game itself puts along the street, which the Erase tool can take away and a placed thing can replace. */
@@ -124,24 +154,24 @@ export function ownAt(links, wx, wy, behind = false) {
 }
 /** Whether something of the game's own has to make room for a placed thing. */
 // (a bus shelter takes up the footpath as well as its post)
-export const givesWay = (link, placed) => STREET_TYPES.includes(link.type) && link.choice !== 'none' && placed.some((t) => !isShop(t.kind) && ((isLot(t.kind) && link.type !== 'car' && Math.abs(t.x - link.x0 - 0.5) < lotWide(t.kind) / 2) || crowd(t.kind, t.x, link.choice, link.x0 + 0.5)
+export const givesWay = (link, placed) => STREET_TYPES.includes(link.type) && link.choice !== 'none' && placed.some((t) => !isShop(t.kind) && ((isLot(t.kind) && link.type !== 'car' && Math.abs(t.x - link.x0 - 0.5) < widthOf(t) / 2) || crowd(t.kind, t.x, link.choice, link.x0 + 0.5)
   || (link.choice === 'bus-stop' && stand(t.kind).row === 'path' && Math.abs(t.x - link.x0 - 0.5) < (stand(t.kind).w + PIECES['bus-stop'].w) / 2)));
 
 /** Puts a thing down, taking away whatever placed thing it would stand on. Returns the changes. */
 export function addThing(city, kind, x, layer = 0) {
   if (!isKind(kind) || isAction(kind) || !Number.isFinite(x)) return [];
-  const at = isLot(kind) ? lotSpot(city, kind, x, layer) : placeAt(kind, x); const changes = [];
-  if (isLot(kind) && lotBlocked(city, kind, at, layer)) return [];
+  const put = isLot(kind) ? lotPlace(city, kind, x, layer) : null; const at = put ? put.x : placeAt(kind, x); const wide = put && put.w !== lotWide(kind) ? put.w : undefined; const changes = [];
+  if (put && (put.tight || lotBlocked(city, kind, at, layer, put.w))) return [];
   for (const t of thingsOn(city, layer)) {
-    if (!crowd(t.kind, t.x, kind, at)) continue;
-    if (t.kind === kind && t.x === at) return [];
+    if (!crowd(t.kind, t.x, kind, at, isLot(t.kind) ? widthOf(t) : undefined, put?.w)) continue;
+    if (t.kind === kind && t.x === at && t.w === wide) return [];
     changes.push(setStreet(city, t.id, null));
   }
   if (city.street.size >= MOST_THINGS) return changes;
   const id = city.next++;
   // (some cars face the other way, and some houses are built as the mirror of their neighbours)
   const turned = (kind.startsWith('car-') && unit('facing', id) < 0.3) || (groupOf(kind) === 'house' && unit('mirror', id) < 0.35);
-  const made = { id, layer, kind, x: at, flip: !ONE_WAY.has(kind) && !isShop(kind) && turned, look: painted(kind) ? Math.floor(unit('paint', id) * PAINTS.length) : isShop(kind) ? Math.floor(unit('front', id) * FRONTS.length) : lotColours(kind) ? Math.floor(unit('lot', id) * lotColours(kind).length) : 0 };
+  const made = { id, layer, kind, x: at, ...(wide ? { w: wide } : {}), flip: !ONE_WAY.has(kind) && !isShop(kind) && turned, look: painted(kind) ? Math.floor(unit('paint', id) * PAINTS.length) : isShop(kind) ? Math.floor(unit('front', id) * FRONTS.length) : lotColours(kind) ? Math.floor(unit('lot', id) * lotColours(kind).length) : 0 };
   changes.push(setStreet(city, id, made));
   return changes;
 }
@@ -163,7 +193,7 @@ export function turnThing(city, id) {
 export function moveThing(city, id, x) {
   const t = city.street.get(id); if (!t || placeAt(t.kind, x) === t.x) return [];
   // (a lot stops where it would run into another, or into something built)
-  if (isLot(t.kind)) { const at = placeAt(t.kind, x); if (lotBlocked(city, t.kind, at, t.layer) || thingsOn(city, t.layer).some((o) => o.id !== id && isLot(o.kind) && crowd(o.kind, o.x, t.kind, at))) return []; }
+  if (isLot(t.kind)) { const at = placeAt(t.kind, x); if (lotBlocked(city, t.kind, at, t.layer, t.w) || thingsOn(city, t.layer).some((o) => o.id !== id && isLot(o.kind) && crowd(o.kind, o.x, t.kind, at, widthOf(o), widthOf(t)))) return []; }
   return [setStreet(city, id, { ...t, x: placeAt(t.kind, x) })];
 }
 export const removeThing = (city, id) => (city.street.has(id) ? [setStreet(city, id, null)] : []);

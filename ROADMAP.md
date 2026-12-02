@@ -288,7 +288,8 @@ In this order:
 - Photo of the view (up to three times the screen), a short film with sound (MP4 where the browser can, else WebM), the city as a `.json` file to load again, and the street a load replaced kept once to bring back. Several named cities are still to come.
 - Sound, made as it plays with Web Audio: traffic, birds, a dawn magpie, crickets, a dog, wind, hammers, a plane over, a plop on building. Tuned by design, not yet by ear: the balance may want adjusting.
 - Houses that grow: 12 designs, units 6, towers 6, surgery 4. Two more whole houses (Queenslander, Duplex 70s).
-- **Next, asked for:** people who interact with the world (using the swings, going into buildings, and the like).
+- **People and the world (built 2 December):** stopping at benches, an ice cream, the phone box, shop windows; shops and homes by their doors; children on the swings, dip and rocket; grown-ups at the picnic table, shelter, memorial and garden. Still to come: people getting in and out of cars and taxis, walking dogs, queueing at shops, sitting at windows, and a way to see who lives where.
+- Garden beds now fit the gap they are put in (between houses, buildings or the street's ends).
 
 ### Phase 7: Keeping and sharing
 
