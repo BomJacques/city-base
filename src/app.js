@@ -88,6 +88,20 @@ const ICONS = {
 
 const app = document.getElementById('app');
 app.innerHTML = `
+<div class="start" data-testid="start" role="dialog" aria-modal="true" aria-labelledby="start-title">
+  <div class="start-card">
+    <h1 id="start-title">Longland St</h1>
+    <p class="lead">A cosy street of the 1990s to build, and to watch.</p>
+    <div class="opt"><span>Music</span><div class="seg"><button data-music="on" data-testid="start-music-on">On</button><button data-music="off" data-testid="start-music-off">Off</button></div></div>
+    <div class="opt"><span>The day</span><div class="seg"><button data-run="run" data-testid="start-run-run">Runs</button><button data-run="held" data-testid="start-run-held">Held</button></div></div>
+    <div class="opt"><span>Evolving city</span><div class="seg">${EVOLVE_NAMES.map(([v, n]) => `<button data-evolve="${v}" data-testid="start-evolve-${v}">${n}</button>`).join('')}</div></div>
+    <div class="opt"><span>Eye gaze</span><div class="seg">${GAZE_MODES.map(([v, n]) => `<button data-gaze="${v}" data-testid="start-gaze-${v}">${n}</button>`).join('')}</div></div>
+    <div class="opt"><span>Full screen</span><div class="seg"><button data-launchfull="on" data-testid="start-full-on">On</button><button data-launchfull="off" data-testid="start-full-off">Off</button></div></div>
+    <button class="go" data-testid="start-go">Start</button>
+    <p class="credit">All music written and recorded by Bom Jacques. <a href="https://open.spotify.com/artist/550iY30iunGOc2KTG2Cma7" target="_blank" rel="noopener noreferrer" data-testid="start-spotify">Listen on Spotify</a></p>
+    <p class="small">Everything here is in the menu too, any time.</p>
+  </div>
+</div>
 <header class="bar">
   <h1>Longland St</h1>
   <div class="seg modes" role="group" aria-label="Play mode">${MODES.map(([v, n]) => `<button data-mode="${v}" data-testid="mode-${v}">${n}</button>`).join('')}</div>
@@ -184,7 +198,7 @@ const el = (id) => $(`[data-testid="${id}"]`);
 const canvas = el('view'); const stage = $('.stage');
 
 // ---- what is kept ----
-const ui = { tool: 'build', style: 'home', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', blur: 'off', blurFar: 'off', hour: MORNING, music: 'on', evolve: 'off', group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
+const ui = { tool: 'build', style: 'home', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', blur: 'off', blurFar: 'off', hour: MORNING, music: 'on', evolve: 'off', run: 'run', launchFull: 'off', group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
 let resting = false; // eye gaze: nothing but Wake can be chosen
 const pages = {}; // eye gaze: which page of each row of the palette is showing
 const gazing = () => ui.gaze !== 'off';
@@ -218,6 +232,8 @@ function load() {
     if (Number.isFinite(data.ui?.hour) && data.ui.hour >= 0 && data.ui.hour < 24) ui.hour = data.ui.hour;
     if (data.ui?.music === 'on' || data.ui?.music === 'off') ui.music = data.ui.music;
     if (data.ui?.evolve === 'off' || Object.hasOwn(EVOLVE_PACES, data.ui?.evolve)) ui.evolve = data.ui.evolve;
+    if (data.ui?.run === 'run' || data.ui?.run === 'held') ui.run = data.ui.run;
+    if (data.ui?.launchFull === 'on' || data.ui?.launchFull === 'off') ui.launchFull = data.ui.launchFull;
     if (GROUPS.some((g) => g.id === data.ui?.group)) ui.group = data.ui.group;
     for (const g of GROUPS) { const k = data.ui?.picks?.[g.id]; if (isKind(k) && groupOf(k) === g.id) ui.picks[g.id] = k; }
   } catch {
@@ -779,6 +795,8 @@ function buttons() {
   for (const b of $$('[data-tidy]')) b.setAttribute('aria-pressed', b.dataset.tidy === ui.tidy);
   for (const b of $$('[data-music]')) b.setAttribute('aria-pressed', b.dataset.music === ui.music);
   for (const b of $$('[data-evolve]')) b.setAttribute('aria-pressed', b.dataset.evolve === ui.evolve);
+  for (const b of $$('[data-run]')) b.setAttribute('aria-pressed', b.dataset.run === ui.run);
+  for (const b of $$('[data-launchfull]')) b.setAttribute('aria-pressed', b.dataset.launchfull === ui.launchFull);
   el('music-full').textContent = ui.music === 'on' ? 'Music on' : 'Music off';
   el('tool-change').hidden = !blocks; el('tool-build').querySelector('span').textContent = blocks ? 'Build' : 'Draw';
   const street = ui.tool === 'street'; $('.groups').hidden = !street;
@@ -844,14 +862,27 @@ for (const name of ['pointerdown']) window.addEventListener(name, () => { held =
 for (const name of ['pointerup', 'pointercancel']) window.addEventListener(name, () => { held = false; }, { capture: true, passive: true });
 setInterval(() => {
   // (not while hidden, while a finger or pen is down, or while down a side street)
-  if (ui.evolve === 'off' || document.hidden || held || away) { evolveWait = 0; return; }
+  if (ui.evolve === 'off' || !started || document.hidden || held || away) { evolveWait = 0; return; }
   evolveWait += 0.5; if (evolveWait < EVOLVE_PACES[ui.evolve]) return;
   evolveWait = 0; const changes = evolveStep(root); if (changes.length) changed(changes); else saveSoon();
 }, 500);
 for (const b of $$('[data-evolve]')) b.addEventListener('click', () => {
   const was = ui.evolve; ui.evolve = b.dataset.evolve; evolveWait = 0; buttons(); saveSoon();
-  if (was === 'off' && ui.evolve !== 'off') toast('Left alone, the city builds itself, from the back forward', 3.6);
+  if (was === 'off' && ui.evolve !== 'off' && started) toast('Left alone, the city builds itself, from the back forward', 3.6);
 });
+// ---- the opening screen: choices before anyone starts. Its button is a tap, so the music may start with it. (A browser
+// driven by a test goes straight in; ?start shows the screen all the same.) ----
+let started = !!navigator.webdriver && !/[?&]start\b/.test(location.search);
+el('start').hidden = started; el('start-go').textContent = hasBuilt(root) ? 'Continue' : 'Start';
+for (const b of $$('[data-run]')) b.addEventListener('click', () => { ui.run = b.dataset.run; buttons(); saveSoon(); });
+for (const b of $$('[data-launchfull]')) b.addEventListener('click', () => { ui.launchFull = b.dataset.launchfull; buttons(); saveSoon(); });
+el('start-go').addEventListener('click', () => {
+  started = true; el('start').hidden = true;
+  if (ui.run === 'run') { playing = true; keepTime(); faced = ''; clockFace(); }
+  if (ui.launchFull === 'on') fillScreen(true);
+  saveSoon(); request();
+});
+if (!started) el('start-go').focus();
 el('menu').addEventListener('click', () => { if (!el('menu-panel').hidden) return closeMenu(); showDay(false); el('menu-panel').hidden = false; el('menu').setAttribute('aria-expanded', 'true'); });
 el('undo').addEventListener('click', () => stepBack(false));
 el('redo').addEventListener('click', () => stepBack(true));

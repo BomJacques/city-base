@@ -26,6 +26,10 @@ In Quick: choose Timber, Brick, Render or Glass and one of four colours. In any 
 
 People do more than walk (`core/interact.js`): they sit on benches and at café tables, eat an ice cream, use the phone box, post a letter, drink at a bubbler, read the posters, browse racks and crates, and look into shop windows. They go into shops and come out again, and homes and workplaces are where many of them appear and disappear. Children (one in seven) play on the swings, the slippery dip and the rocket climber; grown-ups use the picnic table, the shelter, the war memorial and the garden bed. The parks are empty at night. **Still** holds them all.
 
+## Opening screen
+
+Each time the page opens, a card over the street asks before anything starts: **Music** On or Off, **The day** Runs or Held (running, it starts the music and the sky moves; held, it waits for Play), **Evolving city** Off, Slow, Steady or Fast, **Eye gaze** Off, Device clicks or Look and hold, and **Full screen**. The choices are kept for next time, and the same ones are in the menu. The button says Start, or Continue where a street is already built. Its tap is what lets the browser play the music. A browser driven by a test goes straight in; add `?start` to the address to see the card there.
+
 ## Music
 
 Three songs in `music/` play behind the street and set the pace of the day. **Industrial Park** is the day (7 am to 5 pm), **Remembering an Oval** is the evening (sunset and dusk, 5 to 9 pm), and **Black Sol** is the night through to the dawn (9 pm to 7 am), so the sky follows the music and the day goes round again when the songs do. A whole day is about nine and a half minutes.
