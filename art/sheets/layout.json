@@ -5682,6 +5682,23 @@
       2
      ],
      "tile": "x"
+    },
+    {
+     "name": "driveway",
+     "x": 24,
+     "y": 2840,
+     "w": 614,
+     "h": 287,
+     "blocks": [
+      1.2,
+      0.56
+     ],
+     "cells": [
+      0,
+      22,
+      6,
+      3
+     ]
     }
    ],
    "file": "3 Street/Street things"

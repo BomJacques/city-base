@@ -123,6 +123,7 @@ button:disabled { opacity: .35; cursor: default; }
 .clock { position: absolute; right: 8px; top: 60px; min-width: 112px; min-height: 44px; padding: 0 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; opacity: .92; font-variant-numeric: tabular-nums; }
 .clock[aria-expanded="true"] { background: var(--soft); color: var(--accent); }
 .daybox { position: absolute; right: 8px; top: 112px; z-index: 1; display: flex; flex-direction: column; gap: 8px; width: min(400px, calc(100% - 76px)); padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+.daybox .playing { margin: 0; font-size: 13px; color: var(--accent); }
 .dayrow { display: flex; align-items: center; gap: 10px; }
 .dayrow button { flex: none; min-width: 72px; min-height: 44px; background: var(--ctl); border: 1px solid var(--line); border-radius: 8px; }
 .dayrow button[aria-pressed="true"] { background: var(--soft); color: var(--accent); font-weight: 600; }

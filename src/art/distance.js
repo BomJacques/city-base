@@ -61,7 +61,7 @@ export const PAINT = {
   mountains(g, w, h) {
     // steep old volcanic stumps standing alone out of the low country
     const plug = (x, wide, tall, lean, colour, shade) => {
-      const foot = h - 0.5;
+      const foot = h - 0.08; // (right down into the land, so no foot is left in the air where the land thins at the ends)
       g.shape([['M', x - wide, foot], ['Q', x - wide * 0.45, foot - tall * 0.25, x - wide * 0.3 + lean, foot - tall * 0.8], ['Q', x - wide * 0.18 + lean, foot - tall * 1.03, x + lean * 1.2, foot - tall], ['Q', x + wide * 0.22 + lean, foot - tall * 0.98, x + wide * 0.26 + lean * 0.6, foot - tall * 0.62], ['Q', x + wide * 0.5, foot - tall * 0.2, x + wide, foot]], colour);
       g.shape([['M', x + lean * 1.2, foot - tall], ['Q', x + wide * 0.22 + lean, foot - tall * 0.98, x + wide * 0.26 + lean * 0.6, foot - tall * 0.62], ['Q', x + wide * 0.5, foot - tall * 0.2, x + wide, foot], ['L', x + wide * 0.28, foot], ['Q', x + wide * 0.18, foot - tall * 0.5, x + lean * 1.2, foot - tall]], shade);
     };
@@ -69,13 +69,14 @@ export const PAINT = {
     hills(g, 'foot', w, h, h - 2.1, 0.8, '#6f94a4'); hills(g, 'foot2', w, h, h - 1.2, 0.5, '#6d8f8c');
   },
   masts(g, w, h) {
-    hills(g, 'coot', w, h, 3.4, 1.5, '#6a8ca0');
-    // television masts on the highest ground, banded, with their lights
-    for (const [x, tall, foot] of [[6.8, 3.6, 4.1], [10.2, 4.3, 3.9], [13.1, 2.9, 4.3]]) {
-      const top = foot - tall; g.line(x - 0.34, foot, x - 0.03, top, '#4f6c86', 0.07); g.line(x + 0.34, foot, x + 0.03, top, '#4f6c86', 0.07);
+    // television masts on the highest ground, banded, with their lights; their feet go down below where the hills will be
+    // painted over them, so each stands in the ground
+    for (const [x, top] of [[6.8, 0.6], [10.2, 0.35], [13.1, 1.3]]) {
+      const foot = 4.9; const tall = foot - top; g.line(x - 0.34, foot, x - 0.03, top, '#4f6c86', 0.07); g.line(x + 0.34, foot, x + 0.03, top, '#4f6c86', 0.07);
       for (let y = foot - 0.25; y > top + 0.2; y -= 0.42) { const half = 0.34 * ((y - top) / tall); g.line(x - half, y, x + half * 0.8, y - 0.36, '#4f6c86', 0.035); g.line(x - half, y, x + half, y, '#4f6c86', 0.035); }
       for (let y = top; y < top + tall * 0.55; y += 0.5) g.rect(x - 0.05, y, 0.1, 0.24, '#c9807a'); g.disc(x, top - 0.06, 0.1, '#f4a08e');
     }
+    hills(g, 'coot', w, h, 3.4, 1.5, '#6a8ca0');
     hills(g, 'coot2', w, h, h - 1.7, 0.7, '#65877f'); for (let i = 0; i < 60; i++) g.disc(2 + unit('bush', i, 'x') * (w - 4), h - 1.1 + unit('bush', i, 'y') * 0.8, 0.12 + unit('bush', i, 'r') * 0.16, '#5b7c74');
   },
   bridge(g, w, h) {
@@ -83,11 +84,13 @@ export const PAINT = {
     water(g, w, h - 1.9, h);
     // a long steel bridge with two high towers of latticework
     const steel = '#52708a'; const deck = h - 2.7;
+    // (headlands at both ends for the deck to land on, as the banks fade out at the sides)
+    for (const side of [1, -1]) { const at = (x) => (side > 0 ? x : w - x); g.shape([['M', at(0), h], ['L', at(0), h - 1.7], ['Q', at(0.6), deck + 0.2, at(1.5), deck + 0.1], ['L', at(3.4), deck + 0.14], ['Q', at(4.9), deck + 0.25, at(5.8), h - 1.8], ['L', at(5.8), h]], '#7b9ca8'); }
     for (const x of [7.2, 14.8]) { g.rect(x - 0.28, deck, 0.56, h - 1.5 - deck, '#6d8798'); g.rect(x - 0.42, h - 1.7, 0.84, 0.25, '#5d7689'); }
     const top = (x) => { const near = Math.min(Math.abs(x - 7.2), Math.abs(x - 14.8)); const between = x > 7.2 && x < 14.8; return deck - Math.max(between ? 0.55 : 0.12, 2.3 - near * (between ? 0.55 : 0.62)); };
     let last = null;
     for (let x = 3.4; x <= 18.61; x += 0.475) { const y = top(x); if (last) { g.line(last[0], last[1], x, y, steel, 0.13); g.line(last[0], deck, x, y, steel, 0.05); g.line(last[0], last[1], x, deck, steel, 0.05); } g.line(x, y, x, deck, steel, 0.055); last = [x, y]; }
-    g.rect(1.2, deck - 0.06, w - 2.4, 0.2, steel); for (const x of [2.4, 4.6, 17.4, 19.6]) g.rect(x, deck, 0.14, 1.1, '#6d8798');
+    g.rect(1.2, deck - 0.06, w - 2.4, 0.2, steel); for (const x of [4.6, 17.4]) g.rect(x, deck, 0.14, 1.5, '#6d8798');
     // a ferry
     g.shape([['M', 9.4, h - 0.85], ['L', 11.6, h - 0.85], ['L', 11.3, h - 0.55], ['L', 9.7, h - 0.55]], '#e8e4d4'); g.rect(9.9, h - 1.12, 1.2, 0.28, '#d9d5c6'); g.rect(10.8, h - 1.36, 0.18, 0.26, '#b9604f'); g.rect(8.2, h - 0.6, 1.2, 0.04, 'rgba(240, 244, 236, 0.7)');
   },
@@ -145,7 +148,7 @@ const TOWN = [AMBER, AMBER, AMBER, PALE, ROSE, MINT, SKYBLUE];
 const LIGHTS = {
   suburb: scatter('suburbl', 26, 0.4, 19.6, 0.85, 1.75, 0.16, TOWN),
   mountains: scatter('farml', 5, 3, 19, 6.9, 7.4, 0.12, AMBER),
-  masts: [...[[6.8, 0.44], [10.2, -0.46], [13.1, 1.34]].map(([x, y]) => [x, y, 0.5, BEACON]), ...scatter('mastl', 12, 3, 17, 5.6, 6.5, 0.13, AMBER)],
+  masts: [...[[6.8, 0.54], [10.2, 0.29], [13.1, 1.24]].map(([x, y]) => [x, y, 0.5, BEACON]), ...scatter('mastl', 12, 3, 17, 5.6, 6.5, 0.13, AMBER)],
   bridge: [...Array.from({ length: 22 }, (_, i) => [1.6 + i * 0.9, 3.18, 0.2, AMBER]), [7.2, 1.0, 0.34, BEACON], [14.8, 1.0, 0.34, BEACON], ...scatter('bankl', 10, 2, 20, 3.5, 3.9, 0.12, PALE)],
   islands: scatter('isle', 6, 2, 16, 1.5, 1.65, 0.12, AMBER),
   refinery: [...scatter('works', 24, 2.4, 13.6, 2.2, 4.8, 0.15, PALE), [8.9, 0.1, 1.1, FLAME], [13.98, 1.62, 0.3, BEACON]],

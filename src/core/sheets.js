@@ -25,7 +25,7 @@ export const TYPES = [
   ['1 Buildings', 'Houses', /^house-/],
   ['1 Buildings', 'Small buildings', /^place-/],
   ['2 Shops', 'Shop windows and signs', /^(show-|sign-|advert-)/],
-  ['3 Street', 'Street things', /^(street-|foot-|footpath|post-|bus-stop|power-|kerb|road|fence-)/],
+  ['3 Street', 'Street things', /^(street-|foot-|footpath|post-|bus-stop|power-|kerb|driveway|road|fence-)/],
   ['3 Street', 'Trees', /^tree-/],
   ['3 Street', 'Parks', /^park-/],
   ['4 Vehicles', 'Vehicles and lamps', /^(car-|truck-|plane-|wheel-spin|ride-bicycle|bus-|lamp-(amber|green|off))/],

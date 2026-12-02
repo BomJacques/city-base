@@ -13,8 +13,10 @@ const src = fs.readFileSync(path.join(here, 'LonglandSt.html'), 'utf8');
 const ICONS = ['icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 fs.rmSync(out, { recursive: true, force: true });
+const SONGS = path.join(here, 'music');
 fs.mkdirSync(path.join(out, 'icons'), { recursive: true });
 for (const f of ICONS) fs.copyFileSync(path.join(here, 'icons', f), path.join(out, 'icons', f));
+if (fs.existsSync(SONGS)) fs.cpSync(SONGS, path.join(out, 'music'), { recursive: true });
 
 // Inline script and style are needed because the app is one file; nothing is loaded from elsewhere and nothing leaves
 // the device. (frame-ancestors cannot be set from a page, so it is left out.)
@@ -63,6 +65,8 @@ self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) =
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  // The songs are left to the browser: they are long and played in pieces (range requests), which a cache of whole files cannot answer.
+  if (/\\.mp3$/i.test(new URL(req.url).pathname)) return;
   // The page itself: network first (checked with the server, not the browser's ten minute cache), so an update shows on the first open. The cache is for when there is no connection.
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req, { cache: 'no-cache' }).then((res) => { if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put('index.html', copy)); } return res; }).catch(() => caches.match('index.html')));

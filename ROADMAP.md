@@ -286,7 +286,7 @@ In this order:
 ### Keeping, sound and more houses (built 2 December 2026)
 
 - Photo of the view (up to three times the screen), a short film with sound (MP4 where the browser can, else WebM), the city as a `.json` file to load again, and the street a load replaced kept once to bring back. Several named cities are still to come.
-- Sound, made as it plays with Web Audio: traffic, birds, a dawn magpie, crickets, a dog, wind, hammers, a plane over, a plop on building. Tuned by design, not yet by ear: the balance may want adjusting.
+- Music: done on 2 December. The first try, sounds made as it played (traffic, birds, crickets), was taken out because the birds sounded silly. Three of the maker's own songs now play behind the street and set the pace of the day (core/musicday.js, music.js): the day, the evening, the night to dawn. Levels are measured on the files and set in TRACKS. **Publishing the site puts the three mp3 files on GitHub Pages where anyone can download them**: the maker decides that. Later: more songs (a table of hours and songs), a volume control, music for the inside views.
 - Houses that grow: 12 designs, units 6, towers 6, surgery 4. Two more whole houses (Queenslander, Duplex 70s).
 - **People and the world (built 2 December):** stopping at benches, an ice cream, the phone box, shop windows; shops and homes by their doors; children on the swings, dip and rocket; grown-ups at the picnic table, shelter, memorial and garden. Still to come: people getting in and out of cars and taxis, walking dogs, queueing at shops, sitting at windows, and a way to see who lives where.
 - Garden beds now fit the gap they are put in (between houses, buildings or the street's ends).

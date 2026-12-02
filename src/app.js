@@ -26,10 +26,7 @@ import { PIECES } from './core/pieces.js';
 import { paintPiece } from './art/standin.js';
 import { buildAtlas, buildMoving } from './art/atlas.js';
 import { createSigns } from './art/signs.js';
-import { createAudio } from './audio.js';
-import { soundMix } from './core/soundmix.js';
 import { makeBackup, readBackup } from './core/backup.js';
-import { planesAt } from './core/planes.js';
 import { createRenderer, rgb } from './render/gl.js';
 import { drawScene } from './render/scene.js';
 import { attachInput } from './input.js';
@@ -37,6 +34,8 @@ import { createGaze } from './gaze.js';
 import { HOLDS } from './core/dwell.js';
 import { PACES, createMotion, worldOf, step as stepMotion, noticed, folk, crew } from './core/motion.js';
 import { createMovers } from './render/moving.js';
+import { createMusic } from './music.js';
+import { DAY_SECONDS } from './core/musicday.js';
 import { daylight, closedAt, wrapHour, clockText, CHOICES, MORNING, HOUR_TAKES } from './core/daylight.js';
 import { createNight } from './render/night.js';
 import { createSides } from './render/sidestreet.js';
@@ -108,6 +107,7 @@ app.innerHTML = `
   <button class="clock" data-testid="clock" aria-expanded="false" aria-label="Time of day"></button>
   <div class="daybox" data-testid="daybox" role="group" aria-label="Time of day" hidden>
     <div class="dayrow"><button data-testid="play">Play</button><input type="range" min="0" max="23.75" step="0.25" data-testid="hour" aria-label="Hour"><output data-testid="hour-text"></output></div>
+    <p class="playing" data-testid="now-playing" hidden></p>
     <div class="seg times">${CHOICES.map(([id, name, h]) => `<button data-hour="${h}" data-testid="time-${id}">${name}</button>`).join('')}</div>
     <button class="eyes-only" data-testid="day-close">Close</button>
   </div>
@@ -118,7 +118,7 @@ app.innerHTML = `
   </div>
   <p class="hint" data-testid="hint"></p>
   <div class="fullbar" data-testid="fullbar" hidden>
-    <button data-testid="photo-full">Photo</button><button data-testid="record-full" data-film="1">Record</button><button data-testid="sound-full">Sound</button><button data-testid="leave">Exit full screen</button>
+    <button data-testid="photo-full">Photo</button><button data-testid="record-full" data-film="1">Record</button><button data-testid="music-full">Music</button><button data-testid="leave">Exit full screen</button>
   </div>
   <div class="enters" data-testid="enters"></div>
   <p class="people" data-testid="people" aria-live="off"><span>Population</span> <b data-testid="people-count">0</b></p>
@@ -132,7 +132,7 @@ app.innerHTML = `
   <div class="menu" data-testid="menu-panel" hidden>
     <fieldset class="eyes"><legend>Eye gaze</legend><div class="seg">${GAZE_MODES.map(([v, n]) => `<button data-gaze="${v}" data-testid="gaze-${v}">${n}</button>`).join('')}</div><p>For a Tobii or other eye gaze device: big buttons and no dragging. <span data-testid="gaze-seen"></span></p></fieldset>
     <fieldset class="eyes hold"><legend>How long to hold</legend><div class="seg">${Object.keys(HOLDS).map((v) => `<button data-hold="${v}" data-testid="hold-${v}">${v[0].toUpperCase()}${v.slice(1)} (${HOLDS[v] / 1000} s)</button>`).join('')}</div></fieldset>
-    <fieldset><legend>Sound</legend><div class="seg"><button data-sound="on" data-testid="sound-on">On</button><button data-sound="off" data-testid="sound-off">Off</button></div><p>Traffic, birds, crickets and the sounds of building, made as it plays. Films carry it.</p></fieldset>
+    <fieldset><legend>Music</legend><div class="seg"><button data-music="on" data-testid="music-on">On</button><button data-music="off" data-testid="music-off">Off</button></div><p>Three songs set the pace of the day: morning to late afternoon, then sunset, then night to the dawn. Press Play on the clock. A whole day takes about ${Math.round(DAY_SECONDS / 60)} minutes with the music, and less without.</p></fieldset>
     <fieldset class="share"><legend>Keep and share</legend>
       <button class="row" data-testid="photo">Take a photo of the view</button>
       <button class="row" data-testid="record">Record a short film</button>
@@ -182,7 +182,7 @@ const el = (id) => $(`[data-testid="${id}"]`);
 const canvas = el('view'); const stage = $('.stage');
 
 // ---- what is kept ----
-const ui = { tool: 'build', style: 'home', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', blur: 'off', blurFar: 'off', hour: MORNING, sound: 'on', group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
+const ui = { tool: 'build', style: 'home', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', blur: 'off', blurFar: 'off', hour: MORNING, music: 'on', group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
 let resting = false; // eye gaze: nothing but Wake can be chosen
 const pages = {}; // eye gaze: which page of each row of the palette is showing
 const gazing = () => ui.gaze !== 'off';
@@ -214,7 +214,7 @@ function load() {
     if (Object.hasOwn(BACK_BLUR, data.ui?.blur)) ui.blur = data.ui.blur;
     if (Object.hasOwn(FAR_BLUR, data.ui?.blurFar)) ui.blurFar = data.ui.blurFar;
     if (Number.isFinite(data.ui?.hour) && data.ui.hour >= 0 && data.ui.hour < 24) ui.hour = data.ui.hour;
-    if (data.ui?.sound === 'on' || data.ui?.sound === 'off') ui.sound = data.ui.sound;
+    if (data.ui?.music === 'on' || data.ui?.music === 'off') ui.music = data.ui.music;
     if (GROUPS.some((g) => g.id === data.ui?.group)) ui.group = data.ui.group;
     for (const g of GROUPS) { const k = data.ui?.picks?.[g.id]; if (isKind(k) && groupOf(k) === g.id) ui.picks[g.id] = k; }
   } catch {
@@ -257,7 +257,7 @@ const sideDraw = createSides(); let sides = []; // the side streets of the stree
 let motion = createMotion(1); const movers = createMovers();
 let around = null; let steppedAt = 0; let ticking = false;
 // ---- the time of day ----
-const night = createNight(); let playing = false; let day = daylight(MORNING); let closed = closedAt(MORNING);
+const music = createMusic(); const night = createNight(); let playing = false; let day = daylight(MORNING); let closed = closedAt(MORNING);
 /** The dressing of the layer being worked on. */
 const here = () => depths[ui.layer];
 
@@ -341,7 +341,6 @@ function notice(changes) {
 function edit(changes) {
   if (!changes.length) return false;
   const was = grownCells; history.add(changes); changed(changes);
-  audio.pop(changes.some((c) => c.after && !c.before) ? 'build' : 'erase');
   // (say so when a growing building turns into the next kind)
   for (const c of changes) {
     if (c.pref || c.street || c.drawn || c.before || !c.after || !FAMILIES[c.after.style]) continue;
@@ -368,7 +367,9 @@ function moveHour(h) {
 function setHour(h) { moveHour(h); saveSoon(); request(); }
 let faced = '';
 function clockFace() {
-  const text = clockText(ui.hour); const now = `${text}|${playing}|${ui.hour}`; if (now === faced) return; faced = now;
+  const song = playing && ui.music === 'on' ? music.title() : '';
+  const text = clockText(ui.hour); const now = `${text}|${playing}|${ui.hour}|${song}`; if (now === faced) return; faced = now;
+  el('now-playing').hidden = !song; el('now-playing').textContent = song ? `\u266a ${song}` : '';
   el('clock').textContent = `${playing ? '\u25b6' : day.lamps > 0.5 ? '\u263e' : '\u2600'} ${text}`;
   el('hour-text').textContent = text; if (document.activeElement !== el('hour') || playing) el('hour').value = ui.hour;
   el('play').textContent = playing ? 'Pause' : 'Play'; el('play').setAttribute('aria-pressed', playing);
@@ -773,6 +774,8 @@ function buttons() {
   for (const b of $$('[data-sketch]')) b.setAttribute('aria-pressed', +b.dataset.sketch === ui.sketch);
   for (const [i, b] of $$('[data-colour]').entries()) { b.style.background = DRAWN_STYLES[ui.look].colours[i]; b.setAttribute('aria-pressed', i === ui.colour); }
   for (const b of $$('[data-tidy]')) b.setAttribute('aria-pressed', b.dataset.tidy === ui.tidy);
+  for (const b of $$('[data-music]')) b.setAttribute('aria-pressed', b.dataset.music === ui.music);
+  el('music-full').textContent = ui.music === 'on' ? 'Music on' : 'Music off';
   el('tool-change').hidden = !blocks; el('tool-build').querySelector('span').textContent = blocks ? 'Build' : 'Draw';
   const street = ui.tool === 'street'; $('.groups').hidden = !street;
   for (const b of $$('[data-group]')) b.setAttribute('aria-pressed', b.dataset.group === ui.group);
@@ -796,8 +799,6 @@ function buttons() {
   for (const b of $$('[data-gaze]')) b.setAttribute('aria-pressed', b.dataset.gaze === ui.gaze);
   for (const b of $$('[data-hold]')) b.setAttribute('aria-pressed', b.dataset.hold === ui.hold);
   for (const b of $$('[data-pace]')) b.setAttribute('aria-pressed', b.dataset.pace === ui.pace);
-  for (const b of $$('[data-sound]')) b.setAttribute('aria-pressed', b.dataset.sound === ui.sound);
-  el('sound-full').textContent = ui.sound === 'on' ? 'Sound on' : 'Sound off';
   for (const b of $$('[data-blur]')) b.setAttribute('aria-pressed', b.dataset.blur === ui.blur);
   for (const b of $$('[data-blurfar]')) b.setAttribute('aria-pressed', b.dataset.blurfar === ui.blurFar);
   $('.hold').hidden = ui.gaze !== 'dwell';
@@ -825,9 +826,14 @@ function closeMenu() { el('menu-panel').hidden = true; el('menu').setAttribute('
 
 el('clock').addEventListener('click', () => showDay(el('daybox').hidden));
 el('day-close').addEventListener('click', () => showDay(false));
-el('play').addEventListener('click', () => { playing = !playing; faced = ''; clockFace(); saveSoon(); request(); });
-el('hour').addEventListener('input', (e) => { playing = false; setHour(+e.target.value); });
-for (const b of $$('[data-hour]')) b.addEventListener('click', () => { playing = false; faced = ''; setHour(+b.dataset.hour); });
+el('play').addEventListener('click', () => { playing = !playing; keepTime(); faced = ''; clockFace(); saveSoon(); request(); });
+el('hour').addEventListener('input', (e) => { playing = false; keepTime(); setHour(+e.target.value); });
+for (const b of $$('[data-hour]')) b.addEventListener('click', () => { playing = false; keepTime(); faced = ''; setHour(+b.dataset.hour); });
+/** The music goes with the day: it plays while the day plays, from the hour it is, and is quiet while the day is held. */
+function keepTime() { if (playing && ui.music === 'on') music.play(ui.hour); else music.pause(); }
+const setMusic = (v) => { ui.music = v; keepTime(); faced = ''; buttons(); clockFace(); saveSoon(); };
+for (const b of $$('[data-music]')) b.addEventListener('click', () => setMusic(b.dataset.music));
+el('music-full').addEventListener('click', () => { setMusic(ui.music === 'on' ? 'off' : 'on'); offerExit(); });
 el('menu').addEventListener('click', () => { if (!el('menu-panel').hidden) return closeMenu(); showDay(false); el('menu-panel').hidden = false; el('menu').setAttribute('aria-expanded', 'true'); });
 el('undo').addEventListener('click', () => stepBack(false));
 el('redo').addEventListener('click', () => stepBack(true));
@@ -915,8 +921,8 @@ el('fill').addEventListener('click', () => fillScreen(true));
 el('leave').addEventListener('click', () => fillScreen(false));
 // (leaving the browser's full screen by its own button, a swipe or Escape leaves this one too)
 for (const name of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(name, () => { if (full && !browserFull()) fillScreen(false); });
-// ---- sound, a photo, a short film, and the city as a file ----
-const audio = createAudio(); let photo = false; let film = null; let heardAt = 0;
+// ---- a photo, a short film, and the city as a file ----
+let photo = false; let film = null;
 const when = () => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; };
 /** Gives a file to the person: through the share sheet on a touch screen (to Photos or Files), as a download elsewhere. */
 async function giveFile(blob, name, what) {
@@ -926,15 +932,6 @@ async function giveFile(blob, name, what) {
   const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000); toast(`${what} saved as ${name}`, 3.4);
 }
-/** The sounds of the moment, from what is in sight. */
-function hear() {
-  if (!audio.running) return;
-  const reach = view.w / cam.zoom / 2 + 2; const near = (x) => Math.abs(x - cam.x) < reach;
-  audio.levels = soundMix({ hour: ui.hour, pace: PACES[ui.pace] ?? 0, vehicles: motion.vehicles.filter((v) => near(v.x)).length + motion.trucks.filter((t) => near(t.x)).length * 2, working: around ? crew(motion, around).men.filter((m) => near(m.x)).length : 0, plane: planesAt(motion.t).some((p) => p.x > 0.04 && p.x < 0.96), day });
-}
-for (const name of ['pointerdown', 'keydown', 'touchend', 'click']) window.addEventListener(name, () => audio.start(), { capture: true, passive: true });
-for (const b of $$('[data-sound]')) b.addEventListener('click', () => { ui.sound = b.dataset.sound; audio.on = ui.sound === 'on'; audio.start(); buttons(); saveSoon(); });
-el('sound-full').addEventListener('click', () => { ui.sound = ui.sound === 'on' ? 'off' : 'on'; audio.on = ui.sound === 'on'; audio.start(); buttons(); saveSoon(); offerExit(); });
 function takePhoto() { if (photo) return; closeMenu(); photo = true; mark = null; flash = null; request(); }
 el('photo').addEventListener('click', takePhoto); el('photo-full').addEventListener('click', () => { takePhoto(); offerExit(); });
 /** The words on the film buttons: how long it has run, or what they do. */
@@ -946,9 +943,9 @@ function stopFilm() { if (!film) return; clearTimeout(film.end); clearInterval(f
 function recordFilm() {
   if (film) { stopFilm(); return; }
   if (!canvas.captureStream || !window.MediaRecorder) { toast('This browser cannot record a film', 3.2); return; }
-  closeMenu(); audio.start();
+  closeMenu();
   const type = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((t) => MediaRecorder.isTypeSupported?.(t));
-  const video = canvas.captureStream(30); for (const t of audio.stream()?.getAudioTracks() ?? []) video.addTrack(t);
+  const video = canvas.captureStream(30); for (const t of music.stream()?.getAudioTracks() ?? []) video.addTrack(t);
   let rec; try { rec = new MediaRecorder(video, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 8e6 }); } catch { toast('This browser cannot record a film', 3.2); return; }
   const parts = []; rec.ondataavailable = (e) => { if (e.data?.size) parts.push(e.data); };
   rec.onstop = () => { const kind = rec.mimeType || type || 'video/webm'; const blob = new Blob(parts, { type: kind }); film = null; labelFilm(); if (blob.size) giveFile(blob, `longland-st-${when()}.${kind.includes('mp4') ? 'mp4' : 'webm'}`, 'Film'); };
@@ -1032,7 +1029,7 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => { if (e.code === 'Space') space = false; });
 window.addEventListener('pagehide', save);
-document.addEventListener('visibilitychange', () => { audio.hide(document.hidden); if (document.hidden) save(); else request(); });
+document.addEventListener('visibilitychange', () => { music.hide(document.hidden); if (document.hidden) save(); else request(); });
 
 /** One piece painted on its own, at so many pixels to a block. */
 function pieceCanvas(name, unit, tint) {
@@ -1147,7 +1144,7 @@ function frame() {
   const settled = !tween && !fling && now - movedAt > 0.18;
   // (a long gap, as after a pause, counts as a short step)
   const passed = steppedAt ? Math.min(0.1, now - steppedAt) : 0;
-  if (playing) moveHour(ui.hour + passed / HOUR_TAKES);
+  if (playing) { const heard = ui.music === 'on' ? music.hour() : undefined; if (heard === undefined) moveHour(ui.hour + passed / HOUR_TAKES); else if (heard !== null) moveHour(heard); }
   const pace = PACES[ui.pace]; stepMotion(motion, pace ? passed : 0, around, pace, ui.hour, cam.x); steppedAt = now;
   const reach = view.w / cam.zoom / 2 + 1; movers.set(motion, around, pace, cam.x - reach, cam.x + reach, day.lamps);
   night.set(day, ui.hour, now, !!pace); pictures.begin();
@@ -1166,7 +1163,7 @@ function frame() {
   drawn = renderer.end(); frames++;
   // (the picture is taken now, before the frame is shown: the chip does not keep it)
   if (photo) { photo = false; canvas.toBlob((blob) => { if (blob) giveFile(blob, `longland-st-${when()}.png`, 'Photo'); }, 'image/png'); request(); }
-  if (now - heardAt > 0.2) { heardAt = now; hear(); }
+
   if (pictures.end(renderer)) request();
   placeDoors();
   markLevel();
@@ -1197,7 +1194,7 @@ function idle() {
 const moves = (now) => born.size > 0 || gone.length > 0 || fresh.size > 0 || leaving.length > 0 || now < growUntil || !!fling || !!tween || !!flash || sharpening;
 
 // ---- start ----
-load(); audio.on = ui.sound !== 'off';
+load();
 const signs = createSigns(); const distance = createDistance(); const pictures = createPictures();
 const renderer = createRenderer(canvas, buildAtlas, () => { art.reset(); signs.reset(); distance.reset(); pictures.reset(); request(); }, buildMoving);
 const art = renderer ? createDrawnLayer(renderer, el('over'), (b) => depths[b.layer ?? 0].stumps.has(b.id)) : null;
@@ -1245,9 +1242,9 @@ window.__longland = {
   signs: () => depths.flatMap((d) => d.items.filter((i) => i.words).map((i) => i.words)),
   drawn: () => art.describe(city), drawing: () => art.drawing, preview: () => art.previewing,
   look: (to) => { fling = null; tween = null; look({ ...cam, ...to }); },
+  music: () => ({ on: ui.music, ...music.state(), title: music.title() }),
   day: () => ({ hour: ui.hour, playing, lamps: day.lamps, closed: closed.size }), setHour: (h) => setHour(h),
   people: () => motion.walkers.map((p) => ({ id: p.id, state: p.state, act: p.act, kid: p.kid, x: p.x, y: p.y, mode: p.play?.mode, use: p.use?.key })),
-  sound: () => ({ on: audio.on, running: audio.running, levels: soundMix({ hour: ui.hour, pace: PACES[ui.pace] ?? 0, vehicles: motion.vehicles.length, day }) }),
   lots: () => ({ pictures: pictures.count, pixels: pictures.pixels, wrapped: [...works.values()].filter((q) => q.lot !== undefined).length, trucks: motion.trucks.length, cranes: motion.cranes.length }),
   stats: () => ({ frames, drawn, drawMs, res: renderer?.res, error: renderer?.gl.getError() }),
 };

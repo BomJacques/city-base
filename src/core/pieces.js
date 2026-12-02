@@ -146,7 +146,7 @@ export const PIECES = {
   'steel-foot': P(0.24, 0.08), 'timber-foot': P(0.3, 0.13), 'iron-foot': P(0.24, 0.1), 'timber-cap': P(0.28, 0.07),
   plank: P(1, 0.08, { tile: 'x' }), rail: P(1, 0.36, { tile: 'x' }), ladder: P(0.24, 0.5, { tile: 'y' }), cloth: P(1, 1, { scale: 0.6, tile: 'xy' }),
   // street and sky
-  footpath: P(1, 0.42, { tile: 'x' }), kerb: P(1, 0.14, { tile: 'x' }), road: P(2, 1.5, { scale: 0.42, tile: 'x' }), cloud: P(4, 1, { own: true }),
+  footpath: P(1, 0.42, { tile: 'x' }), kerb: P(1, 0.14, { tile: 'x' }), driveway: P(1.2, 0.56, { scale: 0.5 }), road: P(2, 1.5, { scale: 0.42, tile: 'x' }), cloud: P(4, 1, { own: true }),
   // clouds to be painted: places for them on the painting sheets, not yet shown in the sky
   'plane-jet': P(2.6, 0.85, { own: true }), 'plane-prop': P(2, 0.8, { own: true }),
   'cloud-puff': P(3, 1.4, { own: true }), 'cloud-small': P(1.8, 0.6, { own: true }), 'cloud-streak': P(5, 0.6, { own: true }),

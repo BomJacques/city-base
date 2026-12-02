@@ -26,15 +26,17 @@ In Quick: choose Timber, Brick, Render or Glass and one of four colours. In any 
 
 People do more than walk (`core/interact.js`): they sit on benches and at café tables, eat an ice cream, use the phone box, post a letter, drink at a bubbler, read the posters, browse racks and crates, and look into shop windows. They go into shops and come out again, and homes and workplaces are where many of them appear and disappear. Children (one in seven) play on the swings, the slippery dip and the rocket climber; grown-ups use the picnic table, the shelter, the war memorial and the garden bed. The parks are empty at night. **Still** holds them all.
 
-## Sound
+## Music
 
-The street makes its own sound, made as it plays (no sound files): traffic by the cars in sight, birds by day with a magpie at dawn, crickets and now and then a dog at night, wind, the knock of hammers where you build, a plane going over, and a plop as things go down. **Menu, Sound** turns it off (so does **Sound** in full screen). The browser only allows sound after a first tap. **Still** hushes everything that moves.
+Three songs in `music/` play behind the street and set the pace of the day. **Industrial Park** is the day (7 am to 5 pm), **Remembering an Oval** is the evening (sunset and dusk, 5 to 9 pm), and **Black Sol** is the night through to the dawn (9 pm to 7 am), so the sky follows the music and the day goes round again when the songs do. A whole day is about nine and a half minutes.
+
+Press **Play** on the clock to start both. Picking a time, or pausing, moves or stops the music with it. **Music: Off** in the menu (or the Music button in full screen) keeps the day going without it, at the older pace of four minutes a day. A film carries the music where the browser allows it. The songs are not part of the single page file: keep the `music/` folder beside it (the packaged site has it already). The songs are the maker's own; see the note in ROADMAP before publishing the site.
 
 ## Photo, film and keeping your city
 
 **Menu, Keep and share** (and the **Photo** and **Record** buttons in full screen):
 - **Take a photo** saves the view as a picture, up to three times as sharp as the screen, without buttons or outlines. On an iPad it opens the share sheet: **Save Image** puts it in Photos.
-- **Record a short film** records the street, with its sound, for up to a minute; press **Stop** to finish. Where the browser can record in MP4 it does, else WebM.
+- **Record a short film** records the street, without sound, for up to a minute; press **Stop** to finish. Where the browser can record in MP4 it does, else WebM.
 - **Save the city as a file** keeps everything built, and your saved buildings, in a `.json` file. **Load a city file** replaces the street with one, and keeps the one it replaced to **Bring back the street I replaced** (once).
 
 ## Full screen

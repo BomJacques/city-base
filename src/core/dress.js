@@ -10,7 +10,7 @@ import { cellAt, key, joined, grown, setDetail, setPref, WIDTH, HEIGHT } from '.
 import { STYLES, EXTRAS, PANELS, BALCONIES, TOP_NAMES, AWNINGS, AWNING_NAMES, LINKS, LINK_NAMES, PIECE_NAMES, TRADES, SIGNS, ADVERTS, DISPLAYS, FRONTS, GLASS, FITS, WEAR_NAMES, likeOf } from './styles.js';
 import { wearOf, servicesOf } from './walls.js';
 import { planInfill } from './infill.js';
-import { isLot, lotColours, trimOf, PARKED, widthOf } from './lots.js';
+import { isLot, lotColours, trimOf, PARKED, DRIVES, widthOf } from './lots.js';
 import { thingsOn, isShop, isKind, isAction, tradeOf, stand, painted, givesWay, cleanName, shutter, STREET_TYPES, SHOP_WIDE, PAINTS } from './street.js';
 import { PIECES } from './pieces.js';
 import { spans } from './scaffold.js';
@@ -574,6 +574,8 @@ export function dress(asked, layer = 0, closed = null) {
       const colours = lotColours(t.kind); const wide = widthOf(t); const x = t.x - wide / 2;
       const body = place(k, t.kind, x, 0, at_.z, 3, colours ? colours[t.look % colours.length] : null, t.flip); body.kept = true; body.w = wide;
       if (colours) place(k, trimOf(t.kind), x, 0, at_.z + 0.5, 3, null, t.flip).kept = true;
+      // (the driveway crosses the footpath to the kerb, where the kerb is dropped to let a car over)
+      for (const [from, wide] of DRIVES[t.kind] ?? []) { const d = place(k, 'driveway', x + (t.flip ? at_.w - from - wide : from), -0.56, at_.z + 0.4, 3, null, t.flip); d.w = wide; d.kept = true; }
       for (const [piece, from, up, wide] of PARKED[t.kind] ?? []) {
         const car = place(k, piece, x + (t.flip ? at_.w - from - wide : from), up, at_.z + 0.6, 3, PAINTS[Math.floor(unit('parked', t.id) * PAINTS.length)], t.flip);
         car.h = (PIECES[piece].h * wide) / PIECES[piece].w; car.w = wide; car.kept = true;

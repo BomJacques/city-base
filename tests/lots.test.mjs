@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCity, addBlock, coversLot, toData, fromData, clearAll, WIDTH } from '../src/core/city.js';
-import { LOTS, LOT_GROUPS, isLot, lotColours, lotHolds, lotOfTrim, trimOf } from '../src/core/lots.js';
+import { LOTS, LOT_GROUPS, DRIVES, isLot, lotColours, lotHolds, lotOfTrim, trimOf } from '../src/core/lots.js';
 import { GROUPS, isKind, kindName, groupOf, stand, addThing, turnThing, moveThing, lotSpot, lotBlocked, thingAt, lotPlace, gapAround } from '../src/core/street.js';
 import { PIECES } from '../src/core/pieces.js';
 import { dress } from '../src/core/dress.js';
@@ -123,4 +123,15 @@ test('a garden bed fills the gap it is put in, and stays its own size in the ope
   const tight = createCity(); addThing(tight, 'house-timber', 10); addThing(tight, 'house-fibro', 13.7); assert.equal(lotPlace(tight, 'park-garden', 12.1, 0).tight, true); assert.deepEqual(addThing(tight, 'park-garden', 12.1), []);
   // a wide gap is not filled whole: the bed keeps its own size, clear of what is there
   const wide = createCity(); addThing(wide, 'house-timber', 10); addThing(wide, 'house-fibro', 40); const big = lotPlace(wide, 'park-garden', 12.2, 0); assert.equal(big.w, 1.8); assert.ok(big.x - 0.9 >= 11.9);
+});
+
+test('every house has a driveway across the footpath, inside its own width, and it is put down with the house', () => {
+  for (const [kind, v] of Object.entries(LOTS)) {
+    if (v[0] !== 'house') { assert.ok(!DRIVES[kind], kind); continue; }
+    assert.ok(DRIVES[kind]?.length, `${kind} has no driveway`);
+    for (const [from, wide] of DRIVES[kind]) assert.ok(from >= 0 && from + wide <= v[2] + 1e-9, `${kind} driveway runs past the lot`);
+  }
+  const city = createCity(); addThing(city, 'house-duplex', 20); addThing(city, 'park-swings', 30);
+  const drives = dress(city).items.filter((p) => p.piece === 'driveway');
+  assert.equal(drives.length, 2); for (const d of drives) assert.ok(d.y <= -0.55 && PIECES.driveway);
 });
