@@ -12,7 +12,7 @@ import { wearOf, servicesOf } from './walls.js';
 import { planInfill } from './infill.js';
 import { box as boundsOf } from './shapes.js';
 import { PAINT_STYLES } from './paintstyles.js';
-import { LOTS, isLot, lotColours, trimOf, PARKED, DRIVES, widthOf, bodyWide } from './lots.js';
+import { LOTS, isLot, lotColours, trimOf, PARKED, DRIVES, CAR_WAYS, widthOf, bodyWide } from './lots.js';
 import { ADDS, sidePlaces, sidePlacesRight, leftWidth, messOf, grassOf, packLook } from './adds.js';
 import { thingsOn, pieceOf, fenceLines, isShop, isKind, isAction, tradeOf, stand, painted, givesWay, cleanName, shutter, STREET_TYPES, SHOP_WIDE, PAINTS } from './street.js';
 import { PIECES, MESS_PIECES } from './pieces.js';
@@ -307,6 +307,8 @@ export function dress(asked, layer = 0, closed = null) {
     face.shade = [light(x, y + 1), light(x + 1, y + 1), light(x + 1, y), light(x, y)];
     if (y > 0 && !below) add('under-floor', x, y - 0.06, 14, 1);
     if (window !== 'blank') { const it = add(window, x, y, 20, 2, window === 'panel-recess' ? tone(colour, 1.06) : window === 'panel-breeze' ? trim : window === 'panel-slats' ? accent : null); if (window === 'gnd-corner-door' && corner < 0) it.flip = true; }
+    // a garage, carport or car park under a building has its own way over the footpath to the road
+    if (y === 0 && CAR_WAYS.includes(window)) { const d = add('driveway', x, -0.56, 20.4, 3); d.w = 1; }
     // what the shop has in its window
     const display = y === 0 && w.trade !== undefined && DISPLAYS[window];
     if (display) {

@@ -1,7 +1,7 @@
 // Whole lots: houses with their front yards, park pieces and small buildings.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCity, addBlock, coversLot, toData, fromData, clearAll, WIDTH } from '../src/core/city.js';
+import { createCity, addBlock, setDetail, coversLot, toData, fromData, clearAll, WIDTH } from '../src/core/city.js';
 import { LOTS, LOT_GROUPS, DRIVES, isLot, lotColours, lotHolds, lotOfTrim, trimOf } from '../src/core/lots.js';
 import { GROUPS, isKind, kindName, groupOf, stand, addThing, turnThing, moveThing, lotSpot, lotBlocked, thingAt, lotPlace, gapAround } from '../src/core/street.js';
 import { PIECES } from '../src/core/pieces.js';
@@ -128,11 +128,19 @@ test('a garden bed fills the gap it is put in, and stays its own size in the ope
 
 test('every house has a driveway across the footpath, inside its own width, and it is put down with the house', () => {
   for (const [kind, v] of Object.entries(LOTS)) {
-    if (v[0] !== 'house') { assert.ok(!DRIVES[kind], kind); continue; }
+    if (v[0] !== 'house' && kind !== 'place-servo') { assert.ok(!DRIVES[kind], kind); continue; }
     assert.ok(DRIVES[kind]?.length, `${kind} has no driveway`);
     for (const [from, wide] of DRIVES[kind]) assert.ok(from >= 0 && from + wide <= v[2] + 1e-9, `${kind} driveway runs past the lot`);
   }
   const city = createCity(); addThing(city, 'house-duplex', 20); addThing(city, 'park-swings', 30);
   const drives = dress(city).items.filter((p) => p.piece === 'driveway');
   assert.equal(drives.length, 2); for (const d of drives) assert.ok(d.y <= -0.55 && PIECES.driveway);
+});
+
+test('a servo has a way in and a way out, and a garage or carport you build has its own driveway', () => {
+  const city = createCity(); addThing(city, 'place-servo', 20);
+  assert.equal(dress(city).items.filter((p) => p.piece === 'driveway').length, 3, 'in, out, and across to the workshop');
+  const built = createCity(); addBlock(built, 40, 0, 'flats'); addBlock(built, 41, 0, 'flats'); setDetail(built, 40, 0, 'window', 'gnd-garage');
+  const ways = dress(built).items.filter((p) => p.piece === 'driveway'); assert.equal(ways.length, 1, 'one driveway, at the garage door');
+  assert.ok(ways[0].y <= -0.55 && ways[0].x === 40);
 });

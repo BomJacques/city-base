@@ -49,7 +49,11 @@ export const PARKED = {};
 export const DRIVES = {
   'house-timber': [[0.3, 1.0]], 'house-fibro': [[1.95, 1.0]], 'house-highset': [[1.4, 1.2]], 'house-triple': [[3.1, 1.0]], 'house-modern': [[3.0, 1.3]],
   'house-brick': [[0.1, 1.2]], 'house-upstairs': [[0.1, 1.2]], 'house-queenslander': [[3.0, 1.1]], 'house-duplex': [[0.25, 1.2], [3.2, 1.2]],
+  // the servo: a way in and a way out past the pumps, and one across to the workshop doors
+  'place-servo': [[0.05, 0.85], [1.1, 0.85], [2.85, 1.55]],
 };
+/** The ground floor fronts a car goes through, in a building you build or the city builds: each gets its own driveway over the footpath. */
+export const CAR_WAYS = ['gnd-garage', 'gnd-carport', 'gnd-flat-under', 'gnd-house-under'];
 export const isPark = (kind) => LOTS[kind]?.[0] === 'park';
 /** The name of the piece drawn over a lot's walls, and the lot such a piece belongs to. */
 export const trimOf = (kind) => `${kind}-trim`;
