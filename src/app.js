@@ -56,6 +56,15 @@ const STORE_SAVED = 'longlandst.saved';
 const STYLE_CHOICES = [...FAMILY_IDS, 'height', 'surprise', 'saved'];
 const CHOICE_NAMES = { height: 'By height', surprise: 'Surprise', saved: 'Saved', parks: 'Parks', ...Object.fromEntries(FAMILY_IDS.map((id) => [id, FAMILIES[id].name])) };
 const MENU = [...FAMILY_IDS, 'parks', 'height', 'surprise', 'saved'];
+/** The Build row in labelled sections: what you build with, and the quick ways of building. */
+const MENU_SECTIONS = [['Buildings', FAMILY_IDS], ['Places', ['parks']], ['Quick ways', ['height', 'surprise', 'saved']]];
+/** The Street rows in labelled sections, so nothing is one long row of the same kind of button. */
+const STREET_SECTIONS = (() => {
+  const by = (ids) => ids.map((id) => GROUPS.find((g) => g.id === id)).filter((g) => g && !g.hidden);
+  const named = [['Shops', ['shop']], ['House and yard', ['house', 'add', 'mess', 'yard']], ['Street', ['path', 'tall', 'road']], ['Places', ['park', 'place']]];
+  const used = new Set(named.flatMap(([, ids]) => ids)); const rest = GROUPS.filter((g) => !g.hidden && !used.has(g.id));
+  return named.map(([name, ids], i) => [name, [...by(ids), ...(i === named.length - 1 ? rest : [])]]);
+})();
 /** What the three old buttons have become. */
 const WAS = { brick: 'business', flats: 'home', office: 'business' };
 /** What each growing building turns into, said when it is chosen. */
@@ -150,10 +159,7 @@ app.innerHTML = `
     <button type="submit" data-testid="name-done">Done</button><button type="button" data-testid="name-cancel">Cancel</button>
   </form>
   <div class="menu" data-testid="menu-panel" hidden>
-    <fieldset class="eyes"><legend>Eye gaze</legend><div class="seg">${GAZE_MODES.map(([v, n]) => `<button data-gaze="${v}" data-testid="gaze-${v}">${n}</button>`).join('')}</div><p>For a Tobii or other eye gaze device: big buttons and no dragging. <span data-testid="gaze-seen"></span></p></fieldset>
-    <fieldset class="eyes hold"><legend>How long to hold</legend><div class="seg">${Object.keys(HOLDS).map((v) => `<button data-hold="${v}" data-testid="hold-${v}">${v[0].toUpperCase()}${v.slice(1)} (${HOLDS[v] / 1000} s)</button>`).join('')}</div></fieldset>
-    <fieldset><legend>Music</legend><div class="seg"><button data-music="on" data-testid="music-on">On</button><button data-music="off" data-testid="music-off">Off</button></div><p>Three songs set the pace of the day: morning to late afternoon, then sunset, then night to the dawn. Press Play on the clock. A whole day takes about ${Math.round(DAY_SECONDS / 60)} minutes with the music, and less without.</p><p class="credit" data-testid="music-credit">All music written and recorded by Bom Jacques. <a href="https://open.spotify.com/artist/550iY30iunGOc2KTG2Cma7" target="_blank" rel="noopener noreferrer" data-testid="spotify">Listen on Spotify</a></p></fieldset>
-    <fieldset><legend>Evolving city</legend><div class="seg">${EVOLVE_NAMES.map(([v, n]) => `<button data-evolve="${v}" data-testid="evolve-${v}">${n}</button>`).join('')}</div><p>Left open, the city builds itself: it starts in the far rows and comes forward, with new buildings, houses and parks, growing wider and taller, tallest towards the middle. It only adds to what it built itself, so what you build is left alone, except that houses get added to, lawns grow, and mess spreads between neighbours. Delete or add to anything.</p></fieldset>
+    <details class="mg" data-sec="share" data-testid="sec-share" open><summary>Keep and share</summary>
     <fieldset class="share"><legend>Keep and share</legend>
       <button class="row" data-testid="photo">Take a photo of the view</button>
       <button class="row" data-testid="record">Record a short film</button>
@@ -163,14 +169,27 @@ app.innerHTML = `
       <input type="file" accept=".json,application/json" hidden data-testid="file-in">
       <p>A photo or a film goes to Photos or Files on an iPad. A city file keeps everything, to load again here or on another device.</p>
     </fieldset>
+    </details>
+    <details class="mg" data-sec="day" data-testid="sec-day"><summary>Music and the day</summary>
+    <fieldset><legend>Music</legend><div class="seg"><button data-music="on" data-testid="music-on">On</button><button data-music="off" data-testid="music-off">Off</button></div><p>Three songs set the pace of the day: morning to late afternoon, then sunset, then night to the dawn. Press Play on the clock. A whole day takes about ${Math.round(DAY_SECONDS / 60)} minutes with the music, and less without.</p><p class="credit" data-testid="music-credit">All music written and recorded by Bom Jacques. <a href="https://open.spotify.com/artist/550iY30iunGOc2KTG2Cma7" target="_blank" rel="noopener noreferrer" data-testid="spotify">Listen on Spotify</a></p></fieldset>
     <fieldset><legend>Movement</legend><div class="seg">${PACE_CHOICES.map(([v, n]) => `<button data-pace="${v}" data-testid="pace-${v}">${n}</button>`).join('')}</div><p>Traffic, people, birds, and workers where you build. Still holds everything where it is.</p></fieldset>
-    <fieldset class="by-hand"><legend>Camera blur: rows behind</legend><div class="seg">${BLUR_CHOICES.map(([v, n]) => `<button data-blur="${v}" data-testid="blur-${v}">${n}</button>`).join('')}</div></fieldset>
-    <fieldset class="by-hand"><legend>Camera blur: sky and distance</legend><div class="seg">${BLUR_CHOICES.map(([v, n]) => `<button data-blurfar="${v}" data-testid="blurfar-${v}">${n}</button>`).join('')}</div><p>The row you are working on stays sharp.</p></fieldset>
+    </details>
+    <details class="mg" data-sec="city" data-testid="sec-city"><summary>The city builds</summary>
+    <fieldset><legend>Evolving city</legend><div class="seg">${EVOLVE_NAMES.map(([v, n]) => `<button data-evolve="${v}" data-testid="evolve-${v}">${n}</button>`).join('')}</div><p>Left open, the city builds itself: it starts in the far rows and comes forward, with new buildings, houses and parks, growing wider and taller, tallest towards the middle. It only adds to what it built itself, so what you build is left alone, except that houses get added to, lawns grow, and mess spreads between neighbours. Delete or add to anything.</p></fieldset>
     <fieldset><legend>Between buildings</legend><div class="seg"><button data-connect="on" data-testid="connect-on">Things up high</button><button data-connect="off" data-testid="connect-off">Plain alleys</button></div><p>Different buildings leave a slim alley between them. Washing and walkways can cross it.</p></fieldset>
     <fieldset><legend>Little things</legend><div class="seg"><button data-things="on" data-testid="things-on">Come and go</button><button data-things="off" data-testid="things-off">None</button></div><p>Trees, washing, lamps, roof gardens and street things appear to suit what is near them.</p></fieldset>
     <fieldset><legend>Held up by</legend><div class="seg">${[['all', 'Buildings'], ['half', 'Some'], ['short', 'Short gaps'], ['none', 'Scaffold']].map(([v, n]) => `<button data-fill="${v}" data-testid="fill-${v}">${n}</button>`).join('')}</div><p>What goes under overhangs, bridges and floating parts. Change can set any one of them.</p></fieldset>
     <fieldset class="by-hand"><legend>Scaffolding</legend><div class="seg">${[['auto', 'Auto'], ['steel', 'Steel tube'], ['timber', 'Timber'], ['iron', 'Iron']].map(([v, n]) => `<button data-support="${v}" data-testid="support-${v}">${n}</button>`).join('')}</div></fieldset>
+    </details>
+    <details class="mg" data-sec="camera" data-testid="sec-camera"><summary>Camera and fingers</summary>
+    <fieldset class="by-hand"><legend>Camera blur: rows behind</legend><div class="seg">${BLUR_CHOICES.map(([v, n]) => `<button data-blur="${v}" data-testid="blur-${v}">${n}</button>`).join('')}</div></fieldset>
+    <fieldset class="by-hand"><legend>Camera blur: sky and distance</legend><div class="seg">${BLUR_CHOICES.map(([v, n]) => `<button data-blurfar="${v}" data-testid="blurfar-${v}">${n}</button>`).join('')}</div><p>The row you are working on stays sharp.</p></fieldset>
     <fieldset class="by-hand"><legend>One finger</legend><div class="seg"><button data-finger="build" data-testid="finger-build">Builds</button><button data-finger="move" data-testid="finger-move">Moves the view</button></div><p>With a Pencil, the Pencil builds and fingers move.</p></fieldset>
+    </details>
+    <details class="mg" data-sec="gaze" data-testid="sec-gaze"><summary>Eye gaze</summary>
+    <fieldset class="eyes"><legend>Eye gaze</legend><div class="seg">${GAZE_MODES.map(([v, n]) => `<button data-gaze="${v}" data-testid="gaze-${v}">${n}</button>`).join('')}</div><p>For a Tobii or other eye gaze device: big buttons and no dragging. <span data-testid="gaze-seen"></span></p></fieldset>
+    <fieldset class="eyes hold"><legend>How long to hold</legend><div class="seg">${Object.keys(HOLDS).map((v) => `<button data-hold="${v}" data-testid="hold-${v}">${v[0].toUpperCase()}${v.slice(1)} (${HOLDS[v] / 1000} s)</button>`).join('')}</div></fieldset>
+    </details>
     <button class="row" data-testid="example">Add an example street</button>
     <button class="row by-hand" data-testid="big">Add a big city (speed check)</button>
     <label class="row by-hand"><input type="checkbox" data-testid="show-speed"> Show speed</label>
@@ -183,14 +202,14 @@ app.innerHTML = `
 <footer class="dock">
   <div class="seg tools" role="group" aria-label="Tool">${[['build', 'Build'], ['street', 'Street'], ['change', 'Change'], ['erase', 'Erase'], ['move', 'Move']].map(([v, n]) => `<button data-tool="${v}" data-testid="tool-${v}">${ICONS[v]}<span>${n}</span></button>`).join('')}</div>
   <div class="palette">
-  <div class="styles" role="group" aria-label="Building style">${MENU.map((id) => `<button data-style="${id}" data-testid="style-${id}"><canvas width="96" height="96"></canvas><span>${CHOICE_NAMES[id]}</span></button>`).join('')}</div>
+  <div class="styles" role="group" aria-label="Building style">${MENU_SECTIONS.map(([name, ids]) => `<div class="cluster" style="flex:${ids.length}"><span class="cl">${name}</span><div class="row-of">${ids.map((id) => `<button data-style="${id}" data-testid="style-${id}"><canvas width="96" height="96"></canvas><span>${CHOICE_NAMES[id]}</span></button>`).join('')}</div></div>`).join('')}</div>
   <div class="saved" role="group" aria-label="Saved buildings" data-testid="saved"></div>
   <div class="seg kinds" role="group" aria-label="What to change">${KINDS.map(([v, n]) => `<button data-kind="${v}" data-testid="kind-${v}">${n}</button>`).join('')}</div>
   <div class="seg drawn sketch" role="group" aria-label="Pen building style">${SKETCH_STYLES.map((s, i) => `<button data-sketch="${i}" data-testid="sketch-${i}">${s.name}</button>`).join('')}</div>
   <div class="seg drawn quick" role="group" aria-label="Quick building style">${DRAWN_STYLES.map((s, i) => `<button data-look="${i}" data-testid="look-${i}">${s.name}</button>`).join('')}</div>
   <div class="swatches" role="group" aria-label="Colour">${Array.from({ length: DRAWN_KINDS }, (_, i) => `<button data-colour="${i}" data-testid="colour-${i}" aria-label="Colour ${i + 1}"></button>`).join('')}</div>
   <div class="seg tidy" role="group" aria-label="How neat">${Object.keys(TIDY).map((v) => `<button data-tidy="${v}" data-testid="tidy-${v}">${v[0].toUpperCase()}${v.slice(1)}</button>`).join('')}</div>
-  <div class="seg groups" role="group" aria-label="Part of the street">${GROUPS.filter((g) => !g.hidden).map((g) => `<button data-group="${g.id}" data-testid="group-${g.id}">${g.name}</button>`).join('')}</div>
+  <div class="groups" role="group" aria-label="Part of the street">${STREET_SECTIONS.map(([name, buttons]) => `<div class="cluster"><span class="cl">${name}</span><div class="seg">${buttons.map((g) => `<button data-group="${g.id}" data-testid="group-${g.id}">${g.name}</button>`).join('')}</div></div>`).join('')}</div>
   ${GROUPS.filter((g) => !g.hidden).map((g) => `<div class="picks" data-picks="${g.id}" role="group" aria-label="${g.name}">${g.items.map(([kind, name]) => `<button data-pick="${kind}" data-testid="pick-${kind}"><canvas width="128" height="88"></canvas><span>${name}</span></button>`).join('')}<button class="more" data-more="${g.id}" data-testid="more-${g.id}">More &#9654;</button></div>`).join('')}
   <p class="tip" data-testid="tip" hidden></p>
   </div>
@@ -863,6 +882,7 @@ function buttons() {
   el('show-speed').checked = ui.speed; el('speed').hidden = !ui.speed;
   // eye gaze
   app.classList.toggle('gaze', gazing()); app.classList.toggle('asleep', resting);
+  if (gazing()) for (const d of $$('.mg')) d.open = true;
   for (const b of $$('[data-gaze]')) b.setAttribute('aria-pressed', b.dataset.gaze === ui.gaze);
   for (const b of $$('[data-hold]')) b.setAttribute('aria-pressed', b.dataset.hold === ui.hold);
   for (const b of $$('[data-pace]')) b.setAttribute('aria-pressed', b.dataset.pace === ui.pace);
@@ -934,6 +954,8 @@ el('redo').addEventListener('click', () => stepBack(true));
 const setTool = (t) => { closeName(); ui.tool = t; mark = null; dragFrom = null; buttons(); saveSoon(); request(); if (t === 'change') toast('Tap a building, or anything on or round it.', 2.6); if (t === 'street') streetHelp(); };
 const HELP = { ...Object.fromEntries(PAINT_STYLES.map((s, i) => [`paint:${i}`, `${s.name}: tap or drag to paint a house on. Low for stumps or a deck, the middle for rooms, high for roof; high again over a roofed room for upstairs.`])), 'add-draw': 'Draw round an addition beside a house: a wide low shape is a carport, a small one a shed, a line a lean-to.', 'add-auto': 'Tap a house and the game adds what suits it: no menu needed.', 'add-off': 'Tap a house to take off the last thing added to it.', 'mess-up': 'Tap a house to make it messier.', 'mess-down': 'Tap a house to tidy it.', 'mess-rundown': 'Tap a house to run it down: boards, junk and long grass.', 'mess-spotless': 'Tap a house to clean it right up.', 'mess-trash': 'Tap a house to trash it: a derelict house, open to the weather.', 'side-street': 'Tap the road to start a side street, then press Go down this street.', 'shop-name': 'Tap any sign to write your own words: a shop, billboard, painted wall or street sign.', 'shop-shut': 'Tap a shop to shut it, or to open it again.' };
 const streetHelp = () => toast((away && chosen() === 'side-street' ? 'Side streets lead off the Main Street only, for now' : HELP[chosen()]) ?? (isShop(chosen()) ? 'Tap a building to open the shop. Tap again for another front.' : isHouseAction(chosen()) ? 'Tap a house.' : chosen().startsWith('paint:') ? 'Tap or drag to paint a house on.' : isLot(chosen()) ? (lotColours(chosen()) ? 'Tap along the street to put it down. Tap it again for another colour.' : 'Tap along the street to put it down. Tap it again to turn it round.') : 'Tap or drag along the street. Drag a thing to move it.'), 3);
+// (the menu keeps one section open at a time, except for eye gaze, which lays them all out)
+for (const d of $$('.mg')) d.addEventListener('toggle', () => { if (d.open && !gazing()) for (const o of $$('.mg')) if (o !== d) o.open = false; });
 for (const b of $$('[data-group]')) b.addEventListener('click', () => { closeName(); ui.group = b.dataset.group; mark = null; buttons(); saveSoon(); streetHelp(); request(); });
 for (const b of $$('[data-pick]')) b.addEventListener('click', () => { closeName(); if (b.dataset.pick === 'draw-house') { ui.mode = 'pen'; if (ui.sketch < 3) ui.sketch = 3; setTool('build'); toast('Draw round a house and it is built to fit, with its yard. The house styles are at the end of the Pen styles. Street goes back.', 4); return; }
     ui.picks[ui.group] = b.dataset.pick; buttons(); saveSoon(); if (isAction(chosen()) || isLot(chosen())) streetHelp(); });
