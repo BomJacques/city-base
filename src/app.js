@@ -41,6 +41,8 @@ import { PACES, createMotion, worldOf, step as stepMotion, noticed, folk, crew }
 import { createMovers } from './render/moving.js';
 import { createMusic } from './music.js';
 import { evolveStep, EVOLVE_PACES, EVOLVE_NAMES } from './core/evolve.js';
+import { stepFire, fireTargets, lightFire, applyBurnt, fireView } from './core/fire.js';
+import { stepClean, ruinTargets, sendDozer, clearChanges, cleanView } from './core/cleanup.js';
 import { DAY_SECONDS } from './core/musicday.js';
 import { daylight, closedAt, wrapHour, clockText, CHOICES, MORNING, HOUR_TAKES } from './core/daylight.js';
 import { createNight } from './render/night.js';
@@ -178,6 +180,8 @@ app.innerHTML = `
     <details class="mg" data-sec="city" data-testid="sec-city"><summary>The city builds</summary>
     <fieldset><legend>Evolving city</legend><div class="seg">${EVOLVE_NAMES.map(([v, n]) => `<button data-evolve="${v}" data-testid="evolve-${v}">${n}</button>`).join('')}</div><p>Left open, the city builds itself: it starts in the far rows and comes forward, with new buildings, houses and parks, growing wider and taller, tallest towards the middle. It only adds to what it built itself, so what you build is left alone, except that houses get added to, lawns grow, and mess spreads between neighbours. Delete or add to anything.</p></fieldset>
     <fieldset><legend>Between buildings</legend><div class="seg"><button data-connect="on" data-testid="connect-on">Things up high</button><button data-connect="off" data-testid="connect-off">Plain alleys</button></div><p>Different buildings leave a slim alley between them. Washing and walkways can cross it.</p></fieldset>
+    <fieldset><legend>Fires</legend><div class="seg"><button data-fires="on" data-testid="fires-on">Can start</button><button data-fires="off" data-testid="fires-off">None</button></div><p>Now and then a building catches, more often a messy one and at night. Fire jumps to buildings close by, the fire engine comes, and what burns can be left a black shell or fall in. Set alight, in Tidy or mess, starts one yourself; Spotless builds it again. Still life holds fires too.</p></fieldset>
+    <fieldset><legend>Clearing up</legend><div class="seg"><button data-cleanup="on" data-testid="cleanup-on">Bulldozer comes</button><button data-cleanup="off" data-testid="cleanup-off">Leave ruins</button></div><p>A while after a fire a bulldozer arrives, knocks down what is left and loads it into semi-trailer trucks, which drive it away. The lot is then bare. Bulldoze, in Tidy or mess, sends it to any building you tap.</p></fieldset>
     <fieldset><legend>Little things</legend><div class="seg"><button data-things="on" data-testid="things-on">Come and go</button><button data-things="off" data-testid="things-off">None</button></div><p>Trees, washing, lamps, roof gardens and street things appear to suit what is near them.</p></fieldset>
     <fieldset><legend>Held up by</legend><div class="seg">${[['all', 'Buildings'], ['half', 'Some'], ['short', 'Short gaps'], ['none', 'Scaffold']].map(([v, n]) => `<button data-fill="${v}" data-testid="fill-${v}">${n}</button>`).join('')}</div><p>What goes under overhangs, bridges and floating parts. Change can set any one of them.</p></fieldset>
     <fieldset class="by-hand"><legend>Scaffolding</legend><div class="seg">${[['auto', 'Auto'], ['steel', 'Steel tube'], ['timber', 'Timber'], ['iron', 'Iron']].map(([v, n]) => `<button data-support="${v}" data-testid="support-${v}">${n}</button>`).join('')}</div></fieldset>
@@ -223,7 +227,7 @@ const el = (id) => $(`[data-testid="${id}"]`);
 const canvas = el('view'); const stage = $('.stage');
 
 // ---- what is kept ----
-const ui = { focus: null, tool: 'build', style: 'home', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', blur: 'off', blurFar: 'off', hour: MORNING, music: 'on', evolve: 'off', run: 'run', launchFull: 'off', group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
+const ui = { focus: null, tool: 'build', style: 'home', change: 'facade', fingerMoves: false, penSeen: false, speed: false, fav: 0, mode: 'blocks', sketch: 0, look: 0, colour: 0, tidy: 'tidy', layer: 0, gaze: 'off', hold: 'medium', pace: 'steady', blur: 'off', blurFar: 'off', hour: MORNING, music: 'on', evolve: 'off', fires: 'on', cleanup: 'on', run: 'run', launchFull: 'off', group: 'shop', picks: Object.fromEntries(GROUPS.map((g) => [g.id, g.items[0][0]])) };
 let resting = false; // eye gaze: nothing but Wake can be chosen
 const pages = {}; // eye gaze: which page of each row of the palette is showing
 const gazing = () => ui.gaze !== 'off';
@@ -257,6 +261,8 @@ function load() {
     if (Number.isFinite(data.ui?.hour) && data.ui.hour >= 0 && data.ui.hour < 24) ui.hour = data.ui.hour;
     if (data.ui?.music === 'on' || data.ui?.music === 'off') ui.music = data.ui.music;
     if (data.ui?.evolve === 'off' || Object.hasOwn(EVOLVE_PACES, data.ui?.evolve)) ui.evolve = data.ui.evolve;
+    if (data.ui?.fires === 'on' || data.ui?.fires === 'off') ui.fires = data.ui.fires;
+    if (data.ui?.cleanup === 'on' || data.ui?.cleanup === 'off') ui.cleanup = data.ui.cleanup;
     if (data.ui?.run === 'run' || data.ui?.run === 'held') ui.run = data.ui.run;
     if (data.ui?.launchFull === 'on' || data.ui?.launchFull === 'off') ui.launchFull = data.ui.launchFull;
     if (GROUPS.some((g) => g.id === data.ui?.group && !g.hidden)) ui.group = data.ui.group;
@@ -591,10 +597,49 @@ function allowed(kind) {
 let paintedNow = new Set();
 const paintOnce = (wx, wy) => { const k = `${colAt(wx)}:${rowAt(wy)}`; if (paintedNow.has(k)) return []; paintedNow.add(k); return paintAt(city, wx, wy, ui.layer, paintStyle()).changes; };
 const paintStyle = () => (ui.picks.house?.startsWith('paint:') ? Math.min(PAINT_STYLES.length - 1, +ui.picks.house.slice(6) || 0) : 0);
+/** What can burn on the front street now. */
+const burnable = () => fireTargets(root, depths[0].sections, 0);
+/** Sets the building under the point alight. */
+function setAlight(w) {
+  if (away) return toast('Fires start on the Main Street only, for now', 2.6);
+  if (ui.layer !== 0) return toast('Fires start on the front street: layer 1', 2.6);
+  if (ui.fires === 'off') return toast('Fires are off: turn them on in the menu', 2.6);
+  const at = burnable().find((o) => w.x >= o.x0 - 0.05 && w.x <= o.x1 + 0.05 && w.y <= o.top + 0.4 && w.y >= -1.2);
+  if (!at) { const b = buildingAt(city, w.x, w.y, 0); return toast(b?.burnt || depths[0].spots.get(key(0, Math.floor(w.x), Math.floor(w.y))) ? 'Already burnt: Spotless builds it again' : 'Tap a building', 2.2); }
+  if (!lightFire(motion, burnable(), at.id, ui.hour)) return toast('It is alight already', 1.6);
+  if (!PACES[ui.pace]) toast('Life is still, so the fire waits: turn Life on to watch it', 3.2); else toast('Fire!', 1.8);
+  request();
+}
+/** Sends the bulldozer to the building under the point: one that has burnt, or any other (it knocks that down too). */
+function sendBulldozer(w) {
+  if (away) return toast('The bulldozer works on the Main Street only, for now', 2.6);
+  if (ui.layer !== 0) return toast('The bulldozer works on the front street: layer 1', 2.6);
+  const at = [...ruinTargets(root, depths[0].sections, 0), ...burnable()].find((o) => w.x >= o.x0 - 0.05 && w.x <= o.x1 + 0.05 && w.y <= o.top + 0.4 && w.y >= -1.2);
+  if (!at) return toast('Tap a building', 2.2);
+  if (!sendDozer(motion, at, 0.5)) return toast('The bulldozer is there already', 1.8);
+  toast(PACES[ui.pace] ? 'The bulldozer is on its way' : 'Life is still, so the bulldozer waits: turn Life on to watch it', 3);
+  request();
+}
+/** A step of the clearing up: the shell comes down, then the lot is bare. Written without a step for Undo, like a fire. */
+function afterClean(ev) {
+  const changes = clearChanges(root, ev); if (!changes.length) return;
+  toast(ev.type === 'clear' ? 'The site is cleared' : 'The bulldozer has knocked it down', 2.6);
+  changed(changes);
+}
+/** What a fire has left: written to the street without a step for Undo, as the evolving city does. */
+function afterFire(done) {
+  const changes = []; for (const ev of done) changes.push(...applyBurnt(root, ev));
+  if (!changes.length) return;
+  const worst = Math.max(...done.map((e) => e.burnt));
+  toast(worst === 2 ? 'A building has burnt down' : worst === 1 ? 'A building is burnt out' : 'The fire is out: it was saved', 3);
+  changed(changes);
+}
 /** A tap with the Street tool: puts the chosen thing down, or taps the same thing round to its next look. */
 function streetTap(w) {
   const kind = chosen(); if (!allowed(kind)) return;
   if (kind.startsWith('paint:')) { const got = paintAt(city, w.x, w.y, ui.layer, paintStyle()); if (got.why) toast(got.why, 2.4); edit(got.changes); return; }
+  if (kind === 'mess-fire') return setAlight(w);
+  if (kind === 'mess-dozer') return sendBulldozer(w);
   if (isMessAction(kind)) {
     // (run down, trash, tidy: any building, a stamped-on one or one built block by block)
     const at = buildingAt(city, w.x, w.y, ui.layer); if (at) focusOn(at.id, false);
@@ -866,6 +911,8 @@ function buttons() {
   for (const b of $$('[data-finger]')) b.setAttribute('aria-pressed', (b.dataset.finger === 'move') === ui.fingerMoves);
   for (const b of $$('[data-connect]')) b.setAttribute('aria-pressed', (b.dataset.connect === 'on') === (city.settings.connect !== false));
   for (const b of $$('[data-kind]')) b.setAttribute('aria-pressed', b.dataset.kind === ui.change);
+  for (const b of $$('[data-fires]')) b.setAttribute('aria-pressed', b.dataset.fires === ui.fires);
+  for (const b of $$('[data-cleanup]')) b.setAttribute('aria-pressed', b.dataset.cleanup === ui.cleanup);
   for (const b of $$('[data-things]')) b.setAttribute('aria-pressed', (b.dataset.things === 'on') === (city.settings.things !== false));
   const blocks = ui.mode === 'blocks';
   for (const b of $$('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === ui.mode);
@@ -999,6 +1046,8 @@ stepper('day-pace', PACE_CHOICES.map(([v]) => v), () => ui.pace, (v) => `pace-${
 for (const b of $$('[data-pace]')) b.addEventListener('click', () => { ui.pace = b.dataset.pace; buttons(); saveSoon(); request(); });
 for (const b of $$('[data-blur]')) b.addEventListener('click', () => { ui.blur = b.dataset.blur; buttons(); saveSoon(); request(); });
 for (const b of $$('[data-blurfar]')) b.addEventListener('click', () => { ui.blurFar = b.dataset.blurfar; buttons(); saveSoon(); request(); });
+for (const b of $$('[data-fires]')) b.addEventListener('click', () => { ui.fires = b.dataset.fires; buttons(); saveSoon(); });
+for (const b of $$('[data-cleanup]')) b.addEventListener('click', () => { ui.cleanup = b.dataset.cleanup; buttons(); saveSoon(); });
 for (const b of $$('[data-things]')) b.addEventListener('click', () => { city.settings.things = b.dataset.things === 'on'; changed(); });
 for (const b of $$('[data-connect]')) b.addEventListener('click', () => { city.settings.connect = b.dataset.connect === 'on'; changed(); });
 for (const b of $$('[data-tool]')) b.addEventListener('click', () => setTool(b.dataset.tool));
@@ -1296,8 +1345,8 @@ function frame() {
   // (a long gap, as after a pause, counts as a short step)
   const passed = steppedAt ? Math.min(0.1, now - steppedAt) : 0;
   if (playing) { const heard = ui.music === 'on' ? music.hour() : undefined; if (heard === undefined) moveHour(ui.hour + passed / HOUR_TAKES); else if (heard !== null) moveHour(heard); }
-  const pace = PACES[ui.pace]; stepMotion(motion, pace ? passed : 0, around, pace, ui.hour, cam.x); if (!away) { stepBrawl(motion, pace ? passed : 0, root, pace, ui.hour); const homes = homesOf(root); if (pace) stepResidents(motion, homes, ui.hour); parkedNow = pace ? parkedCars(motion, homes) : parkedNow; } steppedAt = now;
-  const reach = view.w / cam.zoom / 2 + 1; movers.set(motion, around, pace, cam.x - reach, cam.x + reach, day.lamps, away ? null : brawlView(motion, root), away ? [] : parkedNow);
+  const pace = PACES[ui.pace]; stepMotion(motion, pace ? passed : 0, around, pace, ui.hour, cam.x); if (!away) { stepBrawl(motion, pace ? passed : 0, root, pace, ui.hour); if (ui.fires !== 'off' || motion.fire?.fires.length) { const done = stepFire(motion, pace ? passed : 0, root, burnable(), pace, ui.hour, { auto: ui.fires !== 'off' && started }); if (done.length) afterFire(done); } if (ui.cleanup !== 'off' || motion.clean?.jobs.length) { for (const ev of stepClean(motion, pace ? passed : 0, ruinTargets(root, depths[0].sections, 0), pace, { auto: ui.cleanup !== 'off' && started })) afterClean(ev); } const homes = homesOf(root); if (pace) stepResidents(motion, homes, ui.hour); parkedNow = pace ? parkedCars(motion, homes) : parkedNow; } steppedAt = now;
+  const reach = view.w / cam.zoom / 2 + 1; movers.set(motion, around, pace, cam.x - reach, cam.x + reach, day.lamps, away ? null : brawlView(motion, root), away ? [] : parkedNow, away ? null : fireView(motion), away ? null : cleanView(motion));
   night.set(day, ui.hour, now, !!pace); pictures.begin();
   drawScene(renderer, {
     movers, day, night, hour: ui.hour, time: now, flown: motion.t, sides: { list: sides, draw: sideDraw }, blur: { back: gazing() ? 0 : BACK_BLUR[ui.blur], far: gazing() ? 0 : FAR_BLUR[ui.blurFar] },
@@ -1396,6 +1445,11 @@ window.__longland = {
   drawn: () => art.describe(city), drawing: () => art.drawing, preview: () => art.previewing,
   look: (to) => { fling = null; tween = null; look({ ...cam, ...to }); },
   evolve: () => { evolveWait = 1e9; const changes = evolveStep(root); if (changes.length) changed(changes); return changes.length; },
+  ignite: (x) => { const o = burnable().find((q) => x >= q.x0 && x <= q.x1); return o ? !!lightFire(motion, burnable(), o.id, ui.hour) : null; },
+  fire: () => ({ view: fireView(motion), burning: (motion.fire?.fires ?? []).filter((f) => f.state === 'burn').length }),
+  dozer: (x) => { const o = [...ruinTargets(root, depths[0].sections, 0), ...burnable()].find((q) => x >= q.x0 && x <= q.x1); return o ? !!sendDozer(motion, o, 0.1) : null; },
+  clean: () => ({ view: cleanView(motion), jobs: (motion.clean?.jobs ?? []).length }),
+  warp: (seconds) => { for (let t = 0; t < seconds; t += 0.25) { motion.t += 0.25; const done = stepFire(motion, 0.25, root, burnable(), PACES[ui.pace] || 1, ui.hour, { auto: false }); if (done.length) afterFire(done); for (const ev of stepClean(motion, 0.25, ruinTargets(root, depths[0].sections, 0), PACES[ui.pace] || 1, { auto: false })) afterClean(ev); } },
   music: () => ({ on: ui.music, ...music.state(), title: music.title() }),
   day: () => ({ hour: ui.hour, playing, lamps: day.lamps, closed: closed.size }), setHour: (h) => setHour(h),
   people: () => motion.walkers.map((p) => ({ id: p.id, state: p.state, act: p.act, kid: p.kid, x: p.x, y: p.y, mode: p.play?.mode, use: p.use?.key })),

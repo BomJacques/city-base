@@ -25,7 +25,7 @@ export const GROUPS = [
   { id: 'shop', name: 'Shops', items: [...TRADES.map((t) => [`shop-${t.id}`, t.name]), ['shop-name', 'Write a sign'], ['shop-shut', 'Open or shut']] },
   // what you do to a house: add to it, or make it tidier or messier (see house.js)
   { id: 'add', name: 'Add to house', items: [['add-auto', 'Add something'], ['add-draw', 'Draw an addition'], ...Object.entries(ADDS).map(([k, a]) => [k, a[0]]), ['add-off', 'Take off last']] },
-  { id: 'mess', name: 'Tidy or mess', items: [['mess-up', 'Messier'], ['mess-down', 'Tidier'], ['mess-rundown', 'Run down'], ['mess-spotless', 'Spotless'], ['mess-trash', 'Trash it'], ['mess-mow', 'Mow the lawn'], ['mess-grow', 'Let the lawn grow']] },
+  { id: 'mess', name: 'Tidy or mess', items: [['mess-up', 'Messier'], ['mess-down', 'Tidier'], ['mess-rundown', 'Run down'], ['mess-spotless', 'Spotless'], ['mess-trash', 'Trash it'], ['mess-fire', 'Set alight'], ['mess-dozer', 'Bulldoze'], ['mess-mow', 'Mow the lawn'], ['mess-grow', 'Let the lawn grow']] },
   // trees planted in a yard, by the fence between two houses, with their crowns over both yards
   { id: 'yard', name: 'Yard trees', items: [['yard:tree-melaleuca', 'Melaleuca'], ['yard:tree-jacaranda', 'Jacaranda'], ['yard:tree-poinciana', 'Poinciana'], ['yard:tree-fig', 'Fig'], ['yard:tree-frangipani', 'Frangipani'], ['yard:tree-palm', 'Palm']] },
   { id: 'path', name: 'Footpath', items: [

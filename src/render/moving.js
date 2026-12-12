@@ -1,6 +1,7 @@
 // Draws everything that moves, at the right depth among the pieces of the front street. Where it all is, and what it is
 // doing, comes from core/motion.js; this only poses and places the pieces.
 import { PIECES } from '../core/pieces.js';
+import { outlineOf } from '../art/outline.js';
 import { playAt } from '../core/interact.js';
 import { LANES, LEG, appearance, legPose, legTo, pushStroke, STROKE, folk, crew, lamp, ROWS, facing, PEOPLE_SIZE, TRUCKS } from '../core/motion.js';
 import { PAINTS, painted } from '../core/street.js';
@@ -24,12 +25,16 @@ const SHADED = { r: 150, g: 152, b: 165 }; // the far wheel of a chair
 const CHEST = 0.165; const NECK = 0.182; const ARM = 0.092; const STAND = (LEG.thigh + LEG.shin) * 0.975;
 /** Wheels of each vehicle, from the top left of its piece facing right: [x, ...], y, and radius. */
 const VEHICLES_W = { 'car-sedan': 2, 'car-wagon': 1.95, 'car-ute': 2.05, 'car-van': 2.1 };
-const WHEELS = { 'car-police': [[0.4, 1.62], 0.6, 0.135], 'car-sedan': [[0.4, 1.62], 0.6, 0.135], 'car-ute': [[0.4, 1.67], 0.62, 0.135], 'car-wagon': [[0.4, 1.57], 0.64, 0.135], 'car-van': [[0.42, 1.68], 0.84, 0.135], 'car-taxi': [[0.4, 1.62], 0.72, 0.135], 'car-bus': [[0.68, 3.12], 1.2, 0.18], 'car-bike': [[0.18, 0.72], 0.45, 0.125] };
+const WHEELS = { 'car-police': [[0.4, 1.62], 0.58, 0.135], 'car-sedan': [[0.4, 1.62], 0.58, 0.135], 'car-ute': [[0.4, 1.67], 0.6, 0.135], 'car-wagon': [[0.4, 1.57], 0.62, 0.135], 'car-van': [[0.42, 1.68], 0.84, 0.135], 'car-taxi': [[0.4, 1.62], 0.7, 0.135], 'car-bus': [[0.68, 3.12], 1.2, 0.18], 'car-bike': [[0.18, 0.72], 0.45, 0.125], 'car-fire': [[0.75, 1.17, 2.72], 1.1, 0.2] };
+/** Where a coloured (tinted) car's lamp lenses go, true colour over the tinted body: [headlamp, tail lamp], from the top left of its piece, facing right. */
+const LAMPS = { 'car-sedan': [[1.93, 0.435], [0.065, 0.432]], 'car-wagon': [[1.875, 0.463], [0.057, 0.462]], 'car-ute': [[1.98, 0.437], [0.067, 0.408]], 'car-van': [[2.04, 0.54], [0.082, 0.6]] };
 /** Where a driver's head and shoulders show: from the top left, facing right. */
-const SEATS = { 'car-sedan': [1.2, 0.345], 'car-ute': [1.42, 0.36], 'car-wagon': [1.2, 0.38], 'car-van': [1.6, 0.43], 'car-taxi': [1.2, 0.455], 'car-bus': [3.76, 0.68] };
+const SEATS = { 'car-sedan': [1.2, 0.345], 'car-ute': [1.42, 0.36], 'car-wagon': [1.2, 0.38], 'car-van': [1.6, 0.43], 'car-taxi': [1.2, 0.455], 'car-bus': [3.76, 0.68], 'car-fire': [3.05, 0.64] };
 
 export function createMovers() {
   let bv = null; // the punch-up, if there is one (core/brawl.js)
+  let fv = null; // fires burning and fire engines on the way (core/fire.js)
+  let cv = null; // the bulldozer and the trucks clearing a burnt building (core/cleanup.js)
   let parked = []; // the cars standing at their houses (core/residents.js)
   let r; let X; let Y; let z; let seen; let sprite;
   let m = null; let world = null; let pace = 1;
@@ -196,6 +201,8 @@ export function createMovers() {
     const across = (px) => (dir > 0 ? left + px : left + v.w - px);
     const seat = SEATS[v.kind]; if (seat) part('p-driver', across(seat[0]), y + h - seat[1], 0, dir < 0);
     const [xs, wy, radius] = WHEELS[v.kind]; for (const px of xs) part('wheel-spin', across(px), y + h - wy, (dir * v.rolled) / radius, false, undefined, 1, radius / 0.135);
+    // (a coloured car's lamps are laid over it in their own colours: the tint would have muddied them)
+    const lens = LAMPS[v.kind]; if (lens) { part('car-lamp-head', across(lens[0][0]), y + h - lens[0][1], 0, dir < 0); part('car-lamp-tail', across(lens[1][0]), y + h - lens[1][1], 0, dir < 0); }
     if (v.kind === 'car-bike') person(v.x - dir * 0.14, y + 0.17 + 0.17 * (1 - PEOPLE_SIZE), dir, lookOf(v.seed), 'ride', { helmet: true });
     if (v.door > 0 && dir > 0) {
       const x0 = left + 3.04; const foot = y + h - 1.14; const k = 1 - 0.76 * v.door;
@@ -212,6 +219,86 @@ export function createMovers() {
     for (const px of WHEELS['car-police'][0]) part('wheel-spin', across(px), y + h - WHEELS['car-police'][1], (c.dir * c.rolled) / 0.135, false);
     const dark_ = Math.max(dark, 0.45); const a = c.flash ? { r: 255, g: 50, b: 50 } : { r: 70, g: 120, b: 255 }; const b2 = c.flash ? { r: 70, g: 120, b: 255 } : { r: 255, g: 50, b: 50 };
     halo(across(0.95), y + h + 0.02, 0.9, a, dark_ * 0.8); halo(across(1.15), y + h + 0.02, 0.9, b2, dark_ * 0.8);
+  }
+  /** The fire engine at the kerb or on its way, its wheels turning and its lights flashing red and white. */
+  function fireEngine(c) {
+    const def = PIECES['car-fire']; if (!def) return;
+    const w = def.w; const h = def.h; const left = c.x - w / 2; const y = c.y;
+    r.moving(false); sprite('car-fire', left, y, w, h, undefined, 1, 1, c.dir < 0); r.moving(true);
+    const across = (px) => (c.dir > 0 ? left + px : left + w - px); const wheels = WHEELS['car-fire'];
+    if (wheels) for (const px of wheels[0]) part('wheel-spin', across(px), y + h - wheels[1], (c.dir * c.rolled) / wheels[2], false, undefined, 1, wheels[2] / 0.135);
+    const dark_ = Math.max(dark, 0.45); const a = c.flash ? { r: 255, g: 50, b: 40 } : { r: 255, g: 235, b: 220 }; const b2 = c.flash ? { r: 255, g: 235, b: 220 } : { r: 255, g: 50, b: 40 };
+    halo(across(w * 0.36), y + h + 0.02, 1.0, a, dark_ * 0.85); halo(across(w * 0.5), y + h + 0.02, 1.0, b2, dark_ * 0.85);
+  }
+  /** Someone from the engine: a person in the pose given. */
+  const fireman = (p) => person(p.x, p.y, p.dir, lookOf(p.look), p.pose, { phase: p.phase, t: p.t, alpha: p.alpha, worker: true });
+  /** The bulldozer, its blade on its arm: down to push the rubble, up to tip it into the truck. */
+  function dozer(d) {
+    const flip = d.dir < 0; const shake = d.moving ? 0.006 * Math.sin(m.t * 38) : 0.003 * Math.sin(m.t * 30);
+    r.moving(true); part('dozer', d.x, 0.02 + shake, 0, flip);
+    part('dozer-blade', d.x + d.dir * 0.66, 0.39 + shake, flip ? -d.blade : d.blade, flip);
+    if (d.dust) for (let i = 0; i < 4; i++) { const u = (m.t * 0.9 + i / 4) % 1; part('smoke', d.x + d.dir * (1.5 + u * 0.5), 0.1 + u * 0.5, 0, false, undefined, 0.45 * (1 - u), 0.4 + u * 0.8); }
+    r.moving(false);
+  }
+  /** A semi-trailer truck at the kerb, with as much rubble on it as it has been given. */
+  function semi(q) {
+    const { w } = PIECES['truck-semi']; const y = q.y; const left = q.x - w / 2; r.moving(true);
+    part('truck-semi', q.x, y, 0, q.dir < 0);
+    for (const px of [0.55, 0.95, 1.35, 4.25, 4.65, 5.15]) part('wheel-spin', q.dir > 0 ? left + px : left + w - px, y + 0.14, (q.dir * q.rolled) / 0.135, false, undefined, 1, 1.8);
+    if (q.load > 0.02) part('semi-load', q.dir > 0 ? left + 1.9 : left + w - 1.9, y + 0.84, 0, q.dir < 0, undefined, 1, 1, 0.18 + 0.82 * q.load);
+    r.moving(false);
+    if (dark > 0.02) { halo(q.x + q.dir * (w / 2 - 0.1), y + 0.28, 0.4, HEAD, dark); halo(q.x - q.dir * (w / 2 - 0.1), y + 0.3, 0.3, TAIL, dark * 0.85); }
+  }
+  const GLOW = { r: 255, g: 150, b: 60 };
+  /** Flames up a burning building, a glow at night, the water going on it, and the smoke over it. */
+  function blaze() {
+    if (!fv) return; r.moving(true); const t = m.t;
+    for (const f of fv.fires) {
+      const w = f.x1 - f.x0; if (!seen(f.x0 - 1, -0.2, w + 2, f.top + 3.5)) continue;
+      const cx = (f.x0 + f.x1) / 2; const rows = Math.max(1, Math.ceil(f.top - 0.2));
+      if (!f.out) {
+        // flames rest on the building itself: along the foot, up the walls a floor at a time, and along the roof as it takes
+        const flame = (x, base, size, seed, a) => part(['fire-a', 'fire-b', 'fire-c'][Math.floor(t * 7 + seed) % 3], x, base, Math.sin(t * 3 + seed) * 0.07, Math.floor(seed) % 2 === 0, undefined, a, size, 1 + 0.15 * Math.sin(t * 9 + seed));
+        const big = 0.4 + 0.28 * f.heat; const reach = f.heat * f.top; const roofing = f.char > 0.2 || f.heat > 0.85;
+        if (f.lot) {
+          const o = outlineOf(f.lot); const bx = f.body.x; const bw = f.body.w; const high = (wx) => { const u = (wx - bx) / bw; return o.at(f.flip ? 1 - u : u); };
+          const rnd = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7 + f.n * 17.3) * 43758.5453; return v - Math.floor(v); };
+          const n = Math.max(4, Math.ceil(bw / 0.3)); const a0 = Math.min(1, f.heat * 1.6);
+          for (let i = 0; i < n; i++) {
+            // (not evenly: each in its own place, its own size, some missing)
+            const wx = bx + (i + 0.1 + 0.8 * rnd(i, 1)) * (bw / n); const ty = Math.min(high(wx - 0.12), high(wx), high(wx + 0.12)); if (ty < 0.6) continue;
+            const sz = big * (0.55 + 0.9 * rnd(i, 2)); const seed = i * 5.9 + f.n; const tall = 0.8 + 0.7 * rnd(i, 3);
+            // the roof's slope under this flame: the flame stands on it, leaning to follow
+            const slope = (high(wx + 0.18) - high(wx - 0.18)) / 0.36; const lean = -Math.atan(slope) * 0.7;
+            if (rnd(i, 4) < 0.45 * (0.4 + f.heat)) part(['fire-a', 'fire-b', 'fire-c'][Math.floor(t * 7 + seed) % 3], wx, 0.02, Math.sin(t * 3 + seed) * 0.07, rnd(i, 5) < 0.5, undefined, a0, sz * 0.9, tall);
+            for (let b = 0.4 + 0.3 * rnd(i, 6); b < ty - 0.5 && b <= reach + 0.1; b += 0.45 + 0.4 * rnd(i, b * 10)) if (rnd(i, b * 7) < 0.55) part(['fire-b', 'fire-c', 'fire-a'][Math.floor(t * 6 + seed + b * 3) % 3], wx + 0.1 * Math.sin(seed + b), b, Math.sin(t * 2.5 + seed + b) * 0.08, rnd(i, b * 3) < 0.5, undefined, a0, sz * 0.8, tall * 0.9);
+            if (roofing && rnd(i, 7) < 0.4 + 0.6 * f.char) part(['fire-c', 'fire-a', 'fire-b'][Math.floor(t * 6 + seed) % 3], wx, ty - 0.03 - Math.abs(slope) * 0.12, lean + Math.sin(t * 2.6 + seed) * 0.08, rnd(i, 8) < 0.5, undefined, Math.min(1, f.char * 1.8 + 0.2), sz * (0.55 + 0.5 * f.char), tall);
+          }
+        } else if (f.cells) {
+          const have = new Set(f.cells.map(([x, y]) => `${x},${y}`));
+          for (const [cx, cy] of f.cells) {
+            if (cy > reach - 0.1 && cy > 0) continue; const seed = cx * 3.7 + cy * 5.3 + f.n; const a = Math.min(1, f.heat * 1.6);
+            for (const k of [0.28, 0.72]) flame(cx + k + 0.08 * Math.sin(seed + k * 9), cy + 0.06, big * (0.8 + 0.3 * Math.sin(seed * 1.7 + k)), seed + k * 11, a);
+            if (roofing && !have.has(`${cx},${cy + 1}`)) for (const k of [0.3, 0.7]) flame(cx + k, cy + 0.97, big * (0.6 + 0.5 * f.char), seed + k * 13, Math.min(1, f.char * 1.8 + 0.2));
+          }
+        }
+      }
+      // smoke leaning down the street on the wind, thicker the hotter it burns
+      const puffs = 7;
+      for (let i = 0; i < puffs; i++) {
+        const u = (t * 0.2 + i / puffs) % 1; const a = (1 - u) * 0.5 * Math.min(1, (f.out ? 0.5 : f.heat + 0.2)) * f.fade * Math.min(1, u * 8);
+        if (a > 0.02) part('smoke', cx + (Math.sin(i * 2.1) * w * 0.3) + u * 2.4, f.top + 0.1 + u * 2.6, 0, false, undefined, a, 0.6 + u * 1.2);
+      }
+      if (!f.out) { r.moving(false); halo(cx, f.top * 0.5, w + 3, GLOW, f.heat * (0.12 + 0.55 * dark)); r.moving(true); }
+    }
+    // the water: a stream arcing from the nozzle to the flames
+    for (const e of fv.engines) {
+      if (!e.spray) continue;
+      const hand = e.men.find((q) => q.pose === 'water'); const x0 = hand ? hand.x + hand.dir * 0.25 : e.x + e.dir * 1.5; const y0 = 0.5; const x1 = e.spray.to; const y1 = 0.35 + e.spray.top * 0.45;
+      const n = 16;
+      for (let i = 0; i < n; i++) { const u = (t * 1.7 + i / n) % 1; part('spray', x0 + (x1 - x0) * u, y0 + (y1 - y0) * u + 0.8 * Math.sin(Math.PI * u) * Math.min(1, Math.abs(x1 - x0) / 5 + 0.3), 0, false, undefined, 0.95, 2.4 + 1.2 * u); }
+    }
+    r.moving(false);
   }
   /** A resident's car standing at its house, small, with its nose to the street. */
   function parkedCar(c) {
@@ -322,8 +409,8 @@ export function createMovers() {
 
   return {
     /** Before a frame: what there is, and which part of the street is on screen. */
-    set(motion, world_, pace_, left, right, lamps_ = 0, brawl = null, parked_ = []) {
-      bv = brawl; parked = parked_; m = motion; world = world_; pace = pace_; dark = Math.max(0, Math.min(1, (lamps_ - 0.15) / 0.7));
+    set(motion, world_, pace_, left, right, lamps_ = 0, brawl = null, parked_ = [], fire = null, clean = null) {
+      bv = brawl; fv = fire; cv = clean; parked = parked_; m = motion; world = world_; pace = pace_; dark = Math.max(0, Math.min(1, (lamps_ - 0.15) / 0.7));
       out = new Map(); for (const q of folk(m, world, pace, left, right)) out.set(q.id, q);
       site = crew(m, world);
       lampAt = world.crossings.filter((c) => c.lights);
@@ -391,10 +478,14 @@ export function createMovers() {
       for (const p of m.walkers) if (p.y <= -0.6 && seen(p.x - 0.4, p.y, 0.8, 0.8)) list.push([p.y, p, pedestrian]);
       for (const q of m.trucks) if (seen(q.x - 1.3, TRUCKS.kerb, 2.6, 1.4)) list.push([TRUCKS.kerb, q, truck]);
       if (bv?.car && seen(bv.car.x - 1.2, bv.car.y, 2.4, 1.2)) list.push([bv.car.y, bv.car, policeCar]);
+      if (cv) { for (const d of cv.dozers) if (seen(d.x - 1.4, 0, 2.8, 1.2)) list.push([0.02, d, dozer]); for (const q of cv.trucks) if (seen(q.x - 3, q.y, 6, 1.5)) list.push([q.y, q, semi]); }
+      if (fv) for (const e of fv.engines) { if (seen(e.x - 2.4, e.y, 4.8, 1.6)) list.push([e.y, e, fireEngine]); for (const q of e.men) if (seen(q.x - 0.5, q.y, 1, 0.9)) list.push([-0.6, q, fireman]); }
       list.sort((a, b) => b[0] - a[0]);
       for (const [, q, draw] of list) { if (draw !== vehicle) r.moving(true); draw(q); }
       r.moving(false);
     },
+    /** Flames, water and smoke over a burning building. */
+    blaze,
     /** Over everything on the front street: birds in trees, on roofs and wires, and in the air. */
     air() {
       if (z < 9) return;

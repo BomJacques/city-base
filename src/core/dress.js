@@ -200,6 +200,7 @@ export function dress(asked, layer = 0, closed = null) {
   for (const [id, list] of grouped) {
     const look = lookOf(list[0].style, list[0].wing, list, city.prefs.get(id), families.get(list[0]));
     look.wear = wearOf(list[0].style, list[0].wing, city.next - list[0].order, city.prefs.get(id)?.wear);
+    look.burnt = [1, 2].includes(city.prefs.get(id)?.burnt) ? city.prefs.get(id).burnt : 0; // (what a fire left: 1 burnt out, 2 collapsed)
     // posts stayed on street corners too
     if (STYLES[list[0].style].trades && !AWNINGS.includes(city.prefs.get(id)?.awning) && list.some((c) => c.y === 0 && cornerOf(c.x))) look.awning = 'posted';
     sections.set(id, { style: list[0].style, look, x0: look.bays[0], x1: look.bays.at(-1) + 1, y0: Math.min(...list.map((c) => c.y)), y1: look.top + 1, cells: list });
@@ -577,9 +578,9 @@ export function dress(asked, layer = 0, closed = null) {
     if (isLot(t.kind)) {
       // a lot stands behind whatever is along the street: its walls in their colour, and the rest over them
       const colours = lotColours(t.kind); const wide = bodyWide(t); const total = widthOf(t); const left = t.x - total / 2; const x = left + leftWidth(t);
-      const m = messOf(t); const gr = grassOf(t); const look = packLook(m, gr); const tintOf = colours ? blend(colours[t.look % colours.length], '#7d7a70', m * 0.09) : null;
-      const body = place(k, t.kind, x, 0, at_.z, 3, tintOf, t.flip); body.kept = true; body.w = wide; body.mess = look;
-      if (colours) { const trim = place(k, trimOf(t.kind), x, 0, at_.z + 0.5, 3, null, t.flip); trim.kept = true; trim.mess = look; }
+      const m = messOf(t); const gr = grassOf(t); const bt = t.burnt ?? 0; const look = packLook(m, gr, bt); const tintOf = colours ? (bt ? blend(colours[t.look % colours.length], '#1f1b19', 0.82) : blend(colours[t.look % colours.length], '#7d7a70', m * 0.09)) : null;
+      const body = place(k, bt === 2 ? 'rubble-lot' : t.kind, x, 0, at_.z, 3, bt === 2 ? null : tintOf, t.flip); body.kept = true; body.w = wide; body.mess = look;
+      if (colours && bt !== 2) { const trim = place(k, trimOf(t.kind), x, 0, at_.z + 0.5, 3, null, t.flip); trim.kept = true; trim.mess = look; }
       // (the driveway crosses the footpath to the kerb, where the kerb is dropped to let a car over)
       for (const [from, dw] of DRIVES[t.kind] ?? []) { const d = place(k, 'driveway', x + (t.flip ? wide - from - dw : from), -0.56, at_.z + 0.4, 3, null, t.flip); d.w = dw; d.kept = true; d.mess = look; }
       for (const [piece, from, up, cw] of PARKED[t.kind] ?? []) {
@@ -589,11 +590,11 @@ export function dress(asked, layer = 0, closed = null) {
       // what has been added to it: pieces at its sides, a verandah over its front, things in the yard
       const variantOf = (e, i) => (e && e.v !== undefined ? e.v : Math.floor(unit('addv', t.id, i) * 1000));
       const parts = [{ x0: x, x1: x + wide, h: LOTS[t.kind][3] * 0.6 }];
-      for (const [piece, from, aw, e] of [...sidePlaces(t), ...sidePlacesRight(t, wide)]) {
+      for (const [piece, from, aw, e] of bt === 2 ? [] : [...sidePlaces(t), ...sidePlacesRight(t, wide)]) {
         const a = place(k, piece, left + from, 0, at_.z + 0.2, 3, null, false); a.w = aw; if (e?.h) a.h = e.h; a.mess = packLook(m, gr, variantOf(e, from)); a.kept = true; parts.push({ x0: left + from, x1: left + from + aw, h: e?.h ?? ADDS[piece][3] });
         if (piece === 'add-carport') { const d = place(k, 'driveway', left + from + (aw - 1.0) / 2, -0.56, at_.z + 0.4, 3, null, false); d.w = 1.0; d.kept = true; d.mess = look; }
       }
-      for (const a of t.adds ?? []) {
+      for (const a of bt === 2 ? [] : t.adds ?? []) {
         if (a.k === 'add-verandah') { const v = place(k, a.k, x, 0, at_.z + 0.7, 3, null, false); v.w = wide; v.mess = packLook(m, gr, variantOf(a, 99)); v.kept = true; }
         else if (ADDS[a.k][1] === 'yard') { const y = place(k, a.k, x + a.at * (wide - ADDS[a.k][2]), 0, at_.z + 0.35, 3, null, false); y.kept = true; }
       }
@@ -655,6 +656,26 @@ export function dress(asked, layer = 0, closed = null) {
     const it = place(a.k, 'power-wires', a.x, 2.62, 71, 3); it.w = b.x - a.x; it.front = true; it.kept = true;
   }
 
+  // ---- what a fire left of a block-built building: a burnt-out shell (charred walls, black holes where the windows were), or a heap ----
+  const burnt = new Map([...sections].filter(([, s]) => s.look.burnt).map(([id, s]) => [id, s.look.burnt]));
+  if (burnt.size) {
+    const char = (tint) => blend(tint ?? '#9a9488', '#1e1a18', 0.8);
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i]; const id = typeof it.cell === 'string' ? spots.get(it.cell)?.section : undefined; const b = id && burnt.get(id); if (!b) continue;
+      if (b === 2 || /^(in-|show-|awning|sign-|aircon|hood-|boards)/.test(it.piece)) { items.splice(i, 1); continue; }
+      if (/^(win-|gnd-)/.test(it.piece)) { const g = GLASS[it.piece] ?? [0.12, 0.1, 0.76, 0.8]; it.piece = 'burnt-hole'; it.x += g[0]; it.y += g[1]; it.w = g[2]; it.h = g[3]; it.tint = null; continue; }
+      if (/^(wall-|top-|pier|under-floor|parapet|roof)/.test(it.piece) || it.tint) it.tint = char(it.tint);
+    }
+    for (const [id, s] of sections) {
+      const b = burnt.get(id); if (!b) continue;
+      for (const c of s.cells) {
+        const kc = key(layer, c.x, c.y);
+        if (b === 2) { if (c.y === 0) { const r = place(kc, unit('rubble', c.x) < 0.5 ? 'rubble-a' : 'rubble-b', c.x, 0, 22, 3, null, unit('rubbleflip', c.x) < 0.5); r.kept = true; } }
+        else { const w = place(kc, 'burnt-wash', c.x, c.y, 23, 3); w.kept = true; }
+      }
+    }
+  }
+
   items.sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x);
   return { items, spots, sections, links, fits, held: fill.held, scaffold: fill.scaffold, stumps: fill.stumps, closed };
 }
@@ -695,7 +716,7 @@ export function cycleSection(city, dressed, at, what, layer = 0) {
   let label = '';
   if (what === 'facade') {
     const facade = (look.design + 1) % s.designs.length;
-    for (const n of Object.keys(pref)) if (!['colour', 'accent', 'trade', 'name', 'shut', 'wear'].includes(n)) delete pref[n];
+    for (const n of Object.keys(pref)) if (!['colour', 'accent', 'trade', 'name', 'shut', 'wear', 'burnt'].includes(n)) delete pref[n];
     pref.facade = facade; release(['window', 'extra']); label = `Facade: ${s.designs[facade].name}`;
   } else if (what === 'windows') {
     pref.windows = next(s.mains, look.main); release(['window'], (c) => c.y > 0); label = PIECE_NAMES[pref.windows];
@@ -726,6 +747,8 @@ export function cycleSection(city, dressed, at, what, layer = 0) {
 export function messSection(city, dressed, kind, wx, wy, layer = 0) {
   const spot = dressed.spots.get(key(layer, Math.floor(wx), Math.floor(wy))); const section = spot && dressed.sections.get(spot.section);
   if (!section) return null;
+  if (section.look.burnt && kind === 'mess-spotless') { const { burnt, ...rest } = city.prefs.get(spot.section) ?? {}; return { changes: setPref(city, spot.section, { ...rest, wear: 0 }), label: 'Built again' }; }
+  if (section.look.burnt) return { changes: [], label: section.look.burnt === 2 ? 'It fell down: Spotless builds it again' : 'Burnt out: Spotless builds it again' };
   const was = section.look.wear;
   const to = kind === 'mess-up' ? Math.min(3, was + 1) : kind === 'mess-down' ? Math.max(0, was - 1) : kind === 'mess-rundown' || kind === 'mess-trash' ? 3 : 0;
   if (to === was) return { changes: [], label: `Already ${WEAR_NAMES[was].toLowerCase()}` };

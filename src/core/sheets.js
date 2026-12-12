@@ -30,11 +30,15 @@ export const TYPES = [
   ['3 Street', 'Street things', /^(street-|foot-|footpath|post-|bus-stop|power-|kerb|driveway|road|fence-|pot-|light-)/],
   ['3 Street', 'Trees', /^tree-/],
   ['3 Street', 'Parks', /^park-/],
+  ['4 Vehicles', 'Fire engine', /^car-fire/],
+  ['4 Vehicles', 'Fire engine and demolition', /^(car-fire|truck-semi|dozer|semi-)/],
   ['4 Vehicles', 'Vehicles and lamps', /^(car-|truck-|plane-|wheel-spin|ride-bicycle|bus-|lamp-(amber|green|off))/],
   ['5 People', 'People and wheelchairs', /^(p-|wc-|pc-)/, 4],
   ['6 Birds', 'Birds', /^(ibis|magpie|pigeon|lorikeet)/, 4],
   ['7 Construction', 'Scaffolding cranes and hoists', /^(steel-|timber-|iron-|plank$|rail$|ladder$|cloth$|crane-|hoist-)/],
   ['8 Sky and light', 'Sky and light', /^(cloud|dust|sun|glow|beam|moon)/],
+  ['8 Sky and light', 'Fire and smoke', /^(fire-|smoke$|spray$)/],
+  ['1 Buildings', 'Fire damage and clearing', /^(burnt-|rubble-)/],
 ];
 export const BACKGROUNDS = ['9 Backgrounds', 'Distant scenery'];
 /** A few pieces to try first, to see that painting comes through: copies of ones on the other sheets. */

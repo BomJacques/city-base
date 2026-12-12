@@ -8,7 +8,7 @@ import { unit } from './random.js';
 import { thingsOn, lotBlocked } from './street.js';
 
 /** The things that work on a house rather than being put down: adding a piece, taking one off, tidying and messing. */
-export const MESS_ACTIONS = { 'mess-up': 'Messier', 'mess-down': 'Tidier', 'mess-rundown': 'Run down', 'mess-spotless': 'Spotless', 'mess-trash': 'Trash it', 'mess-mow': 'Mow the lawn', 'mess-grow': 'Let the lawn grow' };
+export const MESS_ACTIONS = { 'mess-up': 'Messier', 'mess-down': 'Tidier', 'mess-rundown': 'Run down', 'mess-spotless': 'Spotless', 'mess-trash': 'Trash it', 'mess-fire': 'Set alight', 'mess-dozer': 'Bulldoze', 'mess-mow': 'Mow the lawn', 'mess-grow': 'Let the lawn grow' };
 export const isMessAction = (kind) => Object.hasOwn(MESS_ACTIONS, kind);
 export const isHouseAction = (kind) => isAdd(kind) || kind === 'add-off' || kind === 'add-auto' || kind === 'add-draw' || isMessAction(kind);
 /** Whether a placed thing is a house (the things that can be added to). */
@@ -122,6 +122,9 @@ export function messHouse(city, kind, wx, wy, layer = 0) {
     if (to === g) return { changes: [], label: kind === 'mess-mow' ? 'Already mown' : 'It cannot grow any longer' };
     return { changes: [setStreet(city, t.id, { ...t, grass: to })], label: `Lawn: ${GRASS_NAMES[to].toLowerCase()}` };
   }
+  // (Spotless clears away what a fire left, and the house is built again)
+  if (t.burnt && kind === 'mess-spotless') { const { burnt, ...rest } = t; return { changes: [setStreet(city, t.id, { ...rest, mess: 0 })], label: 'Built again' }; }
+  if (t.burnt) return { changes: [], label: t.burnt === 2 ? 'It fell down: Spotless builds it again' : 'Burnt out: Spotless builds it again' };
   const was = messOf(t);
   const to = kind === 'mess-up' ? Math.min(MESS_MOST, was + 1) : kind === 'mess-down' ? Math.max(0, was - 1) : kind === 'mess-rundown' ? 4 : kind === 'mess-trash' ? 7 : 0;
   if (to === was) return { changes: [], label: `Already ${MESS_NAMES[was].toLowerCase()}` };

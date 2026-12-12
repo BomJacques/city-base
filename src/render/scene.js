@@ -298,6 +298,7 @@ export function drawScene(r, scene, now) {
     scene.drawn?.(r, n);
     wrapped(n);
     if (n === 0) movers?.onWalls();
+    if (n === 0) movers?.blaze();
     things(true);
     if (n === 0) movers?.road();
 

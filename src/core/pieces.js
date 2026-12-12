@@ -40,7 +40,7 @@ export const PIECES = {
   'wc-frame': M(0.4, 0.4, 0.14, 0.4), 'wc-wheel': M(0.27, 0.27, 0.135, 0.135), 'wc-caster': M(0.08, 0.08, 0.04, 0.04),
   'pc-base': M(0.44, 0.22, 0.18, 0.22, { tint: true }), 'pc-seat': M(0.24, 0.5, 0.11, 0.5), 'pc-arm': M(0.22, 0.1, 0.06, 0.05), 'pc-wheel': M(0.18, 0.18, 0.09, 0.09),
   // ---- wheels, bus doors and crossing lamps; vehicles seen from their other side ----
-  'wheel-spin': M(0.15, 0.15, 0.075, 0.075), 'ride-bicycle': M(0.8, 0.43, 0.4, 0.43, { tint: true, scale: 0.7 }), 'car-bus-back': M(4, 1.4, 2, 1.4, { scale: 0.34 }), 'car-taxi-back': M(2, 0.84, 1, 0.84, { scale: 0.45 }),
+  'wheel-spin': M(0.15, 0.15, 0.075, 0.075), 'ride-bicycle': M(0.8, 0.43, 0.4, 0.43, { tint: true, scale: 0.7 }), 'car-bus-back': M(4, 1.4, 2, 1.4, { scale: 0.34 }), 'car-taxi-back': M(2, 0.84, 1, 0.84, { scale: 0.45 }), 'car-fire-back': M(3.4, 1.3, 1.7, 1.3, { scale: 0.45 }), 'car-lamp-head': M(0.12, 0.08, 0.06, 0.04, { scale: 0.5 }), 'car-lamp-tail': M(0.08, 0.08, 0.04, 0.04, { scale: 0.5 }),
   'bus-doorway': M(0.56, 0.82, 0, 0.82, { scale: 0.45 }), 'bus-leaf': M(0.28, 0.82, 0, 0.82, { scale: 0.45 }), 'lamp-amber': M(0.15, 0.15, 0.075, 0.075, { scale: 0.5 }), 'lamp-green': M(0.15, 0.15, 0.075, 0.075, { scale: 0.5 }), 'lamp-off': M(0.15, 0.15, 0.075, 0.075, { scale: 0.5 }),
   // ---- work trucks, facing right: wheels are drawn on ----
   'truck-flatbed': M(2.4, 0.96, 1.2, 0.96, { scale: 0.5 }), 'truck-mixer': M(2.4, 1.2, 1.2, 1.2, { scale: 0.5 }), 'truck-tipper': M(2.3, 1.0, 1.15, 1.0, { scale: 0.5 }),
@@ -166,6 +166,11 @@ export const PIECES = {
   dust: P(0.5, 0.5, { scale: 0.5 }), white: P(0.1, 0.1, { tile: 'xy' }),
   // light after dark: a soft glow, a headlamp's beam and the moon
   sun: P(1, 1, { own: true }), glow: P(1, 1, { scale: 0.14 }), beam: P(2.2, 0.6, { scale: 0.1 }), moon: P(1, 1, { scale: 0.24 }),
+  // ---- fire and clearing up (core/fire.js, core/cleanup.js): last, so that nothing painted before them moves on the sheets ----
+  'car-fire': P(3.4, 1.3, { scale: 0.45 }),
+  'fire-a': M(0.5, 0.9, 0.25, 0.9), 'fire-b': M(0.5, 0.9, 0.25, 0.9), 'fire-c': M(0.5, 0.9, 0.25, 0.9), 'smoke': M(0.6, 0.6, 0.3, 0.55), 'spray': M(0.08, 0.08, 0.04, 0.04),
+  'burnt-hole': P(1, 1), 'burnt-wash': P(1, 1), 'rubble-a': P(1, 0.4), 'rubble-b': P(1, 0.5), 'rubble-lot': P(1, 0.6, { own: true, wide: true }),
+  'dozer': M(2, 1.05, 1, 1.05, { scale: 0.5 }), 'dozer-blade': M(1, 1, 0.06, 0.08, { scale: 0.5 }), 'truck-semi': M(5.6, 1.3, 2.8, 1.3, { scale: 0.45 }), 'semi-load': M(3, 0.55, 1.5, 0.55, { scale: 0.5 }),
 };
 /** Pieces with glass: each also gets a picture of the light that comes out of it at night, named 'lit-' and its name. */
 export const LIT = [

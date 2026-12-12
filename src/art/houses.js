@@ -109,11 +109,25 @@ export function drawHouses(DRAW, { words, shadow, FRAME, INK, SERIF }) {
     }
   };
 
+  /** What a fire leaves of a house that is still standing (g.variant 1): the walls black, the windows empty holes, the roof burnt through to its rafters, soot above every opening. */
+  const charred = (g, name) => {
+    if (g.lit || !LOTS[name]) return;
+    const W = LOTS[name][2]; const H = LOTS[name][3]; const u = (k, i) => unit(name + k, i); const roofBot = H * 0.42;
+    // (everything here goes over what is already painted, and no further: roof, windows and doors, never the air round them)
+    const c = g.c; c.save(); c.globalCompositeOperation = 'source-atop';
+    g.rect(0, 0, W, H, 'rgba(12,9,7,0.6)'); g.fleck(name + 'soot', 70, 0, 0, W, H, 'rgba(6,5,4,0.55)', 0.05);
+    // the roof gone through from the middle: a black gap, and the ribs of the rafters
+    const hx = W * (0.18 + 0.2 * u('hole', 0)); const hw = W * (0.42 + 0.12 * u('hole', 1));
+    g.poly([[hx, roofBot + 0.03], [hx + hw * 0.1, H * 0.18], [hx + hw * 0.9, H * 0.16], [hx + hw, roofBot + 0.03]], '#050403');
+    for (let i = 0; i < 7; i++) { const x = hx + hw * 0.08 + i * hw * 0.125; g.line(x, roofBot, x + (u('rf', i) - 0.5) * 0.1, H * 0.2, '#2a1d15', 0.026); }
+    c.restore();
+  };
+
   /** A lot in two pictures: walls(g) in pale greys, and rest(g) over them. */
   const lot = (name, walls, rest) => {
     DRAW[name] = walls;
-    // (a messy house is stained and streaked)
-    DRAW[`${name}-trim`] = (g) => { rest(g); damage(g, name); };
+    // (a messy house is stained and streaked; one that has burnt keeps no lit windows and is charred through)
+    DRAW[`${name}-trim`] = (g) => { if (g.variant === 1) { if (!g.lit) { rest(g); charred(g, name); } return; } rest(g); damage(g, name); };
   };
 
   // ---- 1950s low-set timber house, with a wing that steps forward (3.8 x 1.75) ----

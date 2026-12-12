@@ -83,44 +83,15 @@ export function drawMoving(DRAW, { words, INK }) {
     g.poly([[0.3, 0.095], [0.318, 0.07], [0.356, 0.082], [0.37, 0.096]], '#8fb4c4'); g.disc(0.405, 0.088, 0.01, '#e6e0cc'); g.line(0.42, 0.093, 0.47, 0.078, '#f1ead8', 0.008); g.disc(0.275, 0.092, 0.006, '#6f8a5a');
   };
 
-  // ---- work trucks, facing right, wheels left off (the game turns them) ----
-  const cab = (g, x, floor, paint, shade_) => {
-    g.poly([[x, floor - 0.6], [x + 0.4, floor - 0.6], [x + 0.56, floor - 0.36], [x + 0.6, floor - 0.34], [x + 0.6, floor], [x, floor]], paint);
-    g.poly([[x + 0.12, floor - 0.54], [x + 0.37, floor - 0.54], [x + 0.5, floor - 0.35], [x + 0.12, floor - 0.35]], '#2e4256'); g.line(x + 0.2, floor - 0.52, x + 0.17, floor - 0.38, '#7fa0b8', 0.02);
-    g.rect(x, floor - 0.1, 0.6, 0.1, shade_); g.rect(x + 0.57, floor - 0.22, 0.035, 0.07, '#f4e2a0'); g.rect(x + 0.26, floor - 0.66, 0.1, 0.06, '#f4a04a'); g.line(x + 0.3, floor - 0.34, x + 0.3, floor - 0.02, shade_, 0.012);
-  };
-  const tyres = (g, w, h) => { for (const x of [0.36, 0.76, w - 0.38]) { g.disc(x, h - 0.14, 0.138, '#1b1d26'); g.disc(x, h - 0.14, 0.07, '#4a4e58'); } };
-  const chassis = (g, x0, x1, floor) => { g.rect(x0, floor - 0.02, x1 - x0, 0.1, '#2a2c34'); for (const x of [0.36, 0.76]) g.rect(x - 0.2, floor - 0.03, 0.4, 0.05, '#454854'); g.rect(x1 - 0.58, floor - 0.03, 0.42, 0.05, '#454854'); };
-  DRAW['truck-flatbed'] = (g) => {
-    const f = 0.74; chassis(g, 0.04, 2.34, f); cab(g, 1.76, f, '#e6e2d6', '#8f8a7e'); g.rect(0.04, f - 0.12, 1.66, 0.1, '#b9893f'); g.rect(0.04, f - 0.12, 1.66, 0.025, '#d9ad62');
-    for (let i = 0; i < 4; i++) { g.rect(0.14, f - 0.17 - i * 0.05, 1.0, 0.044, i % 2 ? '#c89a5c' : '#b4864a'); g.rect(1.12, f - 0.17 - i * 0.05, 0.03, 0.044, '#8a6236'); }
-    for (const y of [0.17, 0.23, 0.29]) g.rect(1.18, f - y - 0.02, 0.48, 0.04, '#9aa3aa'); g.line(0.42, f - 0.36, 0.42, f - 0.12, '#2f4a33', 0.025); g.line(0.9, f - 0.36, 0.9, f - 0.12, '#2f4a33', 0.025); g.rect(1.69, f - 0.5, 0.04, 0.5, '#5a5e68'); tyres(g, 2.4, 0.96);
-  };
-  DRAW['truck-tipper'] = (g) => {
-    const f = 0.78; chassis(g, 0.04, 2.24, f); cab(g, 1.66, f, '#e0832f', '#9a5420');
-    oval(g, 0.82, f - 0.5, 0.7, 0.2, '#9a8a6a'); oval(g, 0.6, f - 0.56, 0.3, 0.12, '#b3a284'); for (const [x, y] of [[0.4, 0.6], [0.7, 0.66], [1.05, 0.6], [1.25, 0.52], [0.9, 0.55]]) g.disc(x, f - y, 0.028, '#6f624a');
-    g.poly([[0.06, f - 0.5], [1.58, f - 0.5], [1.5, f - 0.04], [0.16, f - 0.04]], '#d9772a'); g.rect(0.06, f - 0.52, 1.52, 0.05, '#f09a4a'); for (const x of [0.42, 0.82, 1.22]) g.rect(x, f - 0.47, 0.035, 0.4, '#a9591f'); g.rect(1.58, f - 0.62, 0.04, 0.62, '#5a5e68'); tyres(g, 2.3, 1.0);
-  };
-  DRAW['truck-mixer'] = (g) => {
-    const f = 0.98; chassis(g, 0.04, 2.34, f); cab(g, 1.76, f, '#d9453f', '#8f2a26');
-    // the drum, tipped up at the back, with its spiral
-    g.poly([[0.22, f - 0.62], [0.5, f - 0.86], [1.02, f - 0.82], [1.5, f - 0.5], [1.52, f - 0.3], [1.1, f - 0.1], [0.5, f - 0.16], [0.2, f - 0.4]], '#e6e2da');
-    for (const [a, b] of [[0.42, 0.62], [0.74, 0.98], [1.08, 1.3]]) g.poly([[a, f - 0.84 + (a - 0.42) * 0.12], [a + 0.12, f - 0.84 + (a - 0.42) * 0.16], [b + 0.12, f - 0.14], [b, f - 0.14]], '#d9453f');
-    g.line(0.24, f - 0.58, 0.5, f - 0.82, '#ffffff', 0.03); g.poly([[0.06, f - 0.68], [0.26, f - 0.62], [0.22, f - 0.46], [0.08, f - 0.52]], '#8f969e'); g.line(0.12, f - 0.48, 0.02, f - 0.12, '#8f969e', 0.035); g.rect(0.5, f - 0.14, 0.08, 0.12, '#454854'); g.rect(1.2, f - 0.16, 0.08, 0.14, '#454854'); g.rect(1.66, f - 0.6, 0.04, 0.6, '#5a5e68'); tyres(g, 2.4, 1.2);
-  };
+  // (the work trucks are drawn in cars.js)
 
   // ---- wheels, doors and lamps ----
   DRAW['wheel-spin'] = (g) => { g.disc(0.075, 0.075, 0.064, '#9aa3aa'); for (let i = 0; i < 3; i++) { const a = (i * Math.PI * 2) / 3; limb(g, 0.075 + Math.cos(a) * 0.024, 0.075 + Math.sin(a) * 0.024, 0.075 + Math.cos(a) * 0.05, 0.075 + Math.sin(a) * 0.05, 0.018, '#2e343e'); } ring(g, 0.075, 0.075, 0.064, '#c6ced2', 0.008); g.disc(0.075, 0.075, 0.019, '#4a525c'); };
-  DRAW['ride-bicycle'] = (g) => {
-    for (const x of [0.16, 0.64]) { ring(g, x, 0.29, 0.125, '#1b1d28', 0.028); ring(g, x, 0.29, 0.106, 'rgba(200, 210, 214, 0.7)', 0.006); g.disc(x, 0.29, 0.016, '#9aa3aa'); }
-    const tube = (a, b, c, d) => g.line(a, b, c, d, '#e6e6e6', 0.022);
-    tube(0.16, 0.29, 0.38, 0.29); tube(0.38, 0.29, 0.3, 0.12); tube(0.16, 0.29, 0.31, 0.15); tube(0.31, 0.15, 0.56, 0.13); tube(0.38, 0.29, 0.57, 0.14); tube(0.64, 0.29, 0.55, 0.08);
-    g.rect(0.25, 0.09, 0.1, 0.03, '#22252f'); g.line(0.55, 0.08, 0.62, 0.07, '#22252f', 0.024); g.disc(0.38, 0.29, 0.028, '#4a525c');
-  };
+  // (the bicycle is drawn in cars.js)
   /** A vehicle seen from its other side, drawn by mirroring it, with its lettering put back the right way round. */
   const other = (name, wide, plate) => (g) => { const c = g.c; c.save(); c.translate(wide, 0); c.scale(-1, 1); DRAW[name](g); c.restore(); plate(g); };
   DRAW['car-bus-back'] = other('car-bus', 4, (g) => { g.rect(0.2, 0.1, 0.9, 0.17, '#1d1f28'); words(g, '412 CITY', 0.65, 0.19, 0.11, '#f4d66a', 0.82, 800); });
-  DRAW['car-taxi-back'] = other('car-taxi', 2, (g) => { g.rect(0.8, 0.02, 0.34, 0.14, '#1d1f28'); g.rect(0.815, 0.03, 0.31, 0.11, '#f7f1d8'); words(g, 'TAXI', 0.97, 0.09, 0.085, '#1d1f28', 0.27, 800); });
+  DRAW['car-taxi-back'] = other('car-taxi', 2, (g) => { g.rect(0.82, 0.02, 0.3, 0.1, '#1d1f28'); g.rect(0.832, 0.03, 0.276, 0.08, '#f7f1d8'); g.rect(0.832, 0.03, 0.276, 0.012, '#ffffff'); words(g, 'TAXI', 0.97, 0.072, 0.07, '#1d1f28', 0.25, 800); });
   DRAW['bus-doorway'] = (g) => { g.rect(0, 0, 0.56, 0.82, g.grad(0, 0, 0, 0.82, ['#1a1c26', '#2c2a34', '#46404a'])); g.rect(0, 0.04, 0.56, 0.05, '#e9d9a0'); g.line(0.16, 0.1, 0.16, 0.8, '#c9b46a', 0.018); g.rect(0, 0.72, 0.56, 0.1, '#6b6570'); g.rect(0, 0.72, 0.56, 0.015, '#d9d4c8'); };
   DRAW['bus-leaf'] = (g) => { g.rect(0, 0, 0.28, 0.82, '#d9d6cc'); g.rect(0.025, 0.03, 0.23, 0.58, '#2e4256'); g.rect(0.025, 0.03, 0.23, 0.07, '#4a6478'); g.rect(0, 0, 0.012, 0.82, '#8d8d98'); g.rect(0.268, 0, 0.012, 0.82, '#f4f2ea'); };
   const glow = (g, core, halo, shine) => { g.disc(0.075, 0.075, 0.074, halo); g.disc(0.075, 0.075, 0.058, core); g.disc(0.058, 0.058, 0.018, shine); };

@@ -5,9 +5,11 @@ import { unit } from '../core/random.js';
 import { drawStreet } from './street.js';
 import { drawWalls } from './walls.js';
 import { drawMoving } from './moving.js';
+import { drawCars } from './cars.js';
 import { drawLights } from './lights.js';
 import { drawHouses } from './houses.js';
 import { drawSuburb } from './suburb.js';
+import { drawFire } from './fire.js';
 import { signLines } from '../core/street.js';
 
 const FRAME = '#ece4cf'; const FRAME_SHADE = '#bfb49c'; const INK = '#1b2231';
@@ -985,24 +987,7 @@ DRAW['bus-stop'] = (g) => {
   g.rect(0.34, 0.42, 0.76, 0.06, '#3f625c'); g.rect(0.34, 0.42, 0.76, 0.018, '#8fb3a8'); for (const x of [0.38, 1.04]) g.rect(x, 0.48, 0.03, 0.77, '#46505c');
   g.rect(0.41, 0.52, 0.63, 0.5, 'rgba(160, 200, 205, 0.3)'); g.rect(0.44, 0.98, 0.58, 0.06, '#a9764a'); g.rect(0.48, 1.04, 0.03, 0.21, '#46505c'); g.rect(0.95, 1.04, 0.03, 0.21, '#46505c');
 };
-const wheel = (g, x, y) => { g.disc(x, y, 0.135, '#1b1d28'); g.disc(x, y, 0.066, '#9aa3aa'); g.disc(x, y, 0.024, '#4a525c'); };
-/** A boxy car of the time: body in the tint, side on. */
-const car = (g, w, h, cab, bed = false) => {
-  const base = h - 0.13; g.rect(0.05, h - 0.04, w - 0.1, 0.04, shadow(0.3));
-  g.poly(cab, '#e6e6e6'); const [a, b, c_, d] = cab; g.poly([[a[0] + 0.07, a[1] - 0.02], [b[0] + 0.045, b[1] + 0.05], [c_[0] - 0.045, c_[1] + 0.05], [d[0] - 0.07, d[1] - 0.02]], '#2e4256'); g.rect((b[0] + c_[0]) / 2 - 0.018, b[1] + 0.03, 0.036, a[1] - b[1] - 0.04, '#e6e6e6');
-  g.poly([[0.02, base - 0.19], [0.1, base - 0.25], [w - 0.08, base - 0.25], [w - 0.01, base - 0.16], [w - 0.01, base], [0.02, base]], '#e9e9e9'); g.rect(0.02, base - 0.07, w - 0.03, 0.07, '#b9b9c0'); g.rect(0.02, base - 0.14, w - 0.03, 0.014, '#7d7d88');
-  if (bed) { g.rect(0.08, base - 0.29, d[0] === undefined ? 0 : a[0] - 0.14, 0.05, '#c9c9ce'); }
-  g.rect(0.015, base - 0.17, 0.05, 0.06, '#b23a30'); g.rect(w - 0.06, base - 0.15, 0.05, 0.055, '#f4e2a0'); wheel(g, 0.4, base + 0.01); wheel(g, w - 0.38, base + 0.01);
-};
-DRAW['car-sedan'] = (g) => car(g, 2, 0.72, [[0.46, 0.36], [0.64, 0.08], [1.3, 0.08], [1.55, 0.36]]);
-// the police car: white with a blue band, a light bar on the roof and a badge on the door
-DRAW['car-police'] = (g) => {
-  car(g, 2, 0.72, [[0.46, 0.36], [0.64, 0.08], [1.3, 0.08], [1.55, 0.36]]);
-  g.rect(0.04, 0.37, 1.92, 0.07, '#2f5d9a'); g.rect(0.04, 0.37, 1.92, 0.012, '#8fb4e8'); g.rect(0.78, 0.02, 0.4, 0.07, '#23252b'); g.rect(0.78, 0.02, 0.2, 0.06, '#e0483e'); g.rect(0.98, 0.02, 0.2, 0.06, '#4a7be0');
-  words(g, 'POLICE', 1.12, 0.31, 0.055, '#1f3a68', 0.3, 800);
-};
-DRAW['car-ute'] = (g) => car(g, 2.05, 0.74, [[0.98, 0.38], [1.07, 0.08], [1.52, 0.08], [1.74, 0.38]], true);
-DRAW['car-wagon'] = (g) => car(g, 1.95, 0.76, [[0.1, 0.4], [0.17, 0.08], [1.3, 0.08], [1.55, 0.4]]);
+// (the road vehicles are drawn in cars.js)
 
 // the boards of surgeries, medical centres and hospitals (a blue H: the red cross is a protected sign)
 DRAW['sign-surgery'] = (g) => { g.rect(0.012, 0.018, 0.748, 0.182, shadow(0.3)); g.rect(0, 0, 0.748, 0.182, '#2f5d46'); g.rect(0.012, 0.012, 0.724, 0.006, '#e8d9a8'); g.rect(0.012, 0.164, 0.724, 0.006, '#e8d9a8'); words(g, 'DOCTOR’S SURGERY', 0.374, 0.093, 0.075, '#f4ead0', 0.69, 800); };
@@ -1019,6 +1004,9 @@ drawSuburb(DRAW, { shadow, FRAME, INK });
 drawWalls(DRAW, { shadow, light, INK });
 // people, birds, wheels, lamps and the building site (last, since it turns some of the vehicles round)
 drawMoving(DRAW, { words, INK });
+// the road vehicles, drawn over the plainer ones above
+drawCars(DRAW, { words, shadow });
+drawFire(DRAW);
 drawLights(DRAW);
 
 export const DRAWN = Object.keys(DRAW);
